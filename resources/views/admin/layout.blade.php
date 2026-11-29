@@ -373,6 +373,40 @@
             color: var(--ink);
         }
 
+        .venue-search {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 16px;
+        }
+
+        .venue-search input { margin-top: 0; }
+
+        .venue-search button {
+            border: 0;
+            border-radius: 999px;
+            background: var(--ink);
+            color: var(--card);
+            font: inherit;
+            font-weight: 700;
+            padding: 12px 16px;
+            cursor: pointer;
+        }
+
+        .photos {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .photos img {
+            width: 140px;
+            height: 105px;
+            object-fit: cover;
+            border-radius: 14px;
+            background: var(--field);
+        }
+
         .form-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
         .form-actions button {
             border: 0;

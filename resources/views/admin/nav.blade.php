@@ -1,5 +1,6 @@
 <p class="nav-label">Функции</p>
 <a href="{{ route('admin.pins') }}" @class(['on' => request()->routeIs('admin.pins*')])>@include('admin.icon', ['name' => 'pin']) Пинове</a>
+<a href="{{ route('admin.venues') }}" @class(['on' => request()->routeIs('admin.venues*')])>@include('admin.icon', ['name' => 'map']) Клубове</a>
 <a href="{{ route('admin.devices') }}" @class(['on' => request()->routeIs('admin.devices*')])>@include('admin.icon', ['name' => 'device']) Устройства</a>
 <a href="{{ route('admin.categories') }}" @class(['on' => request()->routeIs('admin.categories*')])>@include('admin.icon', ['name' => 'tag']) Категории</a>
 <a href="{{ route('map') }}" @class(['map-link', 'on' => request()->routeIs('map')])>@include('admin.icon', ['name' => 'map']) Карта</a>

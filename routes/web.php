@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PinController as AdminPinController;
 use App\Http\Controllers\Admin\SessionController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VenueController;
 use App\Http\Controllers\PinPageController;
 use App\Http\Controllers\SiteController;
 use App\Models\Pin;
@@ -103,6 +104,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/categories/{category}', [CategoryController::class, 'show'])->name('admin.categories.show');
     Route::delete('/admin/categories/{category}', [CategoryController::class, 'destroy'])->name('admin.categories.destroy');
     Route::get('/admin/imports', [AdminPinController::class, 'imports'])->name('admin.imports');
+    Route::get('/admin/venues', [VenueController::class, 'index'])->name('admin.venues');
+    Route::get('/admin/venues/{venue}', [VenueController::class, 'show'])->whereNumber('venue')->name('admin.venues.show');
     Route::get('/admin/pins', [AdminPinController::class, 'index'])->name('admin.pins');
     Route::post('/admin/pins', [AdminPinController::class, 'store'])->name('admin.pins.store');
     Route::get('/admin/pins/unassigned', [AdminPinController::class, 'unassigned'])->name('admin.pins.unassigned');
