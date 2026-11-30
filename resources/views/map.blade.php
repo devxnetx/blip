@@ -218,24 +218,28 @@
         }
 
         .venue-stage {
-            display: grid;
-            grid-template-columns: auto minmax(0, 1fr) auto;
-            align-items: center;
-            gap: 6px;
+            position: relative;
         }
 
         .venue-shift {
-            width: 36px;
-            height: 36px;
+            position: absolute;
+            top: 50%;
+            z-index: 1;
+            width: 34px;
+            height: 34px;
             border: 0;
-            border-radius: 18px;
-            background: var(--ink);
+            border-radius: 17px;
+            background: rgba(28, 27, 25, 0.72);
             color: #fff;
             font: inherit;
             font-size: 22px;
             line-height: 1;
             cursor: pointer;
+            transform: translateY(-50%);
         }
+
+        #venue-prev { left: 8px; }
+        #venue-next { right: 8px; }
 
         #venue-main {
             border: 0;
@@ -300,18 +304,28 @@
             cursor: pointer;
         }
 
-        #venue-lightbox-photo {
+        .venue-lightbox-frame {
             position: relative;
             z-index: 1;
-            max-width: min(1100px, calc(100vw - 120px));
+            width: fit-content;
+            max-width: min(1100px, calc(100vw - 32px));
+            max-height: 82vh;
+        }
+
+        #venue-lightbox-photo {
+            display: block;
+            max-width: min(1100px, calc(100vw - 32px));
             max-height: 82vh;
             object-fit: contain;
             border-radius: 12px;
             background: #111;
         }
 
-        #venue-lightbox-prev,
-        #venue-lightbox-next,
+        .venue-lightbox-frame .venue-shift {
+            background: rgba(255, 255, 255, 0.92);
+            color: #1c1b19;
+        }
+
         #venue-lightbox-x {
             position: absolute;
             z-index: 2;
@@ -326,15 +340,13 @@
 
         #venue-lightbox-prev,
         #venue-lightbox-next {
-            top: 50%;
-            width: 48px;
-            height: 48px;
+            width: 44px;
+            height: 44px;
             font-size: 28px;
-            line-height: 1;
         }
 
-        #venue-lightbox-prev { left: 16px; }
-        #venue-lightbox-next { right: 16px; }
+        #venue-lightbox-prev { left: 12px; }
+        #venue-lightbox-next { right: 12px; }
 
         #venue-lightbox-x {
             top: 16px;
@@ -1744,10 +1756,10 @@
         <div class="pin-scroll">
             <div id="venue-photos" hidden>
                 <div class="venue-stage">
-                    <button class="venue-shift" id="venue-prev" type="button" aria-label="Предишна снимка">‹</button>
                     <button id="venue-main" type="button" aria-label="Отвори снимките">
                         <img id="venue-photo" alt="">
                     </button>
+                    <button class="venue-shift" id="venue-prev" type="button" aria-label="Предишна снимка">‹</button>
                     <button class="venue-shift" id="venue-next" type="button" aria-label="Следваща снимка">›</button>
                 </div>
                 <div id="venue-thumbs"></div>
@@ -1764,9 +1776,11 @@
     <div id="venue-lightbox" hidden>
         <button class="venue-lightbox-scrim" id="venue-lightbox-close" type="button" aria-label="Затвори снимките"></button>
         <button id="venue-lightbox-x" type="button" aria-label="Затвори">×</button>
-        <button id="venue-lightbox-prev" type="button" aria-label="Предишна снимка">‹</button>
-        <img id="venue-lightbox-photo" alt="">
-        <button id="venue-lightbox-next" type="button" aria-label="Следваща снимка">›</button>
+        <div class="venue-lightbox-frame">
+            <img id="venue-lightbox-photo" alt="">
+            <button class="venue-shift" id="venue-lightbox-prev" type="button" aria-label="Предишна снимка">‹</button>
+            <button class="venue-shift" id="venue-lightbox-next" type="button" aria-label="Следваща снимка">›</button>
+        </div>
         <p id="venue-lightbox-count"></p>
     </div>
 
