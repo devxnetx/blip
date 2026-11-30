@@ -168,6 +168,52 @@ class Venue extends Model
         return $this->bestPhotos(true);
     }
 
+    /**
+     * Oink marks some places permanently closed. Others list a week with no opening hours,
+     * which the map showed as closed every day.
+     */
+    public static function isClosedForever(mixed $operational, mixed $hours): bool
+    {
+        $venue = new self;
+        $venue->operational_status = is_array($operational) ? $operational : null;
+        $venue->hours = is_array($hours) ? $hours : [];
+
+        return $venue->closedForever();
+    }
+
+    public function closedForever(): bool
+    {
+        $status = $this->operational_status['status']['key_name'] ?? null;
+        if ($status === 'PERMANENTLY_CLOSED') {
+            return true;
+        }
+
+        $hours = $this->hours;
+        if (! is_array($hours) || $hours === []) {
+            return false;
+        }
+
+        $days = 0;
+        foreach ($hours as $day) {
+            if (! is_array($day)) {
+                continue;
+            }
+            $days++;
+            foreach ($day['slots'] ?? [] as $slot) {
+                if (! is_array($slot)) {
+                    continue;
+                }
+                $start = $this->minutes($slot['start_time'] ?? null);
+                $end = $this->minutes($slot['end_time'] ?? null);
+                if ($start !== null && $end !== null && $start !== $end) {
+                    return false;
+                }
+            }
+        }
+
+        return $days > 0;
+    }
+
     public function openLabel(?\Carbon\CarbonInterface $now = null): ?string
     {
         $slots = $this->slotsByDay();

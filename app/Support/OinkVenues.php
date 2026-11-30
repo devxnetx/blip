@@ -38,6 +38,12 @@ class OinkVenues
                 }
 
                 $oinkId = (int) $row['id'];
+                if (Venue::isClosedForever($row['operational_status'] ?? null, $row['hours'] ?? null)) {
+                    Venue::query()->where('oink_id', $oinkId)->delete();
+                    $skipped++;
+
+                    continue;
+                }
                 $attributes = self::attributes($row, $phones[$oinkId] ?? null);
                 $venue = Venue::query()->updateOrCreate(
                     ['oink_id' => $oinkId],

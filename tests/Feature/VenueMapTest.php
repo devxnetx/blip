@@ -21,9 +21,18 @@ class VenueMapTest extends TestCase
             ->assertSee('id="venue-lightbox"', false)
             ->assertSee('id="venue-thumbs"', false)
             ->assertSee('>Клубове<', false)
+            ->assertSee('id="venue-copy"', false)
+            ->assertSee('id="venue-share"', false)
+            ->assertSee('Копирай връзката към клуба', false)
+            ->assertSee('>Сподели<', false)
             ->assertDontSee('id="delete-pin"', false)
             ->assertDontSee('id="delete-venue"', false)
-            ->assertDontSee('id="open-venue-relocate"', false);
+            ->assertDontSee('id="open-venue-relocate"', false)
+            ->assertDontSee('id="venue-hours"', false)
+            ->assertDontSee('id="venue-address"', false)
+            ->assertDontSee('id="venue-rating"', false)
+            ->assertDontSee('id="venue-links"', false)
+            ->assertDontSee('>Oink<', false);
     }
 
     public function test_clubs_in_view_are_returned_for_the_map(): void
@@ -84,6 +93,45 @@ class VenueMapTest extends TestCase
 
         $this->getJson('/api/venues?north=1&south=2&east=10&west=0')
             ->assertStatus(422);
+
+        $closed = $this->venue([
+            'oink_id' => 23,
+            'name' => 'Затворен завинаги',
+            'slug' => 'zatvoren',
+            'latitude' => 42.43,
+            'longitude' => 25.63,
+            'operational_status' => ['status' => ['key_name' => 'PERMANENTLY_CLOSED']],
+            'hours' => [['dow' => 'MO', 'status' => 'OPEN', 'slots' => [['start_time' => '10:00:00', 'end_time' => '22:00:00']]]],
+        ]);
+        $this->venue([
+            'oink_id' => 24,
+            'name' => 'Без часове',
+            'slug' => 'bez_chasove',
+            'latitude' => 42.427,
+            'longitude' => 25.636,
+            'hours' => [
+                ['dow' => 'MO', 'status' => 'CLOSED', 'slots' => []],
+                ['dow' => 'TU', 'status' => 'FULL', 'slots' => []],
+            ],
+        ]);
+
+        $this->getJson('/api/venues?'.http_build_query([
+            'north' => 42.5,
+            'south' => 42.3,
+            'east' => 25.8,
+            'west' => 25.4,
+        ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'venues')
+            ->assertJsonMissing(['name' => 'Затворен завинаги'])
+            ->assertJsonMissing(['name' => 'Без часове']);
+
+        $this->getJson('/api/venues/'.$closed->id)->assertNotFound();
+
+        $this->get('/map?venue='.$here->id)
+            ->assertOk()
+            ->assertSee('property="og:title" content="Клуб 7 — Kostaa"', false)
+            ->assertSee('Нощен клуб.', false);
     }
 
     public function test_a_club_says_when_it_opens_and_keeps_one_copy_of_each_photo(): void

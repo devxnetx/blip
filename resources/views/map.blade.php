@@ -190,22 +190,6 @@
 
         #clubs-toggle-phone { display: none; }
 
-        .venue-links {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 14px;
-        }
-
-        .venue-links a {
-            border: 1.5px solid var(--pin);
-            border-radius: 999px;
-            padding: 8px 14px;
-            color: var(--pin);
-            font-weight: 700;
-            text-decoration: none;
-        }
-
         .bubble.club-bubble small.open { color: #1f7a4d; }
         .bubble.club-bubble small.later { color: var(--pin); }
 
@@ -283,8 +267,6 @@
             border-radius: 8px;
             display: block;
         }
-
-        #venue-hours p { margin: 4px 0; }
 
         #venue-lightbox {
             position: fixed;
@@ -878,7 +860,7 @@
 
         .pin-head h2 { font-size: 18px; line-height: 1.3; }
 
-        #panel-close {
+        #panel-close, #venue-close {
             flex: none;
             width: 28px;
             height: 28px;
@@ -1768,15 +1750,17 @@
                 </div>
                 <div id="venue-thumbs"></div>
             </div>
-            <p id="venue-address"></p>
-            <p id="venue-phone"></p>
-            <p id="venue-rating"></p>
             <p class="story" id="venue-description" hidden></p>
-            <div id="venue-hours"></div>
-            <div class="venue-links" id="venue-links"></div>
             @auth
                 <button class="dark danger" id="delete-venue" type="button">Изтрий клуба</button>
             @endauth
+        </div>
+        <div class="pin-foot">
+            <div class="share-row">
+                <button id="venue-copy" type="button">Копирай връзката към клуба</button>
+                <button id="venue-share" type="button">Сподели</button>
+            </div>
+            <p class="faint" id="venue-copy-status" hidden></p>
         </div>
     </aside>
 

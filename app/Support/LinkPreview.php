@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Pin;
+use App\Models\Venue;
 use Illuminate\Support\Str;
 
 class LinkPreview
@@ -43,6 +44,29 @@ class LinkPreview
             'image' => $image,
             'image_type' => self::imageType($image),
             'url' => self::root().'/map?pin='.$pin->id,
+        ];
+    }
+
+    /**
+     * @return array{title: string, description: string, image: string, image_type: string, url: string}
+     */
+    public static function forVenue(?Venue $venue): array
+    {
+        $page = self::page('Карта — Kostaa', self::FALLBACK_DESCRIPTION, self::root().'/map');
+
+        if ($venue === null || $venue->closedForever() || $venue->latitude === null || $venue->longitude === null) {
+            return $page;
+        }
+
+        $description = self::clean((string) $venue->description, 200);
+        $image = $venue->pinPhoto() ?: self::logo();
+
+        return [
+            'title' => $venue->name.' — Kostaa',
+            'description' => $description !== '' ? $description : self::FALLBACK_DESCRIPTION,
+            'image' => $image,
+            'image_type' => self::imageType($image),
+            'url' => self::root().'/map?venue='.$venue->id,
         ];
     }
 

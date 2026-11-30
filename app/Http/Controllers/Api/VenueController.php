@@ -33,6 +33,7 @@ class VenueController extends Controller
             ->orderBy('name')
             ->limit(5000)
             ->get()
+            ->reject(fn (Venue $venue) => $venue->closedForever())
             ->map(fn (Venue $venue) => $venue->toMapPoint())
             ->values();
 
@@ -42,6 +43,10 @@ class VenueController extends Controller
 
     public function show(Venue $venue): JsonResponse
     {
+        if ($venue->closedForever()) {
+            abort(404);
+        }
+
         return response()->json(['venue' => $venue->toMapDetail()])
             ->header('Cache-Control', 'public, max-age=60');
     }

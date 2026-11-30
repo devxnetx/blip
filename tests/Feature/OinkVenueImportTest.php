@@ -69,6 +69,49 @@ class OinkVenueImportTest extends TestCase
         $this->assertSame('087 729 7705', Venue::query()->where('oink_id', 158508)->value('phone'));
     }
 
+    public function test_a_permanently_closed_club_is_not_imported(): void
+    {
+        Venue::query()->create([
+            'oink_id' => 77,
+            'name' => 'Стар бар',
+            'slug' => 'star_bar',
+            'url' => 'https://www.oink.bg/biz/star_bar',
+            'categories' => [],
+            'hours' => [],
+            'photos' => [],
+            'features' => [],
+            'ratings' => [],
+        ]);
+        $path = $this->file([[
+            'id' => 77,
+            'name' => 'Стар бар',
+            'slug' => 'star_bar',
+            'operational_status' => ['status' => ['key_name' => 'PERMANENTLY_CLOSED']],
+            'hours' => [['dow' => 'MO', 'status' => 'OPEN', 'slots' => [['start_time' => '18:00:00', 'end_time' => '02:00:00']]]],
+        ], [
+            'id' => 78,
+            'name' => 'Празен график',
+            'slug' => 'prazen_grafik',
+            'hours' => [
+                ['dow' => 'MO', 'status' => 'CLOSED', 'slots' => []],
+                ['dow' => 'TU', 'status' => 'CLOSED', 'slots' => []],
+            ],
+        ], [
+            'id' => 79,
+            'name' => 'Жив бар',
+            'slug' => 'zhiv_bar',
+            'hours' => [['dow' => 'FR', 'status' => 'OPEN', 'slots' => [['start_time' => '22:00:00', 'end_time' => '05:00:00']]]],
+        ]]);
+
+        $this->artisan('venues:import-oink', ['--file' => $path])
+            ->expectsOutput('Venues 1 new, 0 updated, 2 skipped.')
+            ->assertSuccessful();
+
+        $this->assertNull(Venue::query()->where('oink_id', 77)->first());
+        $this->assertNull(Venue::query()->where('oink_id', 78)->first());
+        $this->assertNotNull(Venue::query()->where('oink_id', 79)->first());
+    }
+
     public function test_a_missing_venue_file_fails(): void
     {
         $this->artisan('venues:import-oink', ['--file' => '/tmp/kostaa-missing-venues.json'])

@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\VenueController;
 use App\Http\Controllers\PinPageController;
 use App\Http\Controllers\SiteController;
 use App\Models\Pin;
+use App\Models\Venue;
 use App\Support\LinkPreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -54,8 +55,14 @@ Route::get('/map', function (Request $request) {
         $pin = Pin::query()->find((int) $raw);
     }
 
+    $venue = null;
+    $rawVenue = $request->query('venue');
+    if ($pin === null && is_string($rawVenue) && ctype_digit($rawVenue)) {
+        $venue = Venue::query()->find((int) $rawVenue);
+    }
+
     return view('map', [
-        'preview' => LinkPreview::forPin($pin),
+        'preview' => $pin !== null ? LinkPreview::forPin($pin) : LinkPreview::forVenue($venue),
     ]);
 })->name('map');
 Route::view('/testmap', 'testmap');

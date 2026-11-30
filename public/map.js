@@ -1462,19 +1462,6 @@ function renderVenue(venue) {
   open.hidden = !venue.open;
   open.classList.toggle('open', Boolean(venue.open && String(venue.open).startsWith('Отворено')));
   open.classList.toggle('later', Boolean(venue.open) && !String(venue.open).startsWith('Отворено'));
-  const address = [venue.address, venue.district, venue.city].filter(Boolean).join(' · ');
-  document.getElementById('venue-address').textContent = address;
-  document.getElementById('venue-address').hidden = !address;
-  const phone = document.getElementById('venue-phone');
-  phone.textContent = venue.phone || '';
-  phone.hidden = !venue.phone;
-  const rating = document.getElementById('venue-rating');
-  const reviews = Number(venue.reviews) || 0;
-  const ratingText = venue.rating
-    ? `${venue.rating}${reviews === 1 ? ' · 1 отзив' : reviews ? ` · ${reviews} отзива` : ''}`
-    : '';
-  rating.textContent = ratingText;
-  rating.hidden = !ratingText;
   const photos = [];
   (Array.isArray(venue.photos) ? venue.photos : []).forEach((url) => {
     if (photoUrl(url)) {
@@ -1509,34 +1496,6 @@ function renderVenue(venue) {
   const story = document.getElementById('venue-description');
   story.hidden = !venue.description;
   story.textContent = venue.description || '';
-  const hours = document.getElementById('venue-hours');
-  hours.replaceChildren();
-  (venue.hours || []).forEach((line) => {
-    if (!Array.isArray(line) || line.length < 2) {
-      return;
-    }
-    const row = document.createElement('p');
-    row.textContent = `${line[0]}: ${line[1]}`;
-    hours.append(row);
-  });
-  const links = document.getElementById('venue-links');
-  links.replaceChildren();
-  [
-    ['Сайт', venue.website],
-    ['Instagram', venue.instagram],
-    ['Facebook', venue.facebook],
-    ['Oink', venue.url],
-  ].forEach(([label, href]) => {
-    if (!safeUrl(href)) {
-      return;
-    }
-    const link = document.createElement('a');
-    link.href = href;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = label;
-    links.append(link);
-  });
 }
 
 async function openVenue(venue) {
@@ -1546,6 +1505,10 @@ async function openVenue(venue) {
   }
   selectedVenue = venue;
   setPinsOpen(false);
+  const copyStatus = document.getElementById('venue-copy-status');
+  if (copyStatus) {
+    copyStatus.hidden = true;
+  }
   const venuePanel = document.getElementById('venue-panel');
   venuePanel.hidden = false;
   const scroller = venuePanel.querySelector('.pin-scroll');
@@ -1590,6 +1553,45 @@ document.querySelectorAll('#clubs-toggle, #clubs-toggle-phone').forEach((button)
 });
 paintClubsToggle();
 document.getElementById('venue-close').addEventListener('click', closeVenue);
+
+function venueUrl(venue) {
+  const url = new URL('/map', window.location.origin);
+  url.searchParams.set('venue', String(venue.id));
+  return url.toString();
+}
+
+async function copyVenueLink(venue) {
+  const copied = await copyText(venueUrl(venue));
+  const status = document.getElementById('venue-copy-status');
+  status.hidden = false;
+  status.textContent = copied ? 'Връзката е копирана.' : venueUrl(venue);
+}
+
+async function shareVenue(venue) {
+  const url = venueUrl(venue);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: venue.name, text: venue.name, url });
+      return;
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        return;
+      }
+    }
+  }
+  await copyVenueLink(venue);
+}
+
+document.getElementById('venue-copy').addEventListener('click', () => {
+  if (selectedVenue) {
+    copyVenueLink(selectedVenue);
+  }
+});
+document.getElementById('venue-share').addEventListener('click', () => {
+  if (selectedVenue) {
+    shareVenue(selectedVenue);
+  }
+});
 document.getElementById('venue-prev').addEventListener('click', () => showVenuePhoto(venuePhotoIndex - 1));
 document.getElementById('venue-next').addEventListener('click', () => showVenuePhoto(venuePhotoIndex + 1));
 document.getElementById('venue-main').addEventListener('click', () => {
@@ -3393,7 +3395,7 @@ function goToCity(city) {
   showCity(city.latitude, city.longitude);
 }
 
-let holdLink = /^\d+$/.test(new URLSearchParams(window.location.search).get('pin') || '');
+let holdLink = /^\d+$/.test(pageParams.get('pin') || '') || /^\d+$/.test(pageParams.get('venue') || '');
 
 function revealIfFar(point) {
   if (holdLink || !point) {
@@ -3495,6 +3497,7 @@ function placeLinkedPin(pin) {
       bearing: map.getBearing(),
     });
     drawMarkers();
+    drawVenueMarkers();
   };
   if (map.isStyleLoaded()) {
     move();
@@ -3539,12 +3542,47 @@ function openTodayList(city) {
   loadNearby(18);
 }
 
+async function openLinkedVenue() {
+  const id = pageParams.get('venue');
+  if (!id || !/^\d+$/.test(id)) {
+    return false;
+  }
+  try {
+    const response = await fetch(`/api/venues/${id}`, { headers: headers() });
+    if (!response.ok) {
+      return false;
+    }
+    const body = await response.json();
+    const venue = body.venue;
+    if (!venue || !Number.isFinite(Number(venue.latitude)) || !Number.isFinite(Number(venue.longitude))) {
+      return false;
+    }
+    venue.latitude = Number(venue.latitude);
+    venue.longitude = Number(venue.longitude);
+    if (!clubsOn) {
+      clubsOn = true;
+      paintClubsToggle();
+    }
+    venues = [venue, ...venues.filter((item) => item.id !== venue.id)];
+    openVenue(venue);
+    placeLinkedPin(venue);
+    hideBoot();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function openOnCity() {
   paintPhoneAhead();
   paintDesktopTime();
   if (holdLink) {
-    const opened = await openLinkedPin();
-    if (opened) {
+    const openedPin = await openLinkedPin();
+    if (openedPin) {
+      return;
+    }
+    const openedVenue = await openLinkedVenue();
+    if (openedVenue) {
       return;
     }
     holdLink = false;
