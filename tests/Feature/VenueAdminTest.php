@@ -8,6 +8,8 @@ use App\Models\Report;
 use App\Models\User;
 use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -121,6 +123,7 @@ class VenueAdminTest extends TestCase
             ->assertOk()
             ->assertSee('id="delete-pin"', false)
             ->assertSee('id="delete-venue"', false)
+            ->assertSee('id="open-venue-relocate"', false)
             ->assertSee('Изтрий пина')
             ->assertSee('Изтрий клуба');
 
@@ -141,6 +144,87 @@ class VenueAdminTest extends TestCase
 
         $this->assertNull(Venue::query()->find($club->id));
         $this->assertNotNull(Venue::query()->find($kept->id));
+    }
+
+    public function test_an_admin_moves_a_club_by_point_or_address(): void
+    {
+        $club = $this->venue([
+            'oink_id' => 40,
+            'name' => '042 Bar and Dinner',
+            'slug' => '042_bar_move',
+            'city' => 'гр. Стара Загора',
+            'address' => 'ул. Стара 1',
+            'latitude' => 42.426,
+            'longitude' => 25.635,
+        ]);
+        $admin = User::query()->where('name', 'devxnetx')->firstOrFail();
+
+        $this->postJson('/admin/venues/'.$club->id.'/move', [
+            'latitude' => 42.43,
+            'longitude' => 25.64,
+        ])->assertUnauthorized();
+
+        $this->actingAs($admin)->postJson('/admin/venues/'.$club->id.'/move', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('address');
+
+        $this->actingAs($admin)->postJson('/admin/venues/'.$club->id.'/move', [
+            'latitude' => 42.43,
+            'longitude' => 25.64,
+        ])->assertOk()
+            ->assertJsonPath('latitude', 42.43)
+            ->assertJsonPath('longitude', 25.64)
+            ->assertJsonPath('address', 'ул. Стара 1');
+
+        $club->refresh();
+        $this->assertEquals(42.43, (float) $club->latitude);
+        $this->assertSame('ул. Стара 1', $club->address);
+
+        Http::fake([
+            'nominatim.openstreetmap.org/*' => Http::sequence()
+                ->push([[
+                    'lat' => '42.70000',
+                    'lon' => '23.32000',
+                    'category' => 'highway',
+                    'type' => 'residential',
+                    'address' => [
+                        'city' => 'Стара Загора',
+                        'road' => 'Главна',
+                        'house_number' => '10',
+                    ],
+                ]])
+                ->push([[
+                    'lat' => '42.43100',
+                    'lon' => '25.64000',
+                    'category' => 'highway',
+                    'type' => 'residential',
+                    'address' => [
+                        'city' => 'Стара Загора',
+                        'road' => 'Главна',
+                        'house_number' => '10',
+                    ],
+                ]]),
+        ]);
+
+        $this->actingAs($admin)->postJson('/admin/venues/'.$club->id.'/move', [
+            'address' => 'ул. Главна 10',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('address');
+
+        $club->refresh();
+        $this->assertEquals(42.43, (float) $club->latitude);
+        Cache::flush();
+
+        $this->actingAs($admin)->postJson('/admin/venues/'.$club->id.'/move', [
+            'address' => 'ул. Главна 10',
+        ])->assertOk()
+            ->assertJsonPath('latitude', 42.431)
+            ->assertJsonPath('longitude', 25.64)
+            ->assertJsonPath('address', 'ул. Главна 10');
+
+        $club->refresh();
+        $this->assertSame('ул. Главна 10', $club->address);
+        $this->assertSame('гр. Стара Загора', $club->city);
     }
 
     /**

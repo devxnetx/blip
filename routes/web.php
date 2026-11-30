@@ -107,6 +107,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/venues', [VenueController::class, 'index'])->name('admin.venues');
     Route::get('/admin/venues/{venue}', [VenueController::class, 'show'])->whereNumber('venue')->name('admin.venues.show');
     Route::delete('/admin/venues/{venue}', [VenueController::class, 'destroy'])->whereNumber('venue')->name('admin.venues.destroy');
+    Route::post('/admin/venues/{venue}/move', [VenueController::class, 'move'])->whereNumber('venue')->name('admin.venues.move');
     Route::get('/admin/pins', [AdminPinController::class, 'index'])->name('admin.pins');
     Route::post('/admin/pins', [AdminPinController::class, 'store'])->name('admin.pins.store');
     Route::get('/admin/pins/unassigned', [AdminPinController::class, 'unassigned'])->name('admin.pins.unassigned');

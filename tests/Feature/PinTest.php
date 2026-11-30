@@ -166,6 +166,7 @@ class PinTest extends TestCase
             ->assertDontSee('Изтрий пина')
             ->assertDontSee('Изтрий клуба')
             ->assertDontSee('id="open-relocate"', false)
+            ->assertDontSee('id="open-venue-relocate"', false)
             ->assertDontSee('id="relocate"', false)
             ->assertDontSee('Избери на картата')
             ->assertDontSee('Без място')

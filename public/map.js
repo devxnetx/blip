@@ -116,6 +116,7 @@ let listCategory = '';
 let loadTimer = 0;
 let picking = false;
 let relocating = false;
+let relocateMode = 'pin';
 let placingId = null;
 let unassignedRows = [];
 let draftMarker = null;
@@ -1539,6 +1540,7 @@ function renderVenue(venue) {
 }
 
 async function openVenue(venue) {
+  closeRelocate();
   if (!panel.hidden) {
     closePanel();
   }
@@ -1569,6 +1571,9 @@ async function openVenue(venue) {
 }
 
 function closeVenue() {
+  if (relocateMode === 'venue') {
+    closeRelocate();
+  }
   selectedVenue = null;
   closeVenueLightbox();
   const venuePanel = document.getElementById('venue-panel');
@@ -3692,6 +3697,14 @@ if (relocateBox && openRelocate) {
     relocateError.textContent = message;
   }
 
+  function relocateSheet() {
+    return relocateMode === 'venue' ? document.getElementById('venue-panel') : panel;
+  }
+
+  function relocateTarget() {
+    return relocateMode === 'venue' ? selectedVenue : selected;
+  }
+
   function flyToMovedPin(moved) {
     const latitude = Number(moved.latitude);
     const longitude = Number(moved.longitude);
@@ -3701,10 +3714,11 @@ if (relocateBox && openRelocate) {
     viewTouched = true;
     forgetView();
     introToken += 1;
+    const sheet = relocateSheet();
     const desktop = window.matchMedia('(min-width: 801px)').matches;
     let padding;
     if (desktop) {
-      const edges = [panel.getBoundingClientRect().left];
+      const edges = [sheet ? sheet.getBoundingClientRect().left : 0];
       if (!relocateBox.hidden) {
         edges.push(relocateBox.getBoundingClientRect().left);
       }
@@ -3735,13 +3749,15 @@ if (relocateBox && openRelocate) {
   }
 
   async function moveSelected(body) {
-    if (!selected || relocateLock) {
+    const target = relocateTarget();
+    if (!target || relocateLock) {
       return;
     }
+    const venueMove = relocateMode === 'venue';
     relocateLock = true;
     relocateError.hidden = true;
     try {
-      const response = await fetch(`/admin/pins/${selected.id}/move`, {
+      const response = await fetch(venueMove ? `/admin/venues/${target.id}/move` : `/admin/pins/${target.id}/move`, {
         method: 'POST',
         headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -3754,15 +3770,29 @@ if (relocateBox && openRelocate) {
         throw new Error(await readError(response));
       }
       const moved = await response.json();
-      pins = [moved, ...pins.filter((pin) => pin.id !== moved.id)];
-      selected = moved;
-      empty.hidden = pins.length !== 0;
-      drawMarkers();
-      if (body.address != null) {
-        if (!window.matchMedia('(min-width: 801px)').matches) {
-          panel.hidden = true;
+      const sheet = relocateSheet();
+      if (venueMove) {
+        venues = venues.map((venue) => (venue.id === moved.id ? { ...venue, ...moved } : venue));
+        if (!venues.some((venue) => venue.id === moved.id)) {
+          venues.push(moved);
         }
-        renderPanel();
+        selectedVenue = { ...(selectedVenue || {}), ...moved };
+        drawVenueMarkers();
+      } else {
+        pins = [moved, ...pins.filter((pin) => pin.id !== moved.id)];
+        selected = moved;
+        empty.hidden = pins.length !== 0;
+        drawMarkers();
+      }
+      if (body.address != null) {
+        if (!window.matchMedia('(min-width: 801px)').matches && sheet) {
+          sheet.hidden = true;
+        }
+        if (venueMove) {
+          renderVenue(selectedVenue);
+        } else {
+          renderPanel();
+        }
         addressLanded = true;
         document.getElementById('relocate-city').textContent = `${relocateCityName(moved)},`;
         flyToMovedPin(moved);
@@ -3770,21 +3800,30 @@ if (relocateBox && openRelocate) {
       }
       addressLanded = false;
       closeRelocate();
-      panel.hidden = false;
-      renderPanel();
+      if (sheet) {
+        sheet.hidden = false;
+      }
+      if (venueMove) {
+        renderVenue(selectedVenue);
+      } else {
+        renderPanel();
+      }
       flyToMovedPin(moved);
     } catch (err) {
       showRelocateError(err.message || 'Мястото не е записано.');
-      if (selected) {
-        panel.hidden = false;
+      const sheet = relocateSheet();
+      if (relocateTarget() && sheet) {
+        sheet.hidden = false;
       }
     } finally {
       relocateLock = false;
     }
   }
 
-  openRelocate.addEventListener('click', () => {
-    if (!selected) {
+  function showRelocate(mode) {
+    relocateMode = mode;
+    const target = relocateTarget();
+    if (!target) {
       return;
     }
     stopPicking();
@@ -3792,21 +3831,29 @@ if (relocateBox && openRelocate) {
     relocateAddress.value = '';
     relocateError.hidden = true;
     addressLanded = false;
-    document.getElementById('relocate-city').textContent = `${relocateCityName(selected)},`;
+    document.getElementById('relocate-city').textContent = `${relocateCityName(target)},`;
     relocateBox.hidden = false;
-  });
+  }
+
+  openRelocate.addEventListener('click', () => showRelocate('pin'));
+
+  const openVenueRelocate = document.getElementById('open-venue-relocate');
+  if (openVenueRelocate) {
+    openVenueRelocate.addEventListener('click', () => showRelocate('venue'));
+  }
 
   document.getElementById('relocate-close').addEventListener('click', () => {
-    const pin = selected;
+    const target = relocateTarget();
+    const sheet = relocateSheet();
     const landed = addressLanded;
     addressLanded = false;
     closeRelocate();
-    if (!pin) {
+    if (!target || !sheet) {
       return;
     }
-    panel.hidden = false;
+    sheet.hidden = false;
     if (landed) {
-      flyToMovedPin(pin);
+      flyToMovedPin(target);
     }
   });
 
@@ -3822,7 +3869,7 @@ if (relocateBox && openRelocate) {
   });
 
   relocatePick.addEventListener('click', () => {
-    if (!selected) {
+    if (!relocateTarget()) {
       return;
     }
     stopPicking();
@@ -3832,12 +3879,15 @@ if (relocateBox && openRelocate) {
     relocatePick.textContent = 'Кликни върху картата';
     relocateError.hidden = true;
     if (!window.matchMedia('(min-width: 801px)').matches) {
-      panel.hidden = true;
+      const sheet = relocateSheet();
+      if (sheet) {
+        sheet.hidden = true;
+      }
     }
   });
 
   map.on('click', (event) => {
-    if (!relocating || !selected || relocateLock) {
+    if (!relocating || !relocateTarget() || relocateLock) {
       return;
     }
     moveSelected({

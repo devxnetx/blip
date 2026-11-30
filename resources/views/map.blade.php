@@ -1753,6 +1753,9 @@
                 <span id="venue-open" hidden></span>
                 <span id="venue-category" hidden></span>
             </p>
+            @auth
+                <button class="text-btn" id="open-venue-relocate" type="button">Премести</button>
+            @endauth
         </div>
         <div class="pin-scroll">
             <div id="venue-photos" hidden>
