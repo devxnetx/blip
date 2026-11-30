@@ -15,8 +15,10 @@ class VenueMapTest extends TestCase
     {
         $this->get('/map')
             ->assertOk()
-            ->assertSee('id="clubs-toggle"', false)
-            ->assertSee('id="clubs-toggle-phone"', false)
+            ->assertSee('id="clubs-toggle" type="button" aria-pressed="true"', false)
+            ->assertSee('id="clubs-toggle-phone" type="button" aria-pressed="false"', false)
+            ->assertSee('id="clubs-toggle-phone" type="button" aria-pressed="false">Клубове</button>', false)
+            ->assertSee('<button class="city-pill" id="open-cities-mobile"', false)
             ->assertSee('id="venue-panel"', false)
             ->assertSee('id="venue-lightbox"', false)
             ->assertSee('id="venue-thumbs"', false)

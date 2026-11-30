@@ -90,7 +90,9 @@ const replyText = document.getElementById('reply-text');
 let pins = [];
 let markers = [];
 let selected = null;
-let clubsOn = localStorage.getItem('kostaa-clubs') !== '0';
+const phoneLayout = window.matchMedia('(max-width: 800px)').matches;
+const savedClubs = localStorage.getItem('kostaa-clubs');
+let clubsOn = savedClubs === null ? !phoneLayout : savedClubs !== '0';
 let venues = [];
 let venueMarkers = [];
 let selectedVenue = null;
@@ -1304,6 +1306,15 @@ function paintClubsToggle() {
   });
 }
 
+function syncSheetScrim() {
+  const scrim = document.getElementById('sheet-scrim');
+  if (!scrim) {
+    return;
+  }
+  const venuePanel = document.getElementById('venue-panel');
+  scrim.hidden = panel.hidden && (!venuePanel || venuePanel.hidden);
+}
+
 function setClubs(on) {
   clubsOn = on;
   localStorage.setItem('kostaa-clubs', on ? '1' : '0');
@@ -1511,6 +1522,7 @@ async function openVenue(venue) {
   }
   const venuePanel = document.getElementById('venue-panel');
   venuePanel.hidden = false;
+  syncSheetScrim();
   const scroller = venuePanel.querySelector('.pin-scroll');
   if (scroller) {
     scroller.scrollTop = 0;
@@ -1543,6 +1555,7 @@ function closeVenue() {
   if (venuePanel) {
     venuePanel.hidden = true;
   }
+  syncSheetScrim();
   if (map.isStyleLoaded()) {
     drawVenueMarkers();
   }
@@ -1707,6 +1720,7 @@ async function openPin(pin) {
   document.getElementById('copy-status').hidden = true;
   setPinsOpen(false);
   panel.hidden = false;
+  syncSheetScrim();
   const scroller = panel.querySelector('.pin-scroll');
   if (scroller) {
     scroller.scrollTop = 0;
@@ -1745,6 +1759,7 @@ function closePanel() {
   selected = null;
   replies = [];
   panel.hidden = true;
+  syncSheetScrim();
   if (map.isStyleLoaded()) {
     drawMarkers();
   }
@@ -3081,6 +3096,18 @@ tourNext.addEventListener('click', () => {
 
 window.addEventListener('resize', syncTour);
 
+document.getElementById('sheet-scrim').addEventListener('click', () => {
+  if (!panel.hidden) {
+    closePanel();
+  }
+  const venuePanel = document.getElementById('venue-panel');
+  if (venuePanel && !venuePanel.hidden) {
+    closeVenue();
+  }
+});
+
+/*
+Phone app suggestion is off for now. Uncomment with the #install banner.
 const installEl = document.getElementById('install');
 const installGo = document.getElementById('install-go');
 const installHint = document.getElementById('install-hint');
@@ -3121,6 +3148,7 @@ document.getElementById('install-close').addEventListener('click', () => {
 if (phoneScreen && ios) {
   showInstall();
 }
+*/
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

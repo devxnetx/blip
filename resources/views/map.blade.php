@@ -466,6 +466,10 @@
 
         .phone-dock { display: contents; }
 
+        .phone-row { display: none; }
+
+        .sheet-scrim { display: none; }
+
         .bars { width: 18px; margin: 0 auto; }
 
         .bars i {
@@ -508,6 +512,7 @@
         .nearby[hidden],
         .relocate[hidden],
         .install[hidden],
+        .sheet-scrim[hidden],
         .admin-scrim[hidden],
         .list-menu[hidden],
         #pin-search[hidden],
@@ -1520,6 +1525,24 @@
             .maplibregl-ctrl-bottom-left { display: none; }
             .panel, .nearby, #cities-modal { left: 0; right: 0; top: 0; bottom: 0; width: auto; border-radius: 0; }
 
+            #panel,
+            #venue-panel {
+                top: 25%;
+                border-radius: 22px 22px 0 0;
+                padding-bottom: max(20px, env(safe-area-inset-bottom));
+            }
+
+            .sheet-scrim {
+                position: fixed;
+                inset: 0;
+                z-index: 9000;
+                display: block;
+                border: 0;
+                padding: 0;
+                background: rgba(28, 27, 25, 0.35);
+                cursor: pointer;
+            }
+
             .relocate {
                 top: auto;
                 right: 12px;
@@ -1558,18 +1581,22 @@
                 color: #fff;
             }
 
+            .phone-row {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+            }
+
             #clubs-toggle-phone {
                 display: inline-flex;
-                position: fixed;
-                z-index: 600;
-                top: calc(max(8px, env(safe-area-inset-top)) + 48px);
-                left: 12px;
+                align-items: center;
+                justify-content: center;
+                min-height: 48px;
+                padding: 0 18px;
                 border: 1px solid rgba(28, 27, 25, 0.16);
                 background: #fff;
                 color: #1c1b19;
-                min-height: 36px;
-                padding: 0 14px;
-                font-size: 14px;
+                font-size: 16px;
                 box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
             }
 
@@ -1677,7 +1704,6 @@
             <button class="city-pill" id="open-pins" type="button">Пинове</button>
         </div>
     </header>
-    <button class="city-pill on" id="clubs-toggle-phone" type="button" aria-pressed="true">Клубове</button>
     <div class="phone-time" id="phone-time" role="group" aria-label="Кога">
         <button type="button" data-ahead="4" class="on" aria-pressed="true">Тия дни</button>
         <button type="button" data-ahead="10" aria-pressed="false">10 дни</button>
@@ -1696,7 +1722,10 @@
         <button class="hud" id="locate" type="button" aria-label="Центрирай на моето място"><span class="locate-simple"></span><span class="locate-cross" aria-hidden="true"><i class="ring"></i><i class="h"></i><i class="v"></i><i class="dot"></i></span></button>
         <button class="hud" id="open-list" type="button" aria-label="Пинове наблизо"><span class="bars"><i></i><i></i><i></i></span></button>
         <button class="hud" id="open-search-mobile" type="button" aria-label="Търси"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
-        <button class="city-pill" id="open-cities-mobile" type="button">Градове</button>
+        <div class="phone-row">
+            <button class="city-pill" id="clubs-toggle-phone" type="button" aria-pressed="false">Клубове</button>
+            <button class="city-pill" id="open-cities-mobile" type="button">Градове</button>
+        </div>
     </div>
     <div id="pin-search" hidden>
         <button class="pin-search-scrim" id="pin-search-scrim" type="button" aria-label="Затвори търсенето"></button>
@@ -1724,6 +1753,8 @@
     <button class="toast" id="toast" type="button" hidden></button>
     <button class="banner" id="banner" type="button" hidden>Картата не успя да зареди пиновете. Опитай пак.</button>
     <p class="empty" id="empty" hidden>Нищо в този изглед.</p>
+
+    <button class="sheet-scrim" id="sheet-scrim" type="button" hidden aria-label="Затвори"></button>
 
     <aside class="panel" id="venue-panel" hidden>
         <div class="pin-head">
@@ -1955,6 +1986,7 @@
         </section>
     @endauth
 
+    {{-- Phone app suggestion is off for now. Uncomment this block later.
     <aside class="install" id="install" hidden>
         @if (config('blip.app_store_url') || config('blip.play_store_url'))
             <p>Има приложение за телефона. Може и да добавиш тази страница на началния екран.</p>
@@ -1975,6 +2007,7 @@
             <button id="install-close" type="button">Не сега</button>
         </div>
     </aside>
+    --}}
 
     <script>window.KOSTAA_CATEGORIES = @json($categories, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
     <script>window.KOSTAA_CITY_SLUGS = @json($citySlugs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
