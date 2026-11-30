@@ -1025,12 +1025,12 @@ function drawMarkers() {
     const image = safeUrl(pin.image_url)
       ? `<img src="${safeUrl(pin.image_url)}" alt="">`
       : '';
-    const kindHtml = kind ? `<small>${escapeHtml(kind)}</small>` : '';
-    const whenHtml = when ? `<small class="${timeHot(pin) ? 'soon' : ''}">${escapeHtml(when)}</small>` : '';
+    const kindHtml = kind ? `<i class="kind">${escapeHtml(kind)}</i>` : '';
+    const whenHtml = when ? `<i class="when${timeHot(pin) ? ' soon' : ''}">${escapeHtml(when)}</i>` : '';
     const tailClass = pin.tail === 'right' || pin.tail === 'left' ? ` tail-${pin.tail}` : '';
     const selectedClass = selected && selected.id === pin.id ? ' is-selected' : '';
     const element = markerElement(
-      `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${kindHtml}${whenHtml}</div></div><div class="tail"></div></div></div>`,
+      `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${kindHtml || whenHtml ? `<small class="pair">${kindHtml}${whenHtml}</small>` : ''}</div></div><div class="tail"></div></div></div>`,
       () => {
         const region = currentRegion();
         const close = region && region.latitudeDelta <= REVEAL_DELTA;
@@ -1357,13 +1357,13 @@ function drawVenueMarkers() {
     venueMarkers.push(marker);
   });
   items.singles.forEach((venue) => {
-    const kind = venue.category ? `<small>${escapeHtml(venue.category)}</small>` : '';
+    const kind = venue.category ? `<i class="kind">${escapeHtml(venue.category)}</i>` : '';
     const openClass = venue.open && String(venue.open).startsWith('Отворено') ? 'open' : 'later';
-    const when = venue.open ? `<small class="${openClass}">${escapeHtml(venue.open)}</small>` : '';
+    const when = venue.open ? `<i class="when ${openClass}">${escapeHtml(venue.open)}</i>` : '';
     const image = photoUrl(venue.photo) ? `<img src="${escapeHtml(venue.photo)}" alt="">` : '';
     const selectedClass = selectedVenue && selectedVenue.id === venue.id ? ' is-selected' : '';
     const element = markerElement(
-      `<div class="bubble-wrap"><div class="bubble-card club-card${selectedClass}"><div class="bubble club-bubble">${image}<div class="meta"><span>${escapeHtml(venue.name)}</span>${when}${kind}</div></div><div class="tail"></div></div></div>`,
+      `<div class="bubble-wrap"><div class="bubble-card club-card${selectedClass}"><div class="bubble club-bubble">${image}<div class="meta"><span>${escapeHtml(venue.name)}</span>${when || kind ? `<small class="pair">${when}${kind}</small>` : ''}</div></div><div class="tail"></div></div></div>`,
       () => openVenue(venue),
     );
     const marker = new maplibregl.Marker({ element, anchor: 'bottom' })

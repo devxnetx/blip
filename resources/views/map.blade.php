@@ -123,18 +123,49 @@
             line-height: 1.2;
         }
 
-        .bubble small {
+        .bubble small,
+        .bubble small.pair i {
             display: block;
             flex: none;
             margin: 0;
             padding: 0;
             color: #cfcabe;
             font-size: 11px;
+            font-style: normal;
             font-weight: 600;
             line-height: 1.2;
         }
 
-        .bubble small.soon { color: #ff5c5c; }
+        .bubble small.soon,
+        .bubble small.pair i.soon { color: #ff5c5c; }
+
+        @media (min-width: 801px) {
+            .bubble small.pair {
+                display: block;
+                width: max-content;
+                max-width: 208px;
+                overflow: hidden;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+                font-size: 10px;
+            }
+
+            .bubble small.pair i {
+                display: inline;
+                overflow: visible;
+                font-size: 10px;
+                white-space: nowrap;
+                text-overflow: clip;
+            }
+
+            .bubble small.pair i + i::before {
+                content: "·";
+                margin-right: 4px;
+                color: #cfcabe;
+            }
+
+            .bubble.club-bubble small.pair i + i::before { color: var(--muted); }
+        }
 
         .maplibregl-map,
         .bubble,
@@ -181,7 +212,8 @@
             box-shadow: 0 0 0 2px var(--pin);
         }
 
-        .bubble.club-bubble small { color: var(--muted); }
+        .bubble.club-bubble small,
+        .bubble.club-bubble small.pair i { color: var(--muted); }
 
         #clubs-toggle.on {
             background: var(--ink);
@@ -190,8 +222,10 @@
 
         #clubs-toggle-phone { display: none; }
 
-        .bubble.club-bubble small.open { color: #1f7a4d; }
-        .bubble.club-bubble small.later { color: var(--pin); }
+        .bubble.club-bubble small.open,
+        .bubble.club-bubble small.pair i.open { color: #1f7a4d; }
+        .bubble.club-bubble small.later,
+        .bubble.club-bubble small.pair i.later { color: var(--pin); }
 
         #venue-open.open { color: #1f7a4d; }
         #venue-open.later { color: var(--pin); }
@@ -888,6 +922,21 @@
             color: var(--muted);
             font-size: 13px;
             font-weight: 600;
+        }
+
+        @media (min-width: 801px) {
+            .pin-meta {
+                flex-wrap: nowrap;
+                min-width: 0;
+                font-size: 12px;
+            }
+
+            .pin-meta span {
+                min-width: 0;
+                overflow: hidden;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
         }
 
         #panel-category:not([hidden]) + #panel-time:not([hidden])::before {
