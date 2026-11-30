@@ -1705,8 +1705,8 @@
         </div>
     </header>
     <div class="phone-time" id="phone-time" role="group" aria-label="Кога">
-        <button type="button" data-ahead="4" class="on" aria-pressed="true">Тия дни</button>
-        <button type="button" data-ahead="10" aria-pressed="false">10 дни</button>
+        <button type="button" data-ahead="4" aria-pressed="false">Тия дни</button>
+        <button type="button" data-ahead="10" class="on" aria-pressed="true">10 дни</button>
         <button type="button" data-ahead="all" aria-pressed="false">Всичко</button>
     </div>
     @auth

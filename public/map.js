@@ -101,7 +101,7 @@ const pageParams = new URLSearchParams(window.location.search);
 let period = pageParams.get('period') === 'today' ? 'today' : '';
 let desktopAhead = '10';
 let listCity = '';
-let phoneAhead = '4';
+let phoneAhead = '10';
 if (!window.matchMedia('(min-width: 801px)').matches) {
   const asked = pageParams.get('ahead');
   if (asked === '4' || asked === '10' || asked === 'all') {
@@ -2226,7 +2226,7 @@ document.getElementById('phone-time').addEventListener('click', (event) => {
   phoneAhead = button.dataset.ahead;
   const url = new URL(window.location.href);
   url.searchParams.delete('period');
-  if (phoneAhead === '4') {
+  if (phoneAhead === '10') {
     url.searchParams.delete('ahead');
   } else {
     url.searchParams.set('ahead', phoneAhead);
@@ -2639,7 +2639,7 @@ function openSearchHint(hint) {
       url.searchParams.set('ahead', '4');
     } else {
       phoneAhead = '4';
-      url.searchParams.delete('ahead');
+      url.searchParams.set('ahead', '4');
     }
   } else if (desktopMap() && period === 'today') {
     period = '';
@@ -3509,6 +3509,16 @@ function followCity() {
   });
 }
 
+function linkedViewPadding() {
+  if (window.matchMedia('(min-width: 801px)').matches) {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+  const height = Math.max(map.getContainer().clientHeight, window.innerHeight, 1);
+  const sheet = Math.round(height * 0.75);
+  const top = Math.min(56, Math.max(0, height - sheet - 80));
+  return { top, right: 16, bottom: sheet, left: 16 };
+}
+
 function placeLinkedPin(pin) {
   const latitude = Number(pin.latitude);
   const longitude = Number(pin.longitude);
@@ -3517,12 +3527,12 @@ function placeLinkedPin(pin) {
   viewTouched = true;
   introToken += 1;
   const move = () => {
-    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     map.jumpTo({
       center: [longitude, latitude],
       zoom,
       pitch: Math.max(map.getPitch(), 48),
       bearing: map.getBearing(),
+      padding: linkedViewPadding(),
     });
     drawMarkers();
     drawVenueMarkers();
