@@ -116,7 +116,7 @@ class Venue extends Model
     }
 
     /**
-     * @return array{id: int, name: string, latitude: float, longitude: float, category: string}
+     * @return array{id: int, name: string, latitude: float, longitude: float, category: string, photo: ?string, open: ?string}
      */
     public function toMapPoint(): array
     {
@@ -126,6 +126,8 @@ class Venue extends Model
             'latitude' => (float) $this->latitude,
             'longitude' => (float) $this->longitude,
             'category' => $this->categoryLabel(),
+            'photo' => $this->pinPhoto(),
+            'open' => $this->openLabel(),
         ];
     }
 
@@ -144,7 +146,7 @@ class Venue extends Model
             'reviews' => $this->reviews_count,
             'price_level' => $this->price_level,
             'description' => $this->description,
-            'photo' => $this->photoUrl(),
+            'photos' => $this->galleryPhotos(),
             'hours' => $this->hourLines(),
             'website' => $this->website,
             'instagram' => $this->instagram,
@@ -153,14 +155,228 @@ class Venue extends Model
         ];
     }
 
-    public function photoUrl(): ?string
+    public function pinPhoto(): ?string
     {
+        return $this->bestPhotos(false)[0] ?? null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function galleryPhotos(): array
+    {
+        return $this->bestPhotos(true);
+    }
+
+    public function openLabel(?\Carbon\CarbonInterface $now = null): ?string
+    {
+        $slots = $this->slotsByDay();
+        if ($slots === []) {
+            return null;
+        }
+
+        $now = ($now ?? now())->copy()->timezone('Europe/Sofia');
+        $days = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+        $today = $days[$now->dayOfWeekIso - 1];
+        $minute = ($now->hour * 60) + $now->minute;
+        $close = $this->closesAt($today, $minute, $slots, $days);
+
+        if ($close !== null) {
+            return 'Отворено до '.$this->clock($close);
+        }
+
+        $next = $this->opensNext($today, $minute, $slots, $days);
+        if ($next === null) {
+            return null;
+        }
+
+        if ($next['delta'] <= 360) {
+            return 'Отваря след '.$this->wait($next['delta']);
+        }
+
+        $when = $this->clock($next['start']);
+        if ($next['add'] === 0) {
+            return 'Отваря в '.$when;
+        }
+        if ($next['add'] === 1) {
+            return 'Отваря утре в '.$when;
+        }
+
+        $names = [
+            'MO' => 'понеделник',
+            'TU' => 'вторник',
+            'WE' => 'сряда',
+            'TH' => 'четвъртък',
+            'FR' => 'петък',
+            'SA' => 'събота',
+            'SU' => 'неделя',
+        ];
+
+        return 'Отваря в '.$names[$next['day']].' в '.$when;
+    }
+
+    /**
+     * One URL per picture. The pin prefers the medium size. The gallery prefers large.
+     *
+     * @return list<string>
+     */
+    private function bestPhotos(bool $large): array
+    {
+        $best = [];
+        $order = [];
+
         foreach ($this->photos ?? [] as $photo) {
-            if (is_string($photo) && str_starts_with($photo, 'https://')) {
-                return $photo;
+            if (! is_string($photo) || ! str_starts_with($photo, 'https://')) {
+                continue;
+            }
+
+            $key = preg_replace('/_(?:small|medium|large)(?=\.[a-z0-9]+$)/i', '', $photo) ?? $photo;
+            $rank = 1;
+            if (str_contains($photo, '_large.')) {
+                $rank = $large ? 3 : 2;
+            } elseif (str_contains($photo, '_medium.')) {
+                $rank = $large ? 2 : 3;
+            }
+
+            if (! isset($best[$key])) {
+                $order[] = $key;
+                $best[$key] = ['url' => $photo, 'rank' => $rank];
+            } elseif ($rank > $best[$key]['rank']) {
+                $best[$key] = ['url' => $photo, 'rank' => $rank];
+            }
+        }
+
+        $urls = [];
+        foreach ($order as $key) {
+            $urls[] = $best[$key]['url'];
+        }
+
+        return $urls;
+    }
+
+    /**
+     * @return array<string, list<array{0: int, 1: int}>>
+     */
+    private function slotsByDay(): array
+    {
+        $days = [];
+
+        foreach ($this->hours ?? [] as $day) {
+            if (! is_array($day) || ! is_string($day['dow'] ?? null) || $day['dow'] === '') {
+                continue;
+            }
+
+            foreach ($day['slots'] ?? [] as $slot) {
+                if (! is_array($slot)) {
+                    continue;
+                }
+
+                $start = $this->minutes($slot['start_time'] ?? null);
+                $end = $this->minutes($slot['end_time'] ?? null);
+                if ($start === null || $end === null || $start === $end) {
+                    continue;
+                }
+
+                $days[$day['dow']][] = [$start, $end];
+            }
+        }
+
+        foreach ($days as $dow => $ranges) {
+            usort($ranges, fn (array $a, array $b) => $a[0] <=> $b[0]);
+            $days[$dow] = $ranges;
+        }
+
+        return $days;
+    }
+
+    /**
+     * @param  array<string, list<array{0: int, 1: int}>>  $slots
+     * @param  list<string>  $days
+     */
+    private function closesAt(string $today, int $minute, array $slots, array $days): ?int
+    {
+        $index = array_search($today, $days, true);
+        $yesterday = $days[($index + 6) % 7];
+
+        foreach ($slots[$yesterday] ?? [] as [$start, $end]) {
+            if ($end < $start && $minute < $end) {
+                return $end;
+            }
+        }
+
+        foreach ($slots[$today] ?? [] as [$start, $end]) {
+            $openNow = ($end > $start && $minute >= $start && $minute < $end)
+                || ($end < $start && $minute >= $start);
+            if ($openNow) {
+                return $end;
             }
         }
 
         return null;
+    }
+
+    /**
+     * @param  array<string, list<array{0: int, 1: int}>>  $slots
+     * @param  list<string>  $days
+     * @return array{delta: int, start: int, add: int, day: string}|null
+     */
+    private function opensNext(string $today, int $minute, array $slots, array $days): ?array
+    {
+        $index = array_search($today, $days, true);
+
+        for ($add = 0; $add < 7; $add++) {
+            $day = $days[($index + $add) % 7];
+
+            foreach ($slots[$day] ?? [] as [$start]) {
+                if ($add === 0 && $start <= $minute) {
+                    continue;
+                }
+
+                return [
+                    'delta' => ($add * 1440) + $start - $minute,
+                    'start' => $start,
+                    'add' => $add,
+                    'day' => $day,
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    private function minutes(mixed $value): ?int
+    {
+        if (! is_string($value) || ! preg_match('/^(\d{2}):(\d{2})/', $value, $match)) {
+            return null;
+        }
+
+        $hour = (int) $match[1];
+        $minute = (int) $match[2];
+        if ($hour > 23 || $minute > 59) {
+            return null;
+        }
+
+        return ($hour * 60) + $minute;
+    }
+
+    private function clock(int $minutes): string
+    {
+        $minutes %= 1440;
+
+        return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+    }
+
+    private function wait(int $minutes): string
+    {
+        if ($minutes < 60) {
+            return max(1, $minutes).' мин';
+        }
+
+        $hours = intdiv($minutes, 60);
+        if ($minutes % 60 >= 30) {
+            $hours++;
+        }
+
+        return $hours === 1 ? '1 час' : $hours.' часа';
     }
 }

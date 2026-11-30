@@ -1346,14 +1346,18 @@ function drawVenueMarkers() {
   });
   items.singles.forEach((venue) => {
     const kind = venue.category ? `<small>${escapeHtml(venue.category)}</small>` : '';
+    const openClass = venue.open && String(venue.open).startsWith('Отворено') ? 'open' : 'later';
+    const when = venue.open ? `<small class="${openClass}">${escapeHtml(venue.open)}</small>` : '';
+    const image = photoUrl(venue.photo) ? `<img src="${escapeHtml(venue.photo)}" alt="">` : '';
     const selectedClass = selectedVenue && selectedVenue.id === venue.id ? ' is-selected' : '';
     const element = markerElement(
-      `<div class="bubble-wrap"><div class="bubble-card club-card${selectedClass}"><div class="bubble club-bubble"><div class="meta"><span>${escapeHtml(venue.name)}</span>${kind}</div></div><div class="tail"></div></div></div>`,
+      `<div class="bubble-wrap"><div class="bubble-card club-card${selectedClass}"><div class="bubble club-bubble">${image}<div class="meta"><span>${escapeHtml(venue.name)}</span>${when}${kind}</div></div><div class="tail"></div></div></div>`,
       () => openVenue(venue),
     );
     const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
       .setLngLat([venue.longitude, venue.latitude])
       .addTo(map);
+    fitBubblePhoto(element);
     const sparked = selectedVenue && selectedVenue.id === venue.id;
     marker.getElement().style.zIndex = String(sparked ? 2500 : 500);
     venueMarkers.push(marker);
@@ -1407,11 +1411,56 @@ async function loadVenues() {
   }
 }
 
+let venuePhotos = [];
+let venuePhotoIndex = 0;
+let venuePhotoFor = 0;
+
+function photoUrl(url) {
+  return typeof url === 'string' && /^https:\/\//i.test(url) ? url : '';
+}
+
+function showVenuePhoto(index) {
+  if (!venuePhotos.length) {
+    return;
+  }
+  venuePhotoIndex = (index + venuePhotos.length) % venuePhotos.length;
+  const current = venuePhotos[venuePhotoIndex];
+  document.getElementById('venue-photo').src = current;
+  const light = document.getElementById('venue-lightbox-photo');
+  if (!document.getElementById('venue-lightbox').hidden) {
+    light.src = current;
+  }
+  document.getElementById('venue-lightbox-count').textContent = `${venuePhotoIndex + 1} / ${venuePhotos.length}`;
+  document.querySelectorAll('#venue-thumbs button').forEach((button, thumb) => {
+    button.classList.toggle('on', thumb === venuePhotoIndex);
+  });
+  const many = venuePhotos.length > 1;
+  document.getElementById('venue-prev').hidden = !many;
+  document.getElementById('venue-next').hidden = !many;
+  document.getElementById('venue-lightbox-prev').hidden = !many;
+  document.getElementById('venue-lightbox-next').hidden = !many;
+}
+
+function openVenueLightbox(index) {
+  showVenuePhoto(index);
+  document.getElementById('venue-lightbox-photo').src = venuePhotos[venuePhotoIndex];
+  document.getElementById('venue-lightbox').hidden = false;
+}
+
+function closeVenueLightbox() {
+  document.getElementById('venue-lightbox').hidden = true;
+}
+
 function renderVenue(venue) {
   document.getElementById('venue-name').textContent = venue.name || '';
   const category = document.getElementById('venue-category');
   category.textContent = venue.category || '';
   category.hidden = !venue.category;
+  const open = document.getElementById('venue-open');
+  open.textContent = venue.open || '';
+  open.hidden = !venue.open;
+  open.classList.toggle('open', Boolean(venue.open && String(venue.open).startsWith('Отворено')));
+  open.classList.toggle('later', Boolean(venue.open) && !String(venue.open).startsWith('Отворено'));
   const address = [venue.address, venue.district, venue.city].filter(Boolean).join(' · ');
   document.getElementById('venue-address').textContent = address;
   document.getElementById('venue-address').hidden = !address;
@@ -1425,10 +1474,37 @@ function renderVenue(venue) {
     : '';
   rating.textContent = ratingText;
   rating.hidden = !ratingText;
-  const photo = document.getElementById('venue-photo');
-  const photoUrl = safeUrl(venue.photo);
-  photo.hidden = !photoUrl;
-  photo.src = photoUrl ? venue.photo : '';
+  const photos = [];
+  (Array.isArray(venue.photos) ? venue.photos : []).forEach((url) => {
+    if (photoUrl(url)) {
+      photos.push(url);
+    }
+  });
+  if (!photos.length && photoUrl(venue.photo)) {
+    photos.push(venue.photo);
+  }
+  if (venue.id !== venuePhotoFor) {
+    venuePhotoIndex = 0;
+    venuePhotoFor = venue.id;
+  }
+  venuePhotos = photos;
+  const block = document.getElementById('venue-photos');
+  block.hidden = photos.length === 0;
+  const thumbs = document.getElementById('venue-thumbs');
+  thumbs.replaceChildren();
+  photos.forEach((url, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.addEventListener('click', () => openVenueLightbox(index));
+    const image = document.createElement('img');
+    image.src = url;
+    image.alt = '';
+    button.append(image);
+    thumbs.append(button);
+  });
+  if (photos.length) {
+    showVenuePhoto(venuePhotoIndex);
+  }
   const story = document.getElementById('venue-description');
   story.hidden = !venue.description;
   story.textContent = venue.description || '';
@@ -1494,6 +1570,7 @@ async function openVenue(venue) {
 
 function closeVenue() {
   selectedVenue = null;
+  closeVenueLightbox();
   const venuePanel = document.getElementById('venue-panel');
   if (venuePanel) {
     venuePanel.hidden = true;
@@ -1508,6 +1585,30 @@ document.querySelectorAll('#clubs-toggle, #clubs-toggle-phone').forEach((button)
 });
 paintClubsToggle();
 document.getElementById('venue-close').addEventListener('click', closeVenue);
+document.getElementById('venue-prev').addEventListener('click', () => showVenuePhoto(venuePhotoIndex - 1));
+document.getElementById('venue-next').addEventListener('click', () => showVenuePhoto(venuePhotoIndex + 1));
+document.getElementById('venue-main').addEventListener('click', () => {
+  if (venuePhotos.length) {
+    openVenueLightbox(venuePhotoIndex);
+  }
+});
+document.getElementById('venue-lightbox-prev').addEventListener('click', () => showVenuePhoto(venuePhotoIndex - 1));
+document.getElementById('venue-lightbox-next').addEventListener('click', () => showVenuePhoto(venuePhotoIndex + 1));
+document.getElementById('venue-lightbox-close').addEventListener('click', closeVenueLightbox);
+document.getElementById('venue-lightbox-x').addEventListener('click', closeVenueLightbox);
+document.addEventListener('keydown', (event) => {
+  const lightbox = document.getElementById('venue-lightbox');
+  if (!lightbox || lightbox.hidden) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    closeVenueLightbox();
+  } else if (event.key === 'ArrowLeft') {
+    showVenuePhoto(venuePhotoIndex - 1);
+  } else if (event.key === 'ArrowRight') {
+    showVenuePhoto(venuePhotoIndex + 1);
+  }
+});
 
 function renderPanel() {
   if (!selected) {

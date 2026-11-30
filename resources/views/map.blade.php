@@ -206,16 +206,154 @@
             text-decoration: none;
         }
 
+        .bubble.club-bubble small.open { color: #1f7a4d; }
+        .bubble.club-bubble small.later { color: var(--pin); }
+
+        #venue-open.open { color: #1f7a4d; }
+        #venue-open.later { color: var(--pin); }
+
+        #venue-open:not([hidden]) + #venue-category:not([hidden])::before {
+            content: "·";
+            margin-right: 6px;
+        }
+
+        .venue-stage {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .venue-shift {
+            width: 36px;
+            height: 36px;
+            border: 0;
+            border-radius: 18px;
+            background: var(--ink);
+            color: #fff;
+            font: inherit;
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        #venue-main {
+            border: 0;
+            padding: 0;
+            background: none;
+            cursor: pointer;
+            width: 100%;
+        }
+
         #venue-photo {
             width: 100%;
-            height: 200px;
+            height: 220px;
             object-fit: cover;
             border-radius: 14px;
-            margin-bottom: 12px;
             background: var(--line);
+            display: block;
+        }
+
+        #venue-thumbs {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            margin: 8px 0 14px;
+        }
+
+        #venue-thumbs button {
+            flex: none;
+            border: 2px solid transparent;
+            padding: 0;
+            border-radius: 10px;
+            background: none;
+            cursor: pointer;
+        }
+
+        #venue-thumbs button.on { border-color: var(--pin); }
+
+        #venue-thumbs img {
+            width: 72px;
+            height: 54px;
+            object-fit: cover;
+            border-radius: 8px;
+            display: block;
         }
 
         #venue-hours p { margin: 4px 0; }
+
+        #venue-lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 12000;
+            display: grid;
+            place-items: center;
+        }
+
+        #venue-lightbox[hidden] { display: none !important; }
+
+        .venue-lightbox-scrim {
+            position: absolute;
+            inset: 0;
+            border: 0;
+            background: rgba(18, 17, 15, 0.9);
+            cursor: pointer;
+        }
+
+        #venue-lightbox-photo {
+            position: relative;
+            z-index: 1;
+            max-width: min(1100px, calc(100vw - 120px));
+            max-height: 82vh;
+            object-fit: contain;
+            border-radius: 12px;
+            background: #111;
+        }
+
+        #venue-lightbox-prev,
+        #venue-lightbox-next,
+        #venue-lightbox-x {
+            position: absolute;
+            z-index: 2;
+            border: 0;
+            border-radius: 999px;
+            background: #fff;
+            color: #1c1b19;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #venue-lightbox-prev,
+        #venue-lightbox-next {
+            top: 50%;
+            width: 48px;
+            height: 48px;
+            font-size: 28px;
+            line-height: 1;
+        }
+
+        #venue-lightbox-prev { left: 16px; }
+        #venue-lightbox-next { right: 16px; }
+
+        #venue-lightbox-x {
+            top: 16px;
+            right: 16px;
+            width: 44px;
+            height: 44px;
+            font-size: 26px;
+        }
+
+        #venue-lightbox-count {
+            position: absolute;
+            z-index: 2;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            margin: 0;
+            color: #fff;
+            font-weight: 700;
+        }
 
         #edges {
             position: fixed;
@@ -1598,10 +1736,22 @@
                 <h2 id="venue-name"></h2>
                 <button id="venue-close" type="button" aria-label="Затвори">×</button>
             </div>
-            <p class="pin-meta"><span id="venue-category"></span></p>
+            <p class="pin-meta">
+                <span id="venue-open" hidden></span>
+                <span id="venue-category" hidden></span>
+            </p>
         </div>
         <div class="pin-scroll">
-            <img id="venue-photo" alt="" hidden>
+            <div id="venue-photos" hidden>
+                <div class="venue-stage">
+                    <button class="venue-shift" id="venue-prev" type="button" aria-label="Предишна снимка">‹</button>
+                    <button id="venue-main" type="button" aria-label="Отвори снимките">
+                        <img id="venue-photo" alt="">
+                    </button>
+                    <button class="venue-shift" id="venue-next" type="button" aria-label="Следваща снимка">›</button>
+                </div>
+                <div id="venue-thumbs"></div>
+            </div>
             <p id="venue-address"></p>
             <p id="venue-phone"></p>
             <p id="venue-rating"></p>
@@ -1610,6 +1760,15 @@
             <div class="venue-links" id="venue-links"></div>
         </div>
     </aside>
+
+    <div id="venue-lightbox" hidden>
+        <button class="venue-lightbox-scrim" id="venue-lightbox-close" type="button" aria-label="Затвори снимките"></button>
+        <button id="venue-lightbox-x" type="button" aria-label="Затвори">×</button>
+        <button id="venue-lightbox-prev" type="button" aria-label="Предишна снимка">‹</button>
+        <img id="venue-lightbox-photo" alt="">
+        <button id="venue-lightbox-next" type="button" aria-label="Следваща снимка">›</button>
+        <p id="venue-lightbox-count"></p>
+    </div>
 
     <aside class="panel" id="panel" hidden>
         <div class="pin-head">

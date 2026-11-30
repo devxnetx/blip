@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class VenueMapTest extends TestCase
@@ -17,6 +18,8 @@ class VenueMapTest extends TestCase
             ->assertSee('id="clubs-toggle"', false)
             ->assertSee('id="clubs-toggle-phone"', false)
             ->assertSee('id="venue-panel"', false)
+            ->assertSee('id="venue-lightbox"', false)
+            ->assertSee('id="venue-thumbs"', false)
             ->assertSee('>Клубове<', false);
     }
 
@@ -78,6 +81,71 @@ class VenueMapTest extends TestCase
 
         $this->getJson('/api/venues?north=1&south=2&east=10&west=0')
             ->assertStatus(422);
+    }
+
+    public function test_a_club_says_when_it_opens_and_keeps_one_copy_of_each_photo(): void
+    {
+        $club = $this->venue([
+            'oink_id' => 30,
+            'name' => 'Hookah Academy',
+            'slug' => 'hookah_academy',
+            'latitude' => 42.65,
+            'longitude' => 23.34,
+            'hours' => [[
+                'dow' => 'MO',
+                'status' => 'OPEN',
+                'slots' => [['start_time' => '10:00:00', 'end_time' => '03:00:00']],
+            ]],
+            'photos' => [
+                'https://cdn.oink.bg/gallery/1/a_medium.webp',
+                'https://cdn.oink.bg/gallery/1/a_large.webp',
+                'https://cdn.oink.bg/gallery/1/b_large.webp',
+            ],
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2026-11-30 08:00:00', 'Europe/Sofia'));
+        try {
+            $this->assertSame('Отваря след 2 часа', $club->fresh()->openLabel());
+
+            Carbon::setTestNow(Carbon::parse('2026-11-30 12:00:00', 'Europe/Sofia'));
+            $this->assertSame('Отворено до 03:00', $club->fresh()->openLabel());
+
+            $this->getJson('/api/venues?'.http_build_query([
+                'north' => 42.7,
+                'south' => 42.6,
+                'east' => 23.4,
+                'west' => 23.3,
+            ]))
+                ->assertOk()
+                ->assertJsonPath('venues.0.photo', 'https://cdn.oink.bg/gallery/1/a_medium.webp')
+                ->assertJsonPath('venues.0.open', 'Отворено до 03:00');
+
+            $this->getJson('/api/venues/'.$club->id)
+                ->assertOk()
+                ->assertJsonPath('venue.photos.0', 'https://cdn.oink.bg/gallery/1/a_large.webp')
+                ->assertJsonPath('venue.photos.1', 'https://cdn.oink.bg/gallery/1/b_large.webp')
+                ->assertJsonCount(2, 'venue.photos');
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        $night = $this->venue([
+            'oink_id' => 31,
+            'name' => 'Нощен',
+            'slug' => 'noshten',
+            'hours' => [[
+                'dow' => 'FR',
+                'status' => 'OPEN',
+                'slots' => [['start_time' => '22:00:00', 'end_time' => '05:00:00']],
+            ]],
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2026-11-28 01:00:00', 'Europe/Sofia'));
+        try {
+            $this->assertSame('Отворено до 05:00', $night->fresh()->openLabel());
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**
