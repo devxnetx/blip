@@ -90,6 +90,11 @@ const replyText = document.getElementById('reply-text');
 let pins = [];
 let markers = [];
 let selected = null;
+let clubsOn = localStorage.getItem('kostaa-clubs') !== '0';
+let venues = [];
+let venueMarkers = [];
+let selectedVenue = null;
+let venueRequest = 0;
 const pageParams = new URLSearchParams(window.location.search);
 let period = pageParams.get('period') === 'today' ? 'today' : '';
 let desktopAhead = '10';
@@ -328,6 +333,7 @@ window.matchMedia('(min-width: 801px)').addEventListener('change', () => {
     nearbyEl.classList.remove('split');
   }
   loadPins();
+  loadVenues();
   const radius = document.getElementById('radius');
   if (radius && listCenter) {
     loadNearby(Number(radius.value));
@@ -650,9 +656,12 @@ function sameSpot(a, b) {
     && Math.abs(a.longitude - b.longitude) < 0.00015;
 }
 
-function groupPins(rows, region) {
+function groupPins(rows, region, openId) {
   if (!rows.length || !region || !region.latitudeDelta) {
     return { clusters: [], singles: [] };
+  }
+  if (openId === undefined) {
+    openId = selected && selected.id ? selected.id : 0;
   }
   if (region.latitudeDelta <= REVEAL_DELTA) {
     const sorted = [...rows].sort((a, b) => a.id - b.id);
@@ -683,7 +692,6 @@ function groupPins(rows, region) {
 
   const clusters = [];
   const singles = [];
-  const openId = selected && selected.id ? selected.id : 0;
   cells.forEach((group, key) => {
     let members = group;
     if (openId) {
@@ -1253,7 +1261,7 @@ async function loadPins() {
       east: bounds.getEast(),
       west: bounds.getWest(),
     };
-    empty.hidden = shownPins().some((pin) => covers(pin, view));
+    empty.hidden = viewHasPlaces(view);
     if (selected) {
       const fresh = pins.find((pin) => pin.id === selected.id);
       if (fresh) {
@@ -1275,8 +1283,231 @@ async function loadPins() {
 
 function scheduleLoad() {
   clearTimeout(loadTimer);
-  loadTimer = setTimeout(loadPins, 400);
+  loadTimer = setTimeout(() => {
+    loadPins();
+    loadVenues();
+  }, 400);
 }
+
+function viewHasPlaces(view) {
+  if (shownPins().some((pin) => covers(pin, view))) {
+    return true;
+  }
+  return clubsOn && venues.some((venue) => covers(venue, view));
+}
+
+function paintClubsToggle() {
+  document.querySelectorAll('#clubs-toggle, #clubs-toggle-phone').forEach((button) => {
+    button.classList.toggle('on', clubsOn);
+    button.setAttribute('aria-pressed', clubsOn ? 'true' : 'false');
+  });
+}
+
+function setClubs(on) {
+  clubsOn = on;
+  localStorage.setItem('kostaa-clubs', on ? '1' : '0');
+  paintClubsToggle();
+  if (!on) {
+    venues = [];
+    closeVenue();
+    drawVenueMarkers();
+    if (banner.hidden && placed) {
+      const bounds = map.getBounds();
+      empty.hidden = viewHasPlaces({
+        north: bounds.getNorth(),
+        south: bounds.getSouth(),
+        east: bounds.getEast(),
+        west: bounds.getWest(),
+      });
+    }
+    return;
+  }
+  loadVenues();
+}
+
+function drawVenueMarkers() {
+  venueMarkers.forEach((marker) => marker.remove());
+  venueMarkers = [];
+  if (!clubsOn) {
+    return;
+  }
+  const items = groupPins(venues, currentRegion(), selectedVenue ? selectedVenue.id : 0);
+  items.clusters.forEach((cluster) => {
+    const width = Math.max(46, 16 + String(cluster.count).length * 12);
+    const element = markerElement(
+      `<div class="count club" style="width:${width}px">(${cluster.count})</div>`,
+      () => showBounds(zoomRegion(currentRegion(), cluster)),
+    );
+    const marker = new maplibregl.Marker({ element, anchor: 'center' })
+      .setLngLat([cluster.longitude, cluster.latitude])
+      .addTo(map);
+    marker.getElement().style.zIndex = '500';
+    venueMarkers.push(marker);
+  });
+  items.singles.forEach((venue) => {
+    const kind = venue.category ? `<small>${escapeHtml(venue.category)}</small>` : '';
+    const selectedClass = selectedVenue && selectedVenue.id === venue.id ? ' is-selected' : '';
+    const element = markerElement(
+      `<div class="bubble-wrap"><div class="bubble-card club-card${selectedClass}"><div class="bubble club-bubble"><div class="meta"><span>${escapeHtml(venue.name)}</span>${kind}</div></div><div class="tail"></div></div></div>`,
+      () => openVenue(venue),
+    );
+    const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+      .setLngLat([venue.longitude, venue.latitude])
+      .addTo(map);
+    const sparked = selectedVenue && selectedVenue.id === venue.id;
+    marker.getElement().style.zIndex = String(sparked ? 2500 : 500);
+    venueMarkers.push(marker);
+  });
+}
+
+async function loadVenues() {
+  if (!placed || !clubsOn) {
+    return;
+  }
+  const id = ++venueRequest;
+  const bounds = map.getBounds();
+  const params = new URLSearchParams({
+    north: String(bounds.getNorth()),
+    south: String(bounds.getSouth()),
+    east: String(bounds.getEast()),
+    west: String(bounds.getWest()),
+  });
+  try {
+    const response = await fetch(`/api/venues?${params}`, { headers: headers() });
+    if (!response.ok) {
+      return;
+    }
+    const body = await response.json();
+    if (id !== venueRequest || !clubsOn) {
+      return;
+    }
+    venues = (body.venues || []).filter((venue) => (
+      Number.isFinite(Number(venue.latitude)) && Number.isFinite(Number(venue.longitude))
+    )).map((venue) => ({
+      ...venue,
+      latitude: Number(venue.latitude),
+      longitude: Number(venue.longitude),
+    }));
+    const box = {
+      north: bounds.getNorth(),
+      south: bounds.getSouth(),
+      east: bounds.getEast(),
+      west: bounds.getWest(),
+    };
+    if (selectedVenue && !venues.some((venue) => venue.id === selectedVenue.id) && covers(selectedVenue, box)) {
+      closeVenue();
+    }
+    drawVenueMarkers();
+    const view = box;
+    if (banner.hidden) {
+      empty.hidden = viewHasPlaces(view);
+    }
+  } catch {
+    // Keep the clubs already on the map.
+  }
+}
+
+function renderVenue(venue) {
+  document.getElementById('venue-name').textContent = venue.name || '';
+  const category = document.getElementById('venue-category');
+  category.textContent = venue.category || '';
+  category.hidden = !venue.category;
+  const address = [venue.address, venue.district, venue.city].filter(Boolean).join(' · ');
+  document.getElementById('venue-address').textContent = address;
+  document.getElementById('venue-address').hidden = !address;
+  const phone = document.getElementById('venue-phone');
+  phone.textContent = venue.phone || '';
+  phone.hidden = !venue.phone;
+  const rating = document.getElementById('venue-rating');
+  const reviews = Number(venue.reviews) || 0;
+  const ratingText = venue.rating
+    ? `${venue.rating}${reviews === 1 ? ' · 1 отзив' : reviews ? ` · ${reviews} отзива` : ''}`
+    : '';
+  rating.textContent = ratingText;
+  rating.hidden = !ratingText;
+  const photo = document.getElementById('venue-photo');
+  const photoUrl = safeUrl(venue.photo);
+  photo.hidden = !photoUrl;
+  photo.src = photoUrl ? venue.photo : '';
+  const story = document.getElementById('venue-description');
+  story.hidden = !venue.description;
+  story.textContent = venue.description || '';
+  const hours = document.getElementById('venue-hours');
+  hours.replaceChildren();
+  (venue.hours || []).forEach((line) => {
+    if (!Array.isArray(line) || line.length < 2) {
+      return;
+    }
+    const row = document.createElement('p');
+    row.textContent = `${line[0]}: ${line[1]}`;
+    hours.append(row);
+  });
+  const links = document.getElementById('venue-links');
+  links.replaceChildren();
+  [
+    ['Сайт', venue.website],
+    ['Instagram', venue.instagram],
+    ['Facebook', venue.facebook],
+    ['Oink', venue.url],
+  ].forEach(([label, href]) => {
+    if (!safeUrl(href)) {
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = label;
+    links.append(link);
+  });
+}
+
+async function openVenue(venue) {
+  if (!panel.hidden) {
+    closePanel();
+  }
+  selectedVenue = venue;
+  setPinsOpen(false);
+  const venuePanel = document.getElementById('venue-panel');
+  venuePanel.hidden = false;
+  const scroller = venuePanel.querySelector('.pin-scroll');
+  if (scroller) {
+    scroller.scrollTop = 0;
+  }
+  renderVenue(venue);
+  drawVenueMarkers();
+  try {
+    const response = await fetch(`/api/venues/${venue.id}`, { headers: headers() });
+    if (!response.ok) {
+      return;
+    }
+    const body = await response.json();
+    if (!selectedVenue || selectedVenue.id !== venue.id || !body.venue) {
+      return;
+    }
+    selectedVenue = { ...selectedVenue, ...body.venue };
+    renderVenue(selectedVenue);
+  } catch {
+    // The name and category from the map pin stay on screen.
+  }
+}
+
+function closeVenue() {
+  selectedVenue = null;
+  const venuePanel = document.getElementById('venue-panel');
+  if (venuePanel) {
+    venuePanel.hidden = true;
+  }
+  if (map.isStyleLoaded()) {
+    drawVenueMarkers();
+  }
+}
+
+document.querySelectorAll('#clubs-toggle, #clubs-toggle-phone').forEach((button) => {
+  button.addEventListener('click', () => setClubs(!clubsOn));
+});
+paintClubsToggle();
+document.getElementById('venue-close').addEventListener('click', closeVenue);
 
 function renderPanel() {
   if (!selected) {
@@ -1356,6 +1587,7 @@ function closeRelocate() {
 }
 
 async function openPin(pin) {
+  closeVenue();
   closeRelocate();
   selected = pin;
   replies = [];
@@ -2788,6 +3020,7 @@ if ('serviceWorker' in navigator) {
 
 map.on('moveend', () => {
   drawMarkers();
+  drawVenueMarkers();
   scheduleLoad();
 });
 
@@ -2797,7 +3030,7 @@ setInterval(() => {
   if (selected && new Date(selected.expires_at).getTime() <= now) {
     closePanel();
   }
-  empty.hidden = pins.length !== 0 || !banner.hidden;
+  empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0) || !banner.hidden;
   drawMarkers();
   if (selected) {
     renderPanel();
@@ -3049,6 +3282,7 @@ function goToCity(city) {
   document.getElementById('cities-modal').hidden = true;
   setPinsOpen(false);
   closePanel();
+  closeVenue();
   closeUnassigned();
   showCity(city.latitude, city.longitude);
 }
@@ -3224,7 +3458,10 @@ async function openOnCity() {
   showCity(staraZagora.latitude, staraZagora.longitude, { span: 0.022 });
 }
 
-setInterval(() => loadPins(), 20000);
+setInterval(() => {
+  loadPins();
+  loadVenues();
+}, 20000);
 setInterval(watchNearby, 20000);
 placeFilterTools();
 renderCityFilters();

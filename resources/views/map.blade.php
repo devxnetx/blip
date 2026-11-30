@@ -164,6 +164,59 @@
             cursor: pointer;
         }
 
+        .count.club {
+            background: var(--pin);
+            color: #fff;
+        }
+
+        .bubble.club-bubble {
+            background: var(--card);
+            color: var(--ink);
+            border: 1.5px solid var(--pin);
+        }
+
+        .club-card .tail { border-top-color: var(--pin); }
+
+        .club-card.is-selected .club-bubble {
+            box-shadow: 0 0 0 2px var(--pin);
+        }
+
+        .bubble.club-bubble small { color: var(--muted); }
+
+        #clubs-toggle.on {
+            background: var(--ink);
+            color: #fff;
+        }
+
+        #clubs-toggle-phone { display: none; }
+
+        .venue-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .venue-links a {
+            border: 1.5px solid var(--pin);
+            border-radius: 999px;
+            padding: 8px 14px;
+            color: var(--pin);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        #venue-photo {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 12px;
+            background: var(--line);
+        }
+
+        #venue-hours p { margin: 4px 0; }
+
         #edges {
             position: fixed;
             inset: 0;
@@ -1372,6 +1425,27 @@
                 color: #fff;
             }
 
+            #clubs-toggle-phone {
+                display: inline-flex;
+                position: fixed;
+                z-index: 600;
+                top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+                left: 12px;
+                border: 1px solid rgba(28, 27, 25, 0.16);
+                background: #fff;
+                color: #1c1b19;
+                min-height: 36px;
+                padding: 0 14px;
+                font-size: 14px;
+                box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
+            }
+
+            #clubs-toggle-phone.on {
+                background: #1c1b19;
+                border-color: #1c1b19;
+                color: #fff;
+            }
+
             .phone-dock {
                 position: fixed;
                 z-index: 600;
@@ -1466,9 +1540,11 @@
             <button class="city-pill" id="open-search" type="button" aria-label="Търси"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
         </nav>
         <div class="top-right">
+            <button class="city-pill on" id="clubs-toggle" type="button" aria-pressed="true">Клубове</button>
             <button class="city-pill" id="open-pins" type="button">Пинове</button>
         </div>
     </header>
+    <button class="city-pill on" id="clubs-toggle-phone" type="button" aria-pressed="true">Клубове</button>
     <div class="phone-time" id="phone-time" role="group" aria-label="Кога">
         <button type="button" data-ahead="4" class="on" aria-pressed="true">Тия дни</button>
         <button type="button" data-ahead="10" aria-pressed="false">10 дни</button>
@@ -1515,6 +1591,25 @@
     <button class="toast" id="toast" type="button" hidden></button>
     <button class="banner" id="banner" type="button" hidden>Картата не успя да зареди пиновете. Опитай пак.</button>
     <p class="empty" id="empty" hidden>Нищо в този изглед.</p>
+
+    <aside class="panel" id="venue-panel" hidden>
+        <div class="pin-head">
+            <div class="row">
+                <h2 id="venue-name"></h2>
+                <button id="venue-close" type="button" aria-label="Затвори">×</button>
+            </div>
+            <p class="pin-meta"><span id="venue-category"></span></p>
+        </div>
+        <div class="pin-scroll">
+            <img id="venue-photo" alt="" hidden>
+            <p id="venue-address"></p>
+            <p id="venue-phone"></p>
+            <p id="venue-rating"></p>
+            <p class="story" id="venue-description" hidden></p>
+            <div id="venue-hours"></div>
+            <div class="venue-links" id="venue-links"></div>
+        </div>
+    </aside>
 
     <aside class="panel" id="panel" hidden>
         <div class="pin-head">

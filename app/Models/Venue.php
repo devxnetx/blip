@@ -114,4 +114,53 @@ class Venue extends Model
 
         return $lines;
     }
+
+    /**
+     * @return array{id: int, name: string, latitude: float, longitude: float, category: string}
+     */
+    public function toMapPoint(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'latitude' => (float) $this->latitude,
+            'longitude' => (float) $this->longitude,
+            'category' => $this->categoryLabel(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toMapDetail(): array
+    {
+        return [
+            ...$this->toMapPoint(),
+            'city' => $this->city,
+            'district' => $this->district,
+            'address' => $this->address,
+            'phone' => $this->phone,
+            'rating' => $this->rating,
+            'reviews' => $this->reviews_count,
+            'price_level' => $this->price_level,
+            'description' => $this->description,
+            'photo' => $this->photoUrl(),
+            'hours' => $this->hourLines(),
+            'website' => $this->website,
+            'instagram' => $this->instagram,
+            'facebook' => $this->facebook,
+            'url' => $this->url,
+        ];
+    }
+
+    public function photoUrl(): ?string
+    {
+        foreach ($this->photos ?? [] as $photo) {
+            if (is_string($photo) && str_starts_with($photo, 'https://')) {
+                return $photo;
+            }
+        }
+
+        return null;
+    }
 }

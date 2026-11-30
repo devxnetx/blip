@@ -3,11 +3,14 @@
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\PinController;
 use App\Http\Controllers\Api\V1\PartnerController;
+use App\Http\Controllers\Api\VenueController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/cities', [PinController::class, 'cities']);
 Route::get('/pins', [PinController::class, 'index']);
+Route::get('/venues', [VenueController::class, 'index']);
+Route::get('/venues/{venue}', [VenueController::class, 'show'])->whereNumber('venue');
 Route::get('/pins/latest', [PinController::class, 'latest']);
 Route::get('/pins/search', [PinController::class, 'search'])
     ->withoutMiddleware('throttle:api')
