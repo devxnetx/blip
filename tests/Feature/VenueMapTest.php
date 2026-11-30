@@ -20,7 +20,9 @@ class VenueMapTest extends TestCase
             ->assertSee('id="venue-panel"', false)
             ->assertSee('id="venue-lightbox"', false)
             ->assertSee('id="venue-thumbs"', false)
-            ->assertSee('>Клубове<', false);
+            ->assertSee('>Клубове<', false)
+            ->assertDontSee('id="delete-pin"', false)
+            ->assertDontSee('id="delete-venue"', false);
     }
 
     public function test_clubs_in_view_are_returned_for_the_map(): void

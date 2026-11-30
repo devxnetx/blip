@@ -1752,7 +1752,7 @@ function closePanel() {
 
 function dropPinFromMap(id) {
   pins = pins.filter((pin) => pin.id !== id);
-  empty.hidden = pins.length !== 0;
+  empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0);
   closePanel();
   drawMarkers();
 }
@@ -3580,6 +3580,72 @@ function adminHeaders() {
     Accept: 'application/json',
     'X-CSRF-TOKEN': csrfToken(),
   };
+}
+
+const deletePinButton = document.getElementById('delete-pin');
+if (deletePinButton) {
+  deletePinButton.addEventListener('click', async () => {
+    if (!selected || !window.confirm('Изтриваш ли този пин?')) {
+      return;
+    }
+    const id = selected.id;
+    deletePinButton.disabled = true;
+    try {
+      const response = await fetch(`/admin/pins/${id}`, {
+        method: 'DELETE',
+        headers: adminHeaders(),
+      });
+      if (response.status === 401 || response.status === 419) {
+        window.alert('Влез пак като администратор.');
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(await readError(response));
+      }
+      nearbyRows = nearbyRows.filter((row) => row.id !== id);
+      searchHits = searchHits.filter((pin) => pin.id !== id);
+      if (pinSearch && !pinSearch.hidden) {
+        renderSearchHits(true);
+      }
+      renderNearbyList();
+      dropPinFromMap(id);
+    } catch (err) {
+      window.alert(err.message || 'Пинът не можа да бъде изтрит.');
+    } finally {
+      deletePinButton.disabled = false;
+    }
+  });
+}
+
+const deleteVenueButton = document.getElementById('delete-venue');
+if (deleteVenueButton) {
+  deleteVenueButton.addEventListener('click', async () => {
+    if (!selectedVenue || !window.confirm('Изтриваш ли този клуб?')) {
+      return;
+    }
+    const id = selectedVenue.id;
+    deleteVenueButton.disabled = true;
+    try {
+      const response = await fetch(`/admin/venues/${id}`, {
+        method: 'DELETE',
+        headers: adminHeaders(),
+      });
+      if (response.status === 401 || response.status === 419) {
+        window.alert('Влез пак като администратор.');
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(await readError(response));
+      }
+      venues = venues.filter((venue) => venue.id !== id);
+      closeVenue();
+      empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0) || !banner.hidden;
+    } catch (err) {
+      window.alert(err.message || 'Клубът не можа да бъде изтрит.');
+    } finally {
+      deleteVenueButton.disabled = false;
+    }
+  });
 }
 
 const banButton = document.getElementById('ban-device');

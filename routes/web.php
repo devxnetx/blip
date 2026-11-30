@@ -106,6 +106,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/imports', [AdminPinController::class, 'imports'])->name('admin.imports');
     Route::get('/admin/venues', [VenueController::class, 'index'])->name('admin.venues');
     Route::get('/admin/venues/{venue}', [VenueController::class, 'show'])->whereNumber('venue')->name('admin.venues.show');
+    Route::delete('/admin/venues/{venue}', [VenueController::class, 'destroy'])->whereNumber('venue')->name('admin.venues.destroy');
     Route::get('/admin/pins', [AdminPinController::class, 'index'])->name('admin.pins');
     Route::post('/admin/pins', [AdminPinController::class, 'store'])->name('admin.pins.store');
     Route::get('/admin/pins/unassigned', [AdminPinController::class, 'unassigned'])->name('admin.pins.unassigned');
@@ -113,6 +114,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/pins/{pin}', [AdminPinController::class, 'show'])->whereNumber('pin')->name('admin.pins.show');
     Route::post('/admin/pins/{pin}/place', [AdminPinController::class, 'place'])->name('admin.pins.place');
     Route::post('/admin/pins/{pin}/move', [AdminPinController::class, 'move'])->name('admin.pins.move');
+    Route::delete('/admin/pins/{pin}', [AdminPinController::class, 'destroy'])->whereNumber('pin')->name('admin.pins.destroy');
     Route::post('/admin/pins/{pin}/hide', [AdminPinController::class, 'hide'])->name('admin.pins.hide');
     Route::post('/admin/pins/{pin}/ban', [AdminPinController::class, 'ban'])->name('admin.pins.ban');
 });

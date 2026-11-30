@@ -287,6 +287,16 @@ class PinController extends Controller
         return $city.', '.$address;
     }
 
+    public function destroy(Pin $pin): JsonResponse
+    {
+        $pin->deleteImage();
+        $pin->replies()->delete();
+        $pin->reports()->delete();
+        $pin->delete();
+
+        return response()->json(['deleted' => true]);
+    }
+
     public function hide(Pin $pin): RedirectResponse
     {
         if ($pin->expires_at->isFuture()) {

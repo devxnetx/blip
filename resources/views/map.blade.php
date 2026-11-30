@@ -1046,6 +1046,7 @@
         .primary { background: var(--pin); color: var(--card); }
         .primary:disabled { opacity: 0.45; cursor: default; }
         .dark { background: var(--ink); color: var(--card); }
+        .dark.danger { background: #c5362b; }
 
         .text-btn {
             margin-top: 14px;
@@ -1770,6 +1771,9 @@
             <p class="story" id="venue-description" hidden></p>
             <div id="venue-hours"></div>
             <div class="venue-links" id="venue-links"></div>
+            @auth
+                <button class="dark danger" id="delete-venue" type="button">Изтрий клуба</button>
+            @endauth
         </div>
     </aside>
 
@@ -1805,6 +1809,7 @@
             </div>
             @auth
                 <button class="dark" id="ban-device" type="button">Забрани устройството</button>
+                <button class="dark danger" id="delete-pin" type="button">Изтрий пина</button>
             @endauth
             <div id="panel-replies"></div>
             <p class="faint" id="panel-reply-error" hidden></p>

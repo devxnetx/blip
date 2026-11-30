@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Pin;
+use App\Models\Reply;
+use App\Models\Report;
 use App\Models\User;
 use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class VenueAdminTest extends TestCase
@@ -71,6 +75,72 @@ class VenueAdminTest extends TestCase
             ->assertSee('Бар в Студентски град.')
             ->assertSee('https://cdn.oink.bg/example.jpg', false)
             ->assertSee('Бар');
+    }
+
+    public function test_an_admin_deletes_a_pin_and_a_club_from_the_map(): void
+    {
+        Storage::fake('public');
+        $image = 'pins/note.jpg';
+        Storage::disk('public')->put($image, 'photo');
+        $pin = Pin::query()->create([
+            'device_hash' => hash('sha256', 'someone'),
+            'message' => 'Концерт на площада',
+            'source' => 'eventibg',
+            'external_id' => 'koncert',
+            'latitude' => 42.426,
+            'longitude' => 25.635,
+            'image_path' => $image,
+            'expires_at' => now()->addHour(),
+        ]);
+        Reply::query()->create([
+            'pin_id' => $pin->id,
+            'device_hash' => hash('sha256', 'reply'),
+            'message' => 'Идвам',
+        ]);
+        Report::query()->create([
+            'pin_id' => $pin->id,
+            'device_hash' => hash('sha256', 'report'),
+        ]);
+        $club = $this->venue([
+            'oink_id' => 30,
+            'name' => '042 Bar and Dinner',
+            'slug' => '042_bar',
+        ]);
+        $kept = $this->venue([
+            'oink_id' => 31,
+            'name' => 'Остава',
+            'slug' => 'ostava',
+        ]);
+        $admin = User::query()->where('name', 'devxnetx')->firstOrFail();
+
+        $this->deleteJson('/admin/pins/'.$pin->id)->assertUnauthorized();
+        $this->deleteJson('/admin/venues/'.$club->id)->assertUnauthorized();
+
+        $this->actingAs($admin)
+            ->get('/map')
+            ->assertOk()
+            ->assertSee('id="delete-pin"', false)
+            ->assertSee('id="delete-venue"', false)
+            ->assertSee('Изтрий пина')
+            ->assertSee('Изтрий клуба');
+
+        $this->actingAs($admin)
+            ->deleteJson('/admin/pins/'.$pin->id)
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+
+        $this->assertNull(Pin::query()->find($pin->id));
+        $this->assertSame(0, Reply::query()->count());
+        $this->assertSame(0, Report::query()->count());
+        Storage::disk('public')->assertMissing($image);
+
+        $this->actingAs($admin)
+            ->deleteJson('/admin/venues/'.$club->id)
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+
+        $this->assertNull(Venue::query()->find($club->id));
+        $this->assertNotNull(Venue::query()->find($kept->id));
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Venue;
 use App\Support\LatinBulgarian;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -66,5 +67,12 @@ class VenueController extends Controller
         return view('admin.venues.show', [
             'venue' => $venue,
         ]);
+    }
+
+    public function destroy(Venue $venue): JsonResponse
+    {
+        $venue->delete();
+
+        return response()->json(['deleted' => true]);
     }
 }
