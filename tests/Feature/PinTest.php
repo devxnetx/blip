@@ -59,12 +59,14 @@ class PinTest extends TestCase
         $this->get(route('privacy'))
             ->assertOk()
             ->assertSee('Поверителност')
-            ->assertSee('Не следим къде ходиш след това.');
+            ->assertSee('Комисията за защита на личните данни')
+            ->assertSee('да я следва докато е отворена');
 
         $this->get(route('terms'))
             ->assertOk()
             ->assertSee('Условия за ползване')
-            ->assertSee('Услугата е безплатна и се дава както е.');
+            ->assertSee('не е за деца под 14 години')
+            ->assertSee('по законите на България');
     }
 
     public function test_the_latest_feed_is_the_fifteen_newest_pins_from_any_city(): void
