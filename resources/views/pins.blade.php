@@ -418,6 +418,7 @@
                     <button type="button" data-reason="offensive">Обидно</button>
                     <button type="button" data-reason="abusive">Злоупотреба</button>
                     <button type="button" data-reason="wrong_location">Грешно място</button>
+                    <button type="button" data-reason="wrong_info">Грешна информация</button>
                 </div>
                 <button id="pin-report-cancel" type="button">Отказ</button>
             </div>

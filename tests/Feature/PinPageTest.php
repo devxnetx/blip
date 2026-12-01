@@ -103,6 +103,8 @@ class PinPageTest extends TestCase
             ->assertSee('Копирай адреса')
             ->assertSee('Сподели')
             ->assertSee('Докладвай')
+            ->assertSee('data-reason="wrong_info"', false)
+            ->assertSee('Грешна информация')
             ->assertSee('id="pin-report-modal"', false)
             ->assertSee('id="pin-notice"', false)
             ->assertSee('Докладът е изпратен.')

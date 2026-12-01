@@ -79,7 +79,7 @@ class ReportFeedTest extends TestCase
         });
     }
 
-    public function test_a_report_needs_one_of_the_four_reasons(): void
+    public function test_a_report_needs_a_known_reason(): void
     {
         $pin = $this->pin((string) Str::uuid(), 'Lost keys');
 
@@ -90,6 +90,17 @@ class ReportFeedTest extends TestCase
 
         $this->assertSame(0, Report::query()->count());
         Http::assertNothingSent();
+
+        $this->withHeader('X-Device-Id', (string) Str::uuid())
+            ->postJson('/api/pins/'.$pin->id.'/report', ['reason' => 'wrong_info'])
+            ->assertOk()
+            ->assertJsonPath('reported', true)
+            ->assertJsonPath('deleted', false);
+
+        $this->assertSame('wrong_info', Report::query()->firstOrFail()->reason);
+        Http::assertSent(function ($request) use ($pin): bool {
+            return ($request['content'] ?? null) === 'User reported wrong info pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+        });
     }
 
     public function test_a_blank_report_channel_still_posts_in_the_reports_room(): void
@@ -207,6 +218,7 @@ class ReportFeedTest extends TestCase
             ->assertSee('Обидно')
             ->assertSee('Злоупотреба')
             ->assertSee('Грешно място')
+            ->assertSee('Грешна информация')
             ->assertSee('id="report-notice"', false)
             ->assertSee('Докладът е изпратен.');
     }

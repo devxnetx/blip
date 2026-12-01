@@ -17,6 +17,7 @@ class Report extends Model
         'offensive' => 'offensive',
         'abusive' => 'abusive',
         'wrong_location' => 'wrong location',
+        'wrong_info' => 'wrong info',
     ];
 
     /** @var array<string, string> */
@@ -25,6 +26,7 @@ class Report extends Model
         'offensive' => 'Обидно',
         'abusive' => 'Злоупотреба',
         'wrong_location' => 'Грешно място',
+        'wrong_info' => 'Грешна информация',
     ];
 
     public function pin(): BelongsTo

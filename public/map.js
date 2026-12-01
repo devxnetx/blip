@@ -1901,6 +1901,7 @@ const reportReasons = {
   offensive: 'Обидно',
   abusive: 'Злоупотреба',
   wrong_location: 'Грешно място',
+  wrong_info: 'Грешна информация',
 };
 
 let reportTarget = null;
