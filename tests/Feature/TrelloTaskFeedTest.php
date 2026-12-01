@@ -79,7 +79,7 @@ class TrelloTaskFeedTest extends TestCase
             'id' => 'act-'.$list,
             'type' => 'createCard',
             'data' => [
-                'card' => ['name' => 'Map search'],
+                'card' => ['name' => 'Map search', 'shortLink' => 'abc123'],
                 'list' => ['name' => $list],
                 'board' => ['shortLink' => 'f7V0aAwm'],
             ],
@@ -88,7 +88,7 @@ class TrelloTaskFeedTest extends TestCase
         Http::assertSent(function ($request) use ($color): bool {
             return $request->method() === 'POST'
                 && str_contains($request->url(), '/channels/1577219643234328617/messages')
-                && ($request['embeds'][0]['description'] ?? null) === 'task created "Map search"'
+                && ($request['embeds'][0]['description'] ?? null) === '[Map search](https://trello.com/c/abc123) created'
                 && ($request['embeds'][0]['color'] ?? null) === $color
                 && ($request['allowed_mentions']['parse'] ?? null) === [];
         });
@@ -101,7 +101,7 @@ class TrelloTaskFeedTest extends TestCase
             'type' => 'updateCard',
             'data' => [
                 'old' => ['idList' => 'list-idea'],
-                'card' => ['name' => 'Map search'],
+                'card' => ['name' => 'Map search', 'shortLink' => 'abc123'],
                 'listBefore' => ['name' => 'Idea'],
                 'listAfter' => ['name' => 'Review'],
                 'board' => ['shortLink' => 'f7V0aAwm'],
@@ -109,7 +109,7 @@ class TrelloTaskFeedTest extends TestCase
         ])->assertOk();
 
         Http::assertSent(function ($request): bool {
-            return ($request['content'] ?? null) === 'task moved 🟠 Idea -> 🟡 Review';
+            return ($request['content'] ?? null) === '[Map search](https://trello.com/c/abc123) moved 🟠 Idea -> 🟡 Review';
         });
     }
 
@@ -119,6 +119,7 @@ class TrelloTaskFeedTest extends TestCase
             'id' => 'act-reject',
             'type' => 'updateCard',
             'data' => [
+                'card' => ['name' => 'Map search', 'id' => 'aabbccddeeff001122334455'],
                 'listBefore' => ['name' => 'To Do'],
                 'listAfter' => ['name' => 'Rejected'],
                 'board' => ['shortLink' => 'f7V0aAwm'],
@@ -126,7 +127,7 @@ class TrelloTaskFeedTest extends TestCase
         ])->assertOk();
 
         Http::assertSent(function ($request): bool {
-            return ($request['content'] ?? null) === 'task moved 🔵 To Do -> 🔴 Rejected';
+            return ($request['content'] ?? null) === '[Map search](https://trello.com/c/aabbccddeeff001122334455) moved 🔵 To Do -> 🔴 Rejected';
         });
     }
 
@@ -135,16 +136,17 @@ class TrelloTaskFeedTest extends TestCase
         $this->postAction([
             'id' => 'act-comment',
             'type' => 'commentCard',
+            'memberCreator' => ['fullName' => 'Maria', 'username' => 'maria'],
             'data' => [
                 'text' => 'Looks good',
-                'card' => ['name' => 'Map search'],
+                'card' => ['name' => 'Map search', 'shortLink' => 'abc123'],
                 'list' => ['name' => 'Done'],
                 'board' => ['shortLink' => 'f7V0aAwm'],
             ],
         ])->assertOk();
 
         Http::assertSent(function ($request): bool {
-            return ($request['embeds'][0]['description'] ?? null) === 'Someone wrote comment: Looks good'
+            return ($request['embeds'][0]['description'] ?? null) === '[Map search](https://trello.com/c/abc123) Maria wrote comment: Looks good'
                 && ($request['embeds'][0]['color'] ?? null) === 0x22C55E;
         });
     }

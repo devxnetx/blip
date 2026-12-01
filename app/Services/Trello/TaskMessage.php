@@ -51,7 +51,7 @@ class TaskMessage
             return null;
         }
 
-        return $this->colored('task created "'.$name.'"', $list);
+        return $this->colored($this->cardLink($action).' created', $list);
     }
 
     /**
@@ -62,12 +62,14 @@ class TaskMessage
     {
         $from = $this->listName($action, 'listBefore');
         $to = $this->listName($action, 'listAfter');
-        if ($from === null || $to === null || $from === $to) {
+        if ($from === null || $to === null || $from === $to || $this->cardName($action) === null) {
             return null;
         }
 
         return [
-            'content' => 'task moved '.$this->marked($from).' -> '.$this->marked($to),
+            'content' => $this->cardLink($action).' moved '.$this->marked($from).' -> '.$this->marked($to),
+            // 4 hides Discord's link preview. The column colors are the marks on the names.
+            'flags' => 4,
         ];
     }
 
@@ -82,10 +84,67 @@ class TaskMessage
             return null;
         }
 
+        if ($this->cardName($action) === null) {
+            return null;
+        }
+
         $list = $this->listName($action, 'list') ?? '';
         $body = $this->clip($this->quiet($text), 1500);
 
-        return $this->colored('Someone wrote comment: '.$body, $list);
+        return $this->colored($this->cardLink($action).' '.$this->author($action).' wrote comment: '.$body, $list);
+    }
+
+    /**
+     * @param  array<string, mixed>  $action
+     */
+    private function cardLink(array $action): string
+    {
+        $name = str_replace(['[', ']'], ['(', ')'], (string) $this->cardName($action));
+        $url = $this->cardUrl($action);
+        if ($url === null) {
+            return $name;
+        }
+
+        return '['.$name.']('.$url.')';
+    }
+
+    /**
+     * @param  array<string, mixed>  $action
+     */
+    private function cardUrl(array $action): ?string
+    {
+        $card = $action['data']['card'] ?? null;
+        if (! is_array($card)) {
+            return null;
+        }
+
+        $short = trim((string) ($card['shortLink'] ?? ''));
+        if (preg_match('/^[A-Za-z0-9]+$/', $short) === 1) {
+            return 'https://trello.com/c/'.$short;
+        }
+
+        $id = trim((string) ($card['id'] ?? ''));
+        if (preg_match('/^[a-f0-9]{8,32}$/i', $id) === 1) {
+            return 'https://trello.com/c/'.$id;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $action
+     */
+    private function author(array $action): string
+    {
+        $member = $action['memberCreator'] ?? null;
+        $name = is_array($member) ? ($member['fullName'] ?? $member['username'] ?? null) : null;
+        if (! is_string($name) || trim($name) === '') {
+            return 'Someone';
+        }
+
+        $name = preg_replace('/\s+/u', ' ', $this->quiet($name)) ?? $name;
+
+        return $this->clip(trim($name), 80);
     }
 
     /**
