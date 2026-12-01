@@ -41,3 +41,4 @@ jobs:
             systemctl reload apache2
             curl -fsS -o /dev/null -I https://kostaa.space/trello/webhook || true
             /usr/bin/php8.4 artisan trello:watch || true
+            /usr/bin/php8.4 artisan discord:probe-report || true
