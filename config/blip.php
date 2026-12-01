@@ -32,6 +32,7 @@ return [
     'discord_bot_token' => env('DISCORD_BOT_TOKEN'),
     'discord_guild_id' => env('DISCORD_GUILD_ID', '1574875809603133562'),
     'discord_bug_channel_id' => env('DISCORD_BUG_CHANNEL_ID', '1574990792634925096'),
+    'discord_task_channel_id' => env('DISCORD_TASK_CHANNEL_ID', '1577219643234328617'),
 
     // Bug reports from the Discord forum land on this board. Secrets stay in the server .env.
     'trello_key' => env('TRELLO_KEY'),
@@ -39,6 +40,8 @@ return [
     'trello_secret' => env('TRELLO_SECRET'),
     'trello_board' => env('TRELLO_BOARD', 'f7V0aAwm'),
     'trello_bug_list' => env('TRELLO_BUG_LIST', 'To Do'),
+    // Must match the callback URL registered with Trello, or the signature check fails.
+    'trello_callback' => env('TRELLO_CALLBACK', 'https://kostaa.space/trello/webhook'),
     'facebook_cities' => [
         [
             'name' => 'София',

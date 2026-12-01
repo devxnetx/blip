@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'apikey' => AuthenticateApiKey::class,
         ]);
+        $middleware->validateCsrfTokens(except: [
+            'trello/webhook',
+        ]);
         $middleware->redirectGuestsTo('/admin/login');
         $middleware->redirectUsersTo('/admin/devices');
     })

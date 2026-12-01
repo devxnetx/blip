@@ -52,3 +52,9 @@ Schedule::command('bugs:trello')
     ->everyMinute()
     ->withoutOverlapping(10)
     ->appendOutputTo(storage_path('logs/trello-bugs.log'));
+
+Schedule::command('trello:watch')
+    ->dailyAt('03:20')
+    ->timezone('Europe/Sofia')
+    ->withoutOverlapping(10)
+    ->appendOutputTo(storage_path('logs/trello-watch.log'));

@@ -12,11 +12,15 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VenueController;
 use App\Http\Controllers\PinPageController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\TrelloWebhookController;
 use App\Models\Pin;
 use App\Models\Venue;
 use App\Support\LinkPreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+Route::match(['HEAD', 'GET', 'POST'], '/trello/webhook', TrelloWebhookController::class)
+    ->name('trello.webhook');
 
 Route::get('/', function () {
     return view('landing', [

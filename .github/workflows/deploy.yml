@@ -39,3 +39,4 @@ jobs:
             /usr/bin/php8.4 artisan up || true
             chown -R www-data:www-data storage bootstrap/cache
             systemctl reload apache2
+            /usr/bin/php8.4 artisan trello:watch || true
