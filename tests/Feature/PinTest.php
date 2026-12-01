@@ -56,6 +56,8 @@ class PinTest extends TestCase
             ->assertSee('/map?pin=', false)
             ->assertDontSee('Последни')
             ->assertSee('id="boot"', false)
+            ->assertSee('https://cloud.umami.is/script.js', false)
+            ->assertSee('data-website-id="a81300d6-170d-49e8-9456-6d8a9797887e"', false)
             ->assertDontSee('Снимката не е задължителна')
             ->assertDontSee('Когато времето свърши');
 
@@ -64,7 +66,9 @@ class PinTest extends TestCase
             ->assertSee('Поверителност')
             ->assertSee('Комисията за защита на личните данни')
             ->assertSee('да я следва докато е отворена')
-            ->assertSee('остава само картината');
+            ->assertSee('остава само картината')
+            ->assertSee('cloud.umami.is', false)
+            ->assertSee('https://cloud.umami.is/script.js', false);
 
         $this->get(route('terms'))
             ->assertOk()
@@ -294,7 +298,8 @@ class PinTest extends TestCase
         $this->get('/map?pin=999999')
             ->assertOk()
             ->assertSee('Карта — Kostaa', false)
-            ->assertSee(LinkPreview::FALLBACK_DESCRIPTION, false);
+            ->assertSee(LinkPreview::FALLBACK_DESCRIPTION, false)
+            ->assertSee('https://cloud.umami.is/script.js', false);
 
         $this->get('/')
             ->assertOk()
