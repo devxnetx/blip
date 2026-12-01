@@ -136,7 +136,7 @@ class PinReplyTest extends TestCase
         Storage::disk('public')->assertMissing($image);
     }
 
-    public function test_an_imported_pin_has_no_replies_or_reports(): void
+    public function test_an_imported_pin_can_be_reported_but_not_answered(): void
     {
         $pin = Pin::query()->create([
             'device_hash' => hash('sha256', 'kostaa-import:eventibg'),
@@ -169,12 +169,14 @@ class PinReplyTest extends TestCase
             ->assertJsonValidationErrors('reply');
 
         $this->withHeader('X-Device-Id', $device)
-            ->postJson('/api/pins/'.$pin->id.'/report')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('report');
+            ->postJson('/api/pins/'.$pin->id.'/report', ['reason' => 'wrong_location'])
+            ->assertOk()
+            ->assertJsonPath('reported', true)
+            ->assertJsonPath('deleted', false);
 
         $this->assertSame(0, Reply::query()->count());
-        $this->assertSame(0, Report::query()->count());
+        $this->assertSame(1, Report::query()->count());
+        $this->assertNotNull(Pin::query()->find($pin->id));
     }
 
     public function test_an_expired_pin_cannot_be_replied_to_or_reported(): void

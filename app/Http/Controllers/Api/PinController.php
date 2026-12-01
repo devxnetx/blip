@@ -393,12 +393,6 @@ class PinController extends Controller
         $deviceHash = $this->deviceHash($request);
         $this->ensureActive($pin);
 
-        if ($pin->isImported()) {
-            throw ValidationException::withMessages([
-                'report' => 'Системен пин не се докладва.',
-            ]);
-        }
-
         if (hash_equals($pin->device_hash, $deviceHash)) {
             throw ValidationException::withMessages([
                 'report' => 'Не можеш да докладваш своя пин.',

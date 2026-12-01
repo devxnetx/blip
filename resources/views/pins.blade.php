@@ -128,6 +128,49 @@
             cursor: pointer;
         }
         .share-row button:hover { background: rgba(194, 65, 12, 0.08); }
+        #reported-pin { align-self: center; color: var(--faint); font-weight: 700; }
+        #pin-report-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: grid;
+            place-items: center;
+            padding: 16px;
+        }
+        #pin-report-modal[hidden] { display: none; }
+        #pin-report-scrim {
+            position: absolute;
+            inset: 0;
+            border: 0;
+            background: rgba(28, 27, 25, 0.46);
+            cursor: pointer;
+        }
+        #pin-report-dialog {
+            position: relative;
+            width: min(420px, 100%);
+            background: var(--card);
+            color: var(--ink);
+            border-radius: 18px;
+            padding: 20px;
+        }
+        #pin-report-dialog h2 { margin: 0; font-size: 22px; }
+        #pin-report-dialog p { margin: 8px 0 0; color: var(--muted); }
+        #pin-report-dialog .report-options { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+        #pin-report-dialog .report-options button,
+        #pin-report-cancel {
+            width: 100%;
+            min-height: 48px;
+            border-radius: 14px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        #pin-report-dialog .report-options button {
+            border: 1.5px solid var(--line);
+            background: transparent;
+            color: var(--ink);
+        }
+        #pin-report-cancel { margin-top: 8px; border: 0; background: none; color: var(--muted); }
         .share-status { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
         .detail { padding: 18px 18px 28px; }
         .detail h1 { font-family: "Sofia Sans", sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
@@ -302,6 +345,8 @@
                     <div class="share-row">
                         <button id="copy-link" type="button" data-url="{{ url()->current() }}">Копирай адреса</button>
                         <button id="share-link" type="button" data-url="{{ url()->current() }}" data-title="{{ $pin->message }}">Сподели</button>
+                        <button id="report-pin" type="button" data-pin="{{ $pin->id }}">Докладвай</button>
+                        <span id="reported-pin" hidden>Докладвано</span>
                     </div>
                     <p class="share-status" id="copy-status" hidden></p>
                 </footer>
@@ -342,6 +387,22 @@
             @endif
         </section>
     </div>
+    @if ($pin)
+        <div id="pin-report-modal" hidden>
+            <button id="pin-report-scrim" type="button" aria-label="Затвори"></button>
+            <div id="pin-report-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-report-title">
+                <h2 id="pin-report-title">Докладвай</h2>
+                <p>Пет доклада от различни хора го махат.</p>
+                <div class="report-options" id="pin-report-options">
+                    <button type="button" data-reason="duplicate">Дубликат</button>
+                    <button type="button" data-reason="offensive">Обидно</button>
+                    <button type="button" data-reason="abusive">Злоупотреба</button>
+                    <button type="button" data-reason="wrong_location">Грешно място</button>
+                </div>
+                <button id="pin-report-cancel" type="button">Отказ</button>
+            </div>
+        </div>
+    @endif
 @endsection
 
 @push('scripts')
@@ -417,6 +478,46 @@
                     }
                 }
                 showCopyStatus(await copyText(url), url);
+            });
+        }
+
+        const reportPin = document.getElementById('report-pin');
+        const reportModal = document.getElementById('pin-report-modal');
+        if (reportPin && reportModal) {
+            const reportedPin = document.getElementById('reported-pin');
+            reportPin.addEventListener('click', () => { reportModal.hidden = false; });
+            document.getElementById('pin-report-cancel').addEventListener('click', () => { reportModal.hidden = true; });
+            document.getElementById('pin-report-scrim').addEventListener('click', () => { reportModal.hidden = true; });
+            document.getElementById('pin-report-options').addEventListener('click', async (event) => {
+                const choice = event.target.closest('button');
+                if (!choice) return;
+                reportModal.hidden = true;
+                const key = 'kostaa-device-id';
+                let device = localStorage.getItem(key) || localStorage.getItem('blip-device-id');
+                if (!device) {
+                    device = crypto.randomUUID();
+                    localStorage.setItem(key, device);
+                }
+                try {
+                    const response = await fetch('/api/pins/' + reportPin.dataset.pin + '/report', {
+                        method: 'POST',
+                        headers: {
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-Device-Id': device,
+                        },
+                        body: JSON.stringify({ reason: choice.dataset.reason }),
+                    });
+                    if (!response.ok) {
+                        const body = await response.json().catch(() => ({}));
+                        const first = body.errors && Object.values(body.errors)[0];
+                        throw new Error((Array.isArray(first) ? first[0] : first) || 'Пинът не можа да бъде докладван.');
+                    }
+                    reportPin.hidden = true;
+                    if (reportedPin) reportedPin.hidden = false;
+                } catch (error) {
+                    window.alert(error.message || 'Пинът не можа да бъде докладван.');
+                }
             });
         }
 

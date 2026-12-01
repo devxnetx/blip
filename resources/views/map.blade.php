@@ -1098,7 +1098,7 @@
         #report-modal {
             position: fixed;
             inset: 0;
-            z-index: 900;
+            z-index: 13000;
             display: grid;
             place-items: center;
             padding: 16px;

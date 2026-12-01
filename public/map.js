@@ -1683,9 +1683,9 @@ function renderPanel() {
   }
   document.getElementById('panel-sent').hidden = imported || selected.mine || !selected.replied;
   document.getElementById('reply-form').hidden = imported || selected.mine || selected.replied;
-  document.getElementById('report').hidden = imported || selected.mine || selected.reported;
-  document.getElementById('reported').hidden = imported || selected.mine || !selected.reported;
-  if (reportTarget && reportTarget.id === selected.id && (imported || selected.mine || selected.reported)) {
+  document.getElementById('report').hidden = selected.mine || selected.reported;
+  document.getElementById('reported').hidden = selected.mine || !selected.reported;
+  if (reportTarget && reportTarget.id === selected.id && (selected.mine || selected.reported)) {
     closeReport();
   }
   document.getElementById('remove').hidden = !selected.mine || imported;
@@ -1906,7 +1906,7 @@ const reportReasons = {
 let reportTarget = null;
 
 function openReport(pin) {
-  if (!pin || pin.imported || pin.mine || pin.reported) {
+  if (!pin || pin.mine || pin.reported) {
     return;
   }
   reportTarget = pin;
@@ -1919,7 +1919,7 @@ function closeReport() {
 }
 
 async function reportPin(pin, reason) {
-  if (!pin || pin.imported || pin.mine || pin.reported || !reportReasons[reason]) {
+  if (!pin || pin.mine || pin.reported || !reportReasons[reason]) {
     return;
   }
   try {
@@ -2044,7 +2044,7 @@ function toggleListMenu(anchor, pin) {
     return;
   }
   listMenuPin = pin;
-  const canReport = !pin.imported && !pin.mine;
+  const canReport = !pin.mine;
   menu.querySelector('[data-act="report"]').hidden = !canReport || Boolean(pin.reported);
   menu.querySelector('[data-act="reported"]').hidden = !canReport || !pin.reported;
   menu.hidden = false;

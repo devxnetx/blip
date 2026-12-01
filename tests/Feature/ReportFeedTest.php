@@ -56,6 +56,29 @@ class ReportFeedTest extends TestCase
         $this->assertSame('abusive', Report::query()->firstOrFail()->reason);
     }
 
+    public function test_an_imported_pin_report_is_sent_to_discord(): void
+    {
+        $pin = Pin::query()->create([
+            'device_hash' => hash('sha256', 'kostaa-import:eventibg'),
+            'message' => 'Събор',
+            'source' => 'eventibg',
+            'external_id' => 'sabor',
+            'latitude' => 42.7,
+            'longitude' => 23.3,
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->withHeader('X-Device-Id', (string) Str::uuid())
+            ->postJson('/api/pins/'.$pin->id.'/report', ['reason' => 'wrong_location'])
+            ->assertOk()
+            ->assertJsonPath('reported', true)
+            ->assertJsonPath('deleted', false);
+
+        Http::assertSent(function ($request) use ($pin): bool {
+            return ($request['content'] ?? null) === 'User reported wrong location pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+        });
+    }
+
     public function test_a_report_needs_one_of_the_four_reasons(): void
     {
         $pin = $this->pin((string) Str::uuid(), 'Lost keys');

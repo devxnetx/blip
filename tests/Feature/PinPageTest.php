@@ -98,6 +98,8 @@ class PinPageTest extends TestCase
             ->assertSee('Отвори в картата')
             ->assertSee('Копирай адреса')
             ->assertSee('Сподели')
+            ->assertSee('Докладвай')
+            ->assertSee('id="pin-report-modal"', false)
             ->assertSee('class="pin-head"', false)
             ->assertSee('class="pin-foot"', false)
             ->assertSee('grid-template-columns: 200px 460px 420px minmax(380px, 1fr)', false);
