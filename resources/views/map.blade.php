@@ -879,6 +879,24 @@
         .toast b, .toast span { display: block; }
         .toast span { margin-top: 4px; font-weight: 400; }
 
+        #report-notice {
+            position: fixed;
+            z-index: 14000;
+            top: 72px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(420px, calc(100% - 32px));
+            border-radius: 14px;
+            background: var(--ink);
+            color: var(--card);
+            padding: 12px 14px;
+            text-align: center;
+            font-weight: 700;
+            pointer-events: none;
+        }
+
+        #report-notice[hidden] { display: none; }
+
         .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
         h2 { margin: 0; font-size: 22px; }
@@ -1108,6 +1126,7 @@
 
         #report-scrim {
             position: absolute;
+            z-index: 0;
             inset: 0;
             border: 0;
             background: rgba(28, 27, 25, 0.46);
@@ -1116,6 +1135,7 @@
 
         #report-dialog {
             position: relative;
+            z-index: 1;
             width: min(420px, 100%);
             background: var(--card);
             color: var(--ink);
@@ -1870,6 +1890,7 @@
         </div>
     </div>
     <button class="toast" id="toast" type="button" hidden></button>
+    <p id="report-notice" hidden>Докладът е изпратен.</p>
     <button class="banner" id="banner" type="button" hidden>Картата не успя да зареди пиновете. Опитай пак.</button>
     <p class="empty" id="empty" hidden>Нищо в този изглед.</p>
 

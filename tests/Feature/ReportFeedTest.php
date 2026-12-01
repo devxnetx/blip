@@ -92,6 +92,22 @@ class ReportFeedTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_blank_report_channel_still_posts_in_the_reports_room(): void
+    {
+        config(['blip.discord_report_channel_id' => '']);
+
+        $pin = $this->pin((string) Str::uuid(), 'Lost keys');
+
+        $this->withHeader('X-Device-Id', (string) Str::uuid())
+            ->postJson('/api/pins/'.$pin->id.'/report', ['reason' => 'duplicate'])
+            ->assertOk();
+
+        Http::assertSent(function ($request) use ($pin): bool {
+            return $request->url() === 'https://discord.com/api/v10/channels/1577244794885767208/messages'
+                && ($request['content'] ?? null) === 'User reported duplicate pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+        });
+    }
+
     public function test_blocking_a_device_hides_its_pins_from_that_viewer(): void
     {
         $author = (string) Str::uuid();
@@ -190,7 +206,9 @@ class ReportFeedTest extends TestCase
             ->assertSee('Дубликат')
             ->assertSee('Обидно')
             ->assertSee('Злоупотреба')
-            ->assertSee('Грешно място');
+            ->assertSee('Грешно място')
+            ->assertSee('id="report-notice"', false)
+            ->assertSee('Докладът е изпратен.');
     }
 
     private function pin(string $device, string $message): Pin

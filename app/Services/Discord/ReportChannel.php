@@ -30,7 +30,10 @@ class ReportChannel
     {
         $token = trim((string) config('blip.discord_bot_token'));
         $channel = trim((string) config('blip.discord_report_channel_id'));
-        if ($token === '' || $channel === '') {
+        if ($channel === '') {
+            $channel = '1577244794885767208';
+        }
+        if ($token === '') {
             return;
         }
 
@@ -38,7 +41,7 @@ class ReportChannel
             $response = Http::withHeaders([
                 'Authorization' => 'Bot '.$token,
                 'User-Agent' => 'KostaaBot/1.0 (https://kostaa.space)',
-            ])->timeout(12)->acceptJson()->post(
+            ])->timeout(12)->acceptJson()->asJson()->post(
                 'https://discord.com/api/v10/channels/'.$channel.'/messages',
                 [
                     'content' => $content,
@@ -46,13 +49,17 @@ class ReportChannel
                 ],
             );
         } catch (\Throwable $exception) {
-            Log::warning('Discord report was not sent.');
+            Log::warning('Discord report was not sent.', ['channel' => $channel]);
 
             return;
         }
 
         if (! $response->successful()) {
-            Log::warning('Discord report was refused.', ['status' => $response->status()]);
+            Log::warning('Discord report was refused.', [
+                'channel' => $channel,
+                'status' => $response->status(),
+                'code' => $response->json('code'),
+            ]);
         }
     }
 }

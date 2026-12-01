@@ -140,6 +140,7 @@
         #pin-report-modal[hidden] { display: none; }
         #pin-report-scrim {
             position: absolute;
+            z-index: 0;
             inset: 0;
             border: 0;
             background: rgba(28, 27, 25, 0.46);
@@ -147,12 +148,30 @@
         }
         #pin-report-dialog {
             position: relative;
+            z-index: 1;
             width: min(420px, 100%);
             background: var(--card);
             color: var(--ink);
             border-radius: 18px;
             padding: 20px;
         }
+        #pin-notice {
+            position: fixed;
+            z-index: 80;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(420px, calc(100% - 32px));
+            margin: 0;
+            border-radius: 14px;
+            background: var(--ink);
+            color: var(--card);
+            padding: 12px 14px;
+            text-align: center;
+            font-weight: 700;
+            pointer-events: none;
+        }
+        #pin-notice[hidden] { display: none; }
         #pin-report-dialog h2 { margin: 0; font-size: 22px; }
         #pin-report-dialog p { margin: 8px 0 0; color: var(--muted); }
         #pin-report-dialog .report-options { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
@@ -388,6 +407,7 @@
         </section>
     </div>
     @if ($pin)
+        <p id="pin-notice" hidden>Докладът е изпратен.</p>
         <div id="pin-report-modal" hidden>
             <button id="pin-report-scrim" type="button" aria-label="Затвори"></button>
             <div id="pin-report-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-report-title">
@@ -488,6 +508,15 @@
             reportPin.addEventListener('click', () => { reportModal.hidden = false; });
             document.getElementById('pin-report-cancel').addEventListener('click', () => { reportModal.hidden = true; });
             document.getElementById('pin-report-scrim').addEventListener('click', () => { reportModal.hidden = true; });
+            const pinNotice = document.getElementById('pin-notice');
+            let pinNoticeTimer = 0;
+            const showPinNotice = (text) => {
+                if (!pinNotice) return;
+                pinNotice.textContent = text;
+                pinNotice.hidden = false;
+                clearTimeout(pinNoticeTimer);
+                pinNoticeTimer = setTimeout(() => { pinNotice.hidden = true; }, 4000);
+            };
             document.getElementById('pin-report-options').addEventListener('click', async (event) => {
                 const choice = event.target.closest('button');
                 if (!choice) return;
@@ -513,8 +542,10 @@
                         const first = body.errors && Object.values(body.errors)[0];
                         throw new Error((Array.isArray(first) ? first[0] : first) || 'Пинът не можа да бъде докладван.');
                     }
+                    const body = await response.json();
                     reportPin.hidden = true;
                     if (reportedPin) reportedPin.hidden = false;
+                    showPinNotice(body.deleted ? 'Докладът е изпратен. Пинът е махнат.' : 'Докладът е изпратен.');
                 } catch (error) {
                     window.alert(error.message || 'Пинът не можа да бъде докладван.');
                 }

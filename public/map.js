@@ -1918,6 +1918,18 @@ function closeReport() {
   document.getElementById('report-modal').hidden = true;
 }
 
+let reportNoticeTimer = 0;
+
+function showReportNotice(text) {
+  const notice = document.getElementById('report-notice');
+  notice.textContent = text;
+  notice.hidden = false;
+  clearTimeout(reportNoticeTimer);
+  reportNoticeTimer = setTimeout(() => {
+    notice.hidden = true;
+  }, 4000);
+}
+
 async function reportPin(pin, reason) {
   if (!pin || pin.mine || pin.reported || !reportReasons[reason]) {
     return;
@@ -1932,6 +1944,7 @@ async function reportPin(pin, reason) {
       throw new Error(await readError(response));
     }
     const body = await response.json();
+    showReportNotice(body.deleted ? 'Докладът е изпратен. Пинът е махнат.' : 'Докладът е изпратен.');
     if (body.deleted) {
       nearbyRows = nearbyRows.filter((row) => row.id !== pin.id);
       dropPinFromMap(pin.id);
