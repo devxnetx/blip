@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ChangelogController;
 use App\Http\Controllers\Admin\ContactMessageController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\PinController as AdminPinController;
+use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\SessionController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
@@ -84,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/admin/logout', [SessionController::class, 'destroy'])->name('admin.logout');
     Route::redirect('/admin', '/admin/devices');
     Route::get('/admin/devices', [DeviceController::class, 'index'])->name('admin.devices');
+    Route::get('/admin/reports', [ReportsController::class, 'index'])->name('admin.reports');
     Route::get('/admin/devices/{device}/edit', [DeviceController::class, 'edit'])->name('admin.devices.edit');
     Route::put('/admin/devices/{device}', [DeviceController::class, 'update'])->name('admin.devices.update');
     Route::get('/admin/devices/{device}', [DeviceController::class, 'show'])->name('admin.devices.show');

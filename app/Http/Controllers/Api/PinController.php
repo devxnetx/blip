@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\DeviceBlock;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Models\Report;
 use App\Services\Discord\CityNotifier;
+use App\Services\Discord\ReportChannel;
 use App\Support\LatinBulgarian;
 use App\Support\MapCities;
 use App\Support\SearchHints;
@@ -59,6 +61,7 @@ class PinController extends Controller
                         ->orWhere('starts_at', '<=', $until);
                 });
             })
+            ->exceptBlocked($deviceHash)
             ->latest()
             ->limit(200)
             ->get();
@@ -156,6 +159,7 @@ class PinController extends Controller
                     $this->orLike($builder, 'description', $term);
                 }
             })
+            ->exceptBlocked($deviceHash)
             ->orderByRaw($this->relevanceSql(count($phrases), count($terms)).' DESC', $this->relevanceBindings($phrases, $terms))
             ->orderBy('starts_at')
             ->limit(10)
@@ -191,6 +195,9 @@ class PinController extends Controller
         $this->ensureActive($pin);
 
         $hash = $this->optionalDeviceHash($request);
+        if ($this->hiddenFrom($hash, $pin)) {
+            abort(404);
+        }
         $mine = is_string($hash) && hash_equals($pin->device_hash, $hash);
         $replied = is_string($hash) && Reply::query()
             ->where('pin_id', $pin->id)
@@ -290,6 +297,9 @@ class PinController extends Controller
     public function replies(Request $request, Pin $pin): JsonResponse
     {
         $this->ensureActive($pin);
+        if ($this->hiddenFrom($this->optionalDeviceHash($request), $pin)) {
+            abort(404);
+        }
 
         if ($pin->isImported()) {
             return response()->json(['replies' => []]);
@@ -388,30 +398,70 @@ class PinController extends Controller
             ]);
         }
 
-        $deleted = DB::transaction(function () use ($pin, $deviceHash) {
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(array_keys(Report::PHRASES))],
+        ]);
+
+        $result = DB::transaction(function () use ($pin, $deviceHash, $data) {
+            $fresh = false;
             try {
                 Report::query()->create([
                     'pin_id' => $pin->id,
                     'device_hash' => $deviceHash,
+                    'reason' => $data['reason'],
                 ]);
+                $fresh = true;
             } catch (UniqueConstraintViolationException) {
                 // This device already reported the pin. The count stays the same.
             }
 
             if (Report::query()->where('pin_id', $pin->id)->count() < Report::DELETES_AT) {
-                return false;
+                return ['fresh' => $fresh, 'deleted' => false];
             }
 
             $pin->deleteImage();
             $pin->delete();
 
-            return true;
+            return ['fresh' => $fresh, 'deleted' => true];
         });
+
+        if ($result['fresh']) {
+            app(ReportChannel::class)->pin($pin->id, $data['reason']);
+        }
 
         return response()->json([
             'reported' => true,
-            'deleted' => $deleted,
+            'deleted' => $result['deleted'],
         ]);
+    }
+
+    public function block(Request $request, Pin $pin): JsonResponse
+    {
+        $viewer = $this->deviceHash($request);
+        $this->ensureActive($pin);
+
+        if ($pin->isImported()) {
+            throw ValidationException::withMessages([
+                'block' => 'Системен пин не се блокира.',
+            ]);
+        }
+
+        if (hash_equals($pin->device_hash, $viewer)) {
+            throw ValidationException::withMessages([
+                'block' => 'Не можеш да блокираш своето устройство.',
+            ]);
+        }
+
+        try {
+            DeviceBlock::query()->create([
+                'blocker_hash' => $viewer,
+                'blocked_hash' => $pin->device_hash,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Already blocked for this viewer.
+        }
+
+        return response()->json(['blocked' => true]);
     }
 
     private function orLike($query, string $column, string $value): void
@@ -487,6 +537,18 @@ class PinController extends Controller
         if (! $pin->isPublic()) {
             abort(404);
         }
+    }
+
+    private function hiddenFrom(?string $viewer, Pin $pin): bool
+    {
+        if ($viewer === null) {
+            return false;
+        }
+
+        return DeviceBlock::query()
+            ->where('blocker_hash', $viewer)
+            ->where('blocked_hash', $pin->device_hash)
+            ->exists();
     }
 
     private function optionalDeviceHash(Request $request): ?string

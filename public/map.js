@@ -1684,6 +1684,7 @@ function renderPanel() {
   document.getElementById('panel-sent').hidden = imported || selected.mine || !selected.replied;
   document.getElementById('reply-form').hidden = imported || selected.mine || selected.replied;
   document.getElementById('report').hidden = imported || selected.mine || selected.reported;
+  document.getElementById('report-reasons').hidden = true;
   document.getElementById('reported').hidden = imported || selected.mine || !selected.reported;
   document.getElementById('remove').hidden = !selected.mine || imported;
 }
@@ -1893,17 +1894,25 @@ document.getElementById('reply-form').addEventListener('submit', async (event) =
   }
 });
 
-async function reportPin(pin) {
-  if (!pin || pin.imported || pin.mine || pin.reported) {
+const reportReasons = {
+  duplicate: 'Дубликат',
+  offensive: 'Обидно',
+  abusive: 'Злоупотреба',
+  wrong_location: 'Грешно място',
+};
+
+async function reportPin(pin, reason) {
+  if (!pin || pin.imported || pin.mine || pin.reported || !reportReasons[reason]) {
     return;
   }
-  if (!window.confirm('Докладваш ли този пин? Пет доклада от различни хора го махат.')) {
+  if (!window.confirm(`Докладваш ли този пин като „${reportReasons[reason]}“? Пет доклада от различни хора го махат.`)) {
     return;
   }
   try {
     const response = await fetch(`/api/pins/${pin.id}/report`, {
       method: 'POST',
-      headers: headers(),
+      headers: { ...headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
     });
     if (!response.ok) {
       throw new Error(await readError(response));
@@ -1927,7 +1936,16 @@ async function reportPin(pin) {
 }
 
 document.getElementById('report').addEventListener('click', () => {
-  reportPin(selected);
+  const reasons = document.getElementById('report-reasons');
+  reasons.hidden = !reasons.hidden;
+});
+
+document.getElementById('report-reasons').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) {
+    return;
+  }
+  reportPin(selected, button.dataset.reason);
 });
 
 document.getElementById('remove').addEventListener('click', async () => {
@@ -2004,11 +2022,11 @@ function toggleListMenu(anchor, pin) {
     return;
   }
   listMenuPin = pin;
-  const report = menu.querySelector('[data-act="report"]');
   const canReport = !pin.imported && !pin.mine;
-  report.hidden = !canReport;
-  report.disabled = Boolean(pin.reported);
-  report.textContent = pin.reported ? 'Докладвано' : 'Докладвай';
+  menu.querySelector('[data-act="reported"]').hidden = !canReport || !pin.reported;
+  menu.querySelectorAll('[data-act="reason"]').forEach((button) => {
+    button.hidden = !canReport || Boolean(pin.reported);
+  });
   menu.hidden = false;
   const rect = anchor.getBoundingClientRect();
   const height = menu.offsetHeight;
@@ -2113,8 +2131,8 @@ document.getElementById('list-menu').addEventListener('click', (event) => {
   closeListMenu();
   if (button.dataset.act === 'share') {
     sharePin(pin);
-  } else if (button.dataset.act === 'report') {
-    reportPin(pin);
+  } else if (button.dataset.act === 'reason') {
+    reportPin(pin, button.dataset.reason);
   }
 });
 

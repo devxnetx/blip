@@ -424,6 +424,20 @@ class Pin extends Model
             ->where('expires_at', '>', now());
     }
 
+    public function scopeExceptBlocked(Builder $query, ?string $viewerHash): Builder
+    {
+        if ($viewerHash === null || $viewerHash === '') {
+            return $query;
+        }
+
+        return $query->whereNotExists(function ($blocked) use ($viewerHash): void {
+            $blocked->selectRaw('1')
+                ->from('device_blocks')
+                ->whereColumn('device_blocks.blocked_hash', 'pins.device_hash')
+                ->where('device_blocks.blocker_hash', $viewerHash);
+        });
+    }
+
     /**
      * The pin's window overlaps the Europe/Sofia calendar day.
      * A scheduled event uses starts_at. A device note uses created_at.

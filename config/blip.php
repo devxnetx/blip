@@ -33,6 +33,7 @@ return [
     'discord_guild_id' => env('DISCORD_GUILD_ID', '1574875809603133562'),
     'discord_bug_channel_id' => env('DISCORD_BUG_CHANNEL_ID', '1574990792634925096'),
     'discord_task_channel_id' => env('DISCORD_TASK_CHANNEL_ID', '1577219643234328617'),
+    'discord_report_channel_id' => env('DISCORD_REPORT_CHANNEL_ID', '1577244794885767208'),
 
     // Bug reports from the Discord forum land on this board. Secrets stay in the server .env.
     'trello_key' => env('TRELLO_KEY'),

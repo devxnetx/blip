@@ -111,13 +111,13 @@ class PinReplyTest extends TestCase
         for ($i = 0; $i < Report::DELETES_AT - 1; $i++) {
             $device = $i === 0 ? $repeat : (string) Str::uuid();
             $this->withHeader('X-Device-Id', $device)
-                ->postJson('/api/pins/'.$pinId.'/report')
+                ->postJson('/api/pins/'.$pinId.'/report', ['reason' => 'duplicate'])
                 ->assertOk()
                 ->assertJsonPath('deleted', false);
         }
 
         $this->withHeader('X-Device-Id', $repeat)
-            ->postJson('/api/pins/'.$pinId.'/report')
+            ->postJson('/api/pins/'.$pinId.'/report', ['reason' => 'duplicate'])
             ->assertOk()
             ->assertJsonPath('deleted', false);
 
@@ -125,7 +125,7 @@ class PinReplyTest extends TestCase
         $this->assertSame(Report::DELETES_AT - 1, Report::query()->count());
 
         $this->withHeader('X-Device-Id', (string) Str::uuid())
-            ->postJson('/api/pins/'.$pinId.'/report')
+            ->postJson('/api/pins/'.$pinId.'/report', ['reason' => 'abusive'])
             ->assertOk()
             ->assertJsonPath('reported', true)
             ->assertJsonPath('deleted', true);

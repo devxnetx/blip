@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CrashController;
 use App\Http\Controllers\Api\PinController;
 use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\VenueController;
@@ -20,6 +21,8 @@ Route::post('/pins', [PinController::class, 'store'])->middleware('throttle:20,1
 Route::get('/pins/{pin}/replies', [PinController::class, 'replies']);
 Route::post('/pins/{pin}/replies', [PinController::class, 'storeReply'])->middleware('throttle:20,1');
 Route::post('/pins/{pin}/report', [PinController::class, 'report'])->middleware('throttle:30,1');
+Route::post('/pins/{pin}/block', [PinController::class, 'block'])->middleware('throttle:30,1');
+Route::post('/crashes', [CrashController::class, 'store'])->middleware('throttle:10,1');
 Route::delete('/pins/{pin}', [PinController::class, 'destroy']);
 
 Route::middleware(['apikey', 'throttle:120,1'])->prefix('v1')->group(function () {

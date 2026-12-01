@@ -1095,6 +1095,24 @@
             cursor: pointer;
         }
 
+        #report-reasons {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+            margin-top: 8px;
+        }
+
+        #report-reasons button {
+            padding: 4px 0;
+            border: 0;
+            background: none;
+            color: var(--pin);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
         .linkish {
             border: 0;
             background: none;
@@ -1892,6 +1910,12 @@
                 <p class="faint" id="reply-form-error" hidden></p>
             </form>
             <button class="text-btn" id="report" type="button">Докладвай</button>
+            <div id="report-reasons" hidden>
+                <button type="button" data-reason="duplicate">Дубликат</button>
+                <button type="button" data-reason="offensive">Обидно</button>
+                <button type="button" data-reason="abusive">Злоупотреба</button>
+                <button type="button" data-reason="wrong_location">Грешно място</button>
+            </div>
             <p class="faint" id="reported" hidden>Докладвано.</p>
             <button class="dark" id="remove" type="button">Махни пина</button>
         </div>
@@ -1940,7 +1964,11 @@
         <div class="list-menu" id="list-menu" hidden>
             <button type="button" data-act="copy">Копирай</button>
             <button type="button" data-act="share">Сподели</button>
-            <button type="button" data-act="report" class="danger">Докладвай</button>
+            <button type="button" data-act="reported" hidden disabled>Докладвано</button>
+            <button type="button" data-act="reason" data-reason="duplicate">Дубликат</button>
+            <button type="button" data-act="reason" data-reason="offensive">Обидно</button>
+            <button type="button" data-act="reason" data-reason="abusive">Злоупотреба</button>
+            <button type="button" data-act="reason" data-reason="wrong_location">Грешно място</button>
         </div>
     </section>
 
