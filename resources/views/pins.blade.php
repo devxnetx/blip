@@ -139,7 +139,7 @@
         .map-col { overflow: hidden; border-right: 0; background: var(--line); }
         #pin-map { width: 100%; height: 100%; }
 
-        .blip-icon { background: none; border: none; }
+        .kostaa-icon { background: none; border: none; }
         .bubble-wrap { display: flex; flex-direction: column; align-items: center; width: 240px; }
         .bubble-card { display: flex; flex-direction: column; align-items: center; max-width: 240px; }
         .bubble {
@@ -317,7 +317,7 @@
             <div id="pin-map" data-lat="{{ $map['latitude'] }}" data-lng="{{ $map['longitude'] }}" data-zoom="{{ $map['zoom'] }}" data-marked="{{ $map['marked'] ? '1' : '0' }}"></div>
             @if ($pin)
                 <template id="pin-bubble">
-                    <div class="blip-icon">
+                    <div class="kostaa-icon">
                         <div class="bubble-wrap">
                             <div class="bubble-card">
                                 <div class="bubble">

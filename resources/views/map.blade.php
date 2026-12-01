@@ -39,7 +39,7 @@
 
         #map { position: absolute; inset: 0; z-index: 0; background: var(--line); }
 
-        .blip-icon { background: none; border: none; }
+        .kostaa-icon { background: none; border: none; }
 
         .bubble-wrap {
             display: flex;

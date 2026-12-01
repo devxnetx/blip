@@ -10,7 +10,7 @@ class CityPinsSeeder extends Seeder
 {
     public function run(): void
     {
-        $hash = hash('sha256', 'blip-city-demo');
+        $hash = hash('sha256', 'kostaa-city-demo');
 
         Pin::query()->where('device_hash', $hash)->delete();
 

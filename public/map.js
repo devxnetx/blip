@@ -124,8 +124,8 @@ let unassignedRows = [];
 let draftMarker = null;
 
 function deviceId() {
-  const key = 'blip-device-id';
-  let id = localStorage.getItem(key);
+  const key = 'kostaa-device-id';
+  let id = localStorage.getItem(key) || localStorage.getItem('blip-device-id');
   if (!id) {
     id = crypto.randomUUID();
     localStorage.setItem(key, id);
@@ -771,7 +771,7 @@ function showBounds(region) {
 
 function markerElement(html, onClick) {
   const element = document.createElement('div');
-  element.className = 'blip-icon';
+  element.className = 'kostaa-icon';
   element.innerHTML = html;
   element.addEventListener('click', (event) => {
     event.stopPropagation();
