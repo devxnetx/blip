@@ -1095,22 +1095,74 @@
             cursor: pointer;
         }
 
-        #report-reasons {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 2px;
-            margin-top: 8px;
+        #report-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            display: grid;
+            place-items: center;
+            padding: 16px;
         }
 
-        #report-reasons button {
-            padding: 4px 0;
+        #report-modal[hidden] { display: none; }
+
+        #report-scrim {
+            position: absolute;
+            inset: 0;
+            border: 0;
+            background: rgba(28, 27, 25, 0.46);
+            cursor: pointer;
+        }
+
+        #report-dialog {
+            position: relative;
+            width: min(420px, 100%);
+            background: var(--card);
+            color: var(--ink);
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 16px 40px rgba(28, 27, 25, 0.24);
+        }
+
+        #report-dialog h2 { margin: 0; font-size: 22px; }
+        #report-dialog p { margin: 8px 0 0; color: var(--muted); }
+
+        .report-options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .report-options button,
+        #report-cancel {
+            width: 100%;
+            min-height: 48px;
+            border-radius: 14px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .report-options button {
+            border: 1.5px solid var(--line);
+            background: transparent;
+            color: var(--ink);
+        }
+
+        .report-options button:hover { border-color: var(--pin); color: var(--pin); }
+
+        #report-cancel {
+            margin-top: 8px;
             border: 0;
             background: none;
-            color: var(--pin);
-            font: inherit;
-            font-weight: 600;
-            cursor: pointer;
+            color: var(--muted);
+        }
+
+        #reported {
+            align-self: center;
+            color: var(--faint);
+            font-weight: 700;
         }
 
         .linkish {
@@ -1873,6 +1925,21 @@
         <p id="venue-lightbox-count"></p>
     </div>
 
+    <div id="report-modal" hidden>
+        <button id="report-scrim" type="button" aria-label="Затвори"></button>
+        <div id="report-dialog" role="dialog" aria-modal="true" aria-labelledby="report-title">
+            <h2 id="report-title">Докладвай</h2>
+            <p>Пет доклада от различни хора го махат.</p>
+            <div class="report-options" id="report-options">
+                <button type="button" data-reason="duplicate">Дубликат</button>
+                <button type="button" data-reason="offensive">Обидно</button>
+                <button type="button" data-reason="abusive">Злоупотреба</button>
+                <button type="button" data-reason="wrong_location">Грешно място</button>
+            </div>
+            <button id="report-cancel" type="button">Отказ</button>
+        </div>
+    </div>
+
     <aside class="panel" id="panel" hidden>
         <div class="pin-head">
             <div class="row">
@@ -1909,20 +1976,14 @@
                 <button class="primary" id="reply-send" type="submit">Изпрати отговор</button>
                 <p class="faint" id="reply-form-error" hidden></p>
             </form>
-            <button class="text-btn" id="report" type="button">Докладвай</button>
-            <div id="report-reasons" hidden>
-                <button type="button" data-reason="duplicate">Дубликат</button>
-                <button type="button" data-reason="offensive">Обидно</button>
-                <button type="button" data-reason="abusive">Злоупотреба</button>
-                <button type="button" data-reason="wrong_location">Грешно място</button>
-            </div>
-            <p class="faint" id="reported" hidden>Докладвано.</p>
             <button class="dark" id="remove" type="button">Махни пина</button>
         </div>
         <div class="pin-foot">
             <div class="share-row">
-                <button id="copy-link" type="button">Копирай връзката към пина</button>
+                <button id="copy-link" type="button">Копирай адреса</button>
                 <button id="share-link" type="button">Сподели</button>
+                <button id="report" type="button">Докладвай</button>
+                <span id="reported" hidden>Докладвано</span>
             </div>
             <p class="faint" id="copy-status" hidden></p>
         </div>
@@ -1962,13 +2023,10 @@
         <p class="faint" id="nearby-status"></p>
         <ul id="nearby-list"></ul>
         <div class="list-menu" id="list-menu" hidden>
-            <button type="button" data-act="copy">Копирай</button>
+            <button type="button" data-act="copy" data-label="Копирай адреса">Копирай адреса</button>
             <button type="button" data-act="share">Сподели</button>
+            <button type="button" data-act="report">Докладвай</button>
             <button type="button" data-act="reported" hidden disabled>Докладвано</button>
-            <button type="button" data-act="reason" data-reason="duplicate">Дубликат</button>
-            <button type="button" data-act="reason" data-reason="offensive">Обидно</button>
-            <button type="button" data-act="reason" data-reason="abusive">Злоупотреба</button>
-            <button type="button" data-act="reason" data-reason="wrong_location">Грешно място</button>
         </div>
     </section>
 

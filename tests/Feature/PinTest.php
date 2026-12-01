@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Pin;
 use App\Models\Reply;
+use App\Models\Setting;
 use App\Support\LinkPreview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -172,7 +173,9 @@ class PinTest extends TestCase
             ->assertSee('Внимание')
             ->assertSee('Безплатно')
             ->assertSee('Друго')
-            ->assertSee('Копирай връзката към пина')
+            ->assertSee('Копирай адреса')
+            ->assertSee('id="report-modal"', false)
+            ->assertDontSee('id="report-reasons"', false)
             ->assertSee('Сподели')
             ->assertDontSee('Пин тук')
             ->assertDontSee('Пусни пин')
@@ -456,6 +459,41 @@ class PinTest extends TestCase
             'longitude' => 23.3,
             'duration' => '5m',
         ])->assertUnprocessable()->assertJsonValidationErrors('message');
+    }
+
+    public function test_an_offensive_word_blocks_a_user_pin(): void
+    {
+        Setting::put('offensive_words', 'глупак, лош човек, ass');
+        $device = (string) Str::uuid();
+        $pin = [
+            'latitude' => 42.7,
+            'longitude' => 23.3,
+            'duration' => '1h',
+        ];
+
+        $this->withHeader('X-Device-Id', $device)->postJson('/api/pins', [
+            'message' => 'Този е Глупак!',
+            ...$pin,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('message')
+            ->assertJsonPath('errors.message.0', 'Съобщението съдържа забранена дума.');
+
+        $this->withHeader('X-Device-Id', $device)->postJson('/api/pins', [
+            'message' => 'Един лош човек чака',
+            ...$pin,
+        ])->assertUnprocessable()->assertJsonValidationErrors('message');
+
+        $this->withHeader('X-Device-Id', $device)->postJson('/api/pins', [
+            'message' => 'What an ass',
+            ...$pin,
+        ])->assertUnprocessable()->assertJsonValidationErrors('message');
+
+        $this->withHeader('X-Device-Id', $device)->postJson('/api/pins', [
+            'message' => 'A class nearby',
+            ...$pin,
+        ])->assertCreated();
+
+        $this->assertSame(1, Pin::query()->count());
     }
 
     public function test_a_pin_can_carry_one_of_the_categories(): void

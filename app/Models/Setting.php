@@ -68,4 +68,43 @@ class Setting extends Model
     {
         return now('Europe/Sofia')->startOfDay()->addDays(self::daysAhead())->utc();
     }
+
+    public static function offensiveList(): string
+    {
+        return trim((string) (self::get('offensive_words') ?? ''));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function offensiveWords(): array
+    {
+        $words = [];
+
+        foreach (explode(',', self::offensiveList()) as $part) {
+            $word = trim(preg_replace('/\s+/u', ' ', mb_strtolower($part)) ?? '');
+            if ($word !== '') {
+                $words[$word] = $word;
+            }
+        }
+
+        return array_values($words);
+    }
+
+    public static function flagsOffensive(string $text): bool
+    {
+        $haystack = trim(preg_replace('/\s+/u', ' ', mb_strtolower($text)) ?? '');
+        if ($haystack === '') {
+            return false;
+        }
+
+        foreach (self::offensiveWords() as $word) {
+            $pattern = '/(?<![\p{L}\p{N}])'.preg_quote($word, '/').'(?![\p{L}\p{N}])/u';
+            if (preg_match($pattern, $haystack) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

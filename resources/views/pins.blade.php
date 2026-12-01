@@ -300,7 +300,7 @@
                 </div>
                 <footer class="pin-foot">
                     <div class="share-row">
-                        <button id="copy-link" type="button" data-url="{{ url()->current() }}">Копирай връзката към пина</button>
+                        <button id="copy-link" type="button" data-url="{{ url()->current() }}">Копирай адреса</button>
                         <button id="share-link" type="button" data-url="{{ url()->current() }}" data-title="{{ $pin->message }}">Сподели</button>
                     </div>
                     <p class="share-status" id="copy-status" hidden></p>

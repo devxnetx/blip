@@ -96,7 +96,7 @@ class PinPageTest extends TestCase
             ->assertSee('class="bubble"', false)
             ->assertSee('border-top: 8px solid #1c1b19', false)
             ->assertSee('Отвори в картата')
-            ->assertSee('Копирай връзката към пина')
+            ->assertSee('Копирай адреса')
             ->assertSee('Сподели')
             ->assertSee('class="pin-head"', false)
             ->assertSee('class="pin-foot"', false)

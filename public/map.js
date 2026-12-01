@@ -1684,8 +1684,10 @@ function renderPanel() {
   document.getElementById('panel-sent').hidden = imported || selected.mine || !selected.replied;
   document.getElementById('reply-form').hidden = imported || selected.mine || selected.replied;
   document.getElementById('report').hidden = imported || selected.mine || selected.reported;
-  document.getElementById('report-reasons').hidden = true;
   document.getElementById('reported').hidden = imported || selected.mine || !selected.reported;
+  if (reportTarget && reportTarget.id === selected.id && (imported || selected.mine || selected.reported)) {
+    closeReport();
+  }
   document.getElementById('remove').hidden = !selected.mine || imported;
 }
 
@@ -1901,11 +1903,23 @@ const reportReasons = {
   wrong_location: 'Грешно място',
 };
 
-async function reportPin(pin, reason) {
-  if (!pin || pin.imported || pin.mine || pin.reported || !reportReasons[reason]) {
+let reportTarget = null;
+
+function openReport(pin) {
+  if (!pin || pin.imported || pin.mine || pin.reported) {
     return;
   }
-  if (!window.confirm(`Докладваш ли този пин като „${reportReasons[reason]}“? Пет доклада от различни хора го махат.`)) {
+  reportTarget = pin;
+  document.getElementById('report-modal').hidden = false;
+}
+
+function closeReport() {
+  reportTarget = null;
+  document.getElementById('report-modal').hidden = true;
+}
+
+async function reportPin(pin, reason) {
+  if (!pin || pin.imported || pin.mine || pin.reported || !reportReasons[reason]) {
     return;
   }
   try {
@@ -1936,16 +1950,24 @@ async function reportPin(pin, reason) {
 }
 
 document.getElementById('report').addEventListener('click', () => {
-  const reasons = document.getElementById('report-reasons');
-  reasons.hidden = !reasons.hidden;
+  openReport(selected);
 });
 
-document.getElementById('report-reasons').addEventListener('click', (event) => {
+document.getElementById('report-cancel').addEventListener('click', closeReport);
+document.getElementById('report-scrim').addEventListener('click', closeReport);
+document.getElementById('report-options').addEventListener('click', (event) => {
   const button = event.target.closest('button');
-  if (!button) {
+  const pin = reportTarget;
+  if (!button || !pin) {
     return;
   }
-  reportPin(selected, button.dataset.reason);
+  closeReport();
+  reportPin(pin, button.dataset.reason);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !document.getElementById('report-modal').hidden) {
+    closeReport();
+  }
 });
 
 document.getElementById('remove').addEventListener('click', async () => {
@@ -2023,10 +2045,8 @@ function toggleListMenu(anchor, pin) {
   }
   listMenuPin = pin;
   const canReport = !pin.imported && !pin.mine;
+  menu.querySelector('[data-act="report"]').hidden = !canReport || Boolean(pin.reported);
   menu.querySelector('[data-act="reported"]').hidden = !canReport || !pin.reported;
-  menu.querySelectorAll('[data-act="reason"]').forEach((button) => {
-    button.hidden = !canReport || Boolean(pin.reported);
-  });
   menu.hidden = false;
   const rect = anchor.getBoundingClientRect();
   const height = menu.offsetHeight;
@@ -2124,15 +2144,15 @@ document.getElementById('list-menu').addEventListener('click', (event) => {
     return;
   }
   if (button.dataset.act === 'copy') {
-    button.dataset.label = 'Копирай';
+    button.dataset.label = button.dataset.label || 'Копирай адреса';
     copyPinLink(pin, button);
     return;
   }
   closeListMenu();
   if (button.dataset.act === 'share') {
     sharePin(pin);
-  } else if (button.dataset.act === 'reason') {
-    reportPin(pin, button.dataset.reason);
+  } else if (button.dataset.act === 'report') {
+    openReport(pin);
   }
 });
 

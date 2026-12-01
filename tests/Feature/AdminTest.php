@@ -697,6 +697,8 @@ class AdminTest extends TestCase
             ->assertSee('Дни напред')
             ->assertSee('На всеки колко часа')
             ->assertSee('Колко часа напред')
+            ->assertSee('Обидни думи')
+            ->assertSee('Раздели ги със запетая.')
             ->assertSee('value="40"', false);
 
         $this->actingAs($admin)
@@ -705,6 +707,7 @@ class AdminTest extends TestCase
                 'import_days_ahead' => 7,
                 'discord_live_every_hours' => 6,
                 'discord_live_ahead_hours' => 4,
+                'offensive_words' => 'глупак, обида',
             ])
             ->assertRedirect('/admin/settings');
 
@@ -716,6 +719,7 @@ class AdminTest extends TestCase
         $this->assertSame(7, Setting::daysAhead());
         $this->assertSame(6, Setting::discordEveryHours());
         $this->assertSame(4, Setting::discordAheadHours());
+        $this->assertSame('глупак, обида', Setting::offensiveList());
 
         $this->actingAs($admin)
             ->put('/admin/settings', [

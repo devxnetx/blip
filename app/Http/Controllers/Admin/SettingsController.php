@@ -28,6 +28,7 @@ class SettingsController extends Controller
             'days' => Setting::daysAhead(),
             'discordEvery' => Setting::discordEveryHours(),
             'discordAhead' => Setting::discordAheadHours(),
+            'offensiveWords' => Setting::offensiveList(),
             'links' => $links,
         ]);
     }
@@ -38,6 +39,7 @@ class SettingsController extends Controller
             'import_days_ahead' => ['required', 'integer', 'between:1,90'],
             'discord_live_every_hours' => ['required', 'integer', 'between:1,24'],
             'discord_live_ahead_hours' => ['required', 'integer', 'between:1,48'],
+            'offensive_words' => ['nullable', 'string', 'max:4000'],
             ...SiteLinks::rules(),
         ], [
             'import_days_ahead.required' => 'Напиши колко дни напред.',
@@ -49,6 +51,7 @@ class SettingsController extends Controller
             'discord_live_ahead_hours.required' => 'Напиши колко часа напред.',
             'discord_live_ahead_hours.integer' => 'Часовете трябва да са цяло число.',
             'discord_live_ahead_hours.between' => 'Прозорецът може да е от 1 до 48 часа.',
+            'offensive_words.max' => 'Списъкът може да е до 4000 знака.',
             ...SiteLinks::messages(),
         ]);
 
@@ -60,6 +63,10 @@ class SettingsController extends Controller
         Setting::put('import_days_ahead', (string) $data['import_days_ahead']);
         Setting::put('discord_live_every_hours', (string) $data['discord_live_every_hours']);
         Setting::put('discord_live_ahead_hours', (string) $data['discord_live_ahead_hours']);
+
+        if ($request->exists('offensive_words')) {
+            Setting::put('offensive_words', trim((string) $request->input('offensive_words', '')));
+        }
 
         foreach (SiteLinks::keys() as $key) {
             if (! $request->exists($key)) {

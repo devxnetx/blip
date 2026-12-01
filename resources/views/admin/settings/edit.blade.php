@@ -86,8 +86,28 @@
         <label for="donate-sol">Solana</label>
         <input id="donate-sol" name="donate_sol" value="{{ old('donate_sol', $links['donate_sol']) }}" placeholder="Solana адрес" maxlength="44" spellcheck="false" autocomplete="off">
 
+        <h2>Пинове</h2>
+        <label for="offensive-words">Обидни думи</label>
+        <textarea id="offensive-words" name="offensive_words" maxlength="4000" rows="4" spellcheck="false">{{ old('offensive_words', $offensiveWords) }}</textarea>
+        <p class="meta">Раздели ги със запетая. Пин с такава дума не се публикува.</p>
+
         <div class="form-actions">
             <button type="submit">Запази</button>
         </div>
     </form>
+
+    <style>
+        textarea {
+            width: min(560px, 100%);
+            min-height: 96px;
+            margin-top: 6px;
+            border: 0;
+            border-radius: 14px;
+            background: var(--field);
+            padding: 12px 14px;
+            font: inherit;
+            color: var(--ink);
+            resize: vertical;
+        }
+    </style>
 @endsection

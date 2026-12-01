@@ -8,6 +8,7 @@ use App\Models\DeviceBlock;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Models\Report;
+use App\Models\Setting;
 use App\Services\Discord\CityNotifier;
 use App\Services\Discord\ReportChannel;
 use App\Support\LatinBulgarian;
@@ -249,6 +250,12 @@ class PinController extends Controller
         if ($message === '') {
             throw ValidationException::withMessages([
                 'message' => 'Напиши кратко съобщение.',
+            ]);
+        }
+
+        if (Setting::flagsOffensive($message)) {
+            throw ValidationException::withMessages([
+                'message' => 'Съобщението съдържа забранена дума.',
             ]);
         }
 
