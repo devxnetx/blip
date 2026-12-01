@@ -177,6 +177,28 @@ class SiteController extends Controller
         ]);
     }
 
+    public function privacy(): View
+    {
+        return view('privacy', [
+            'preview' => $this->preview(
+                'Поверителност — Kostaa',
+                'Какво пази Kostaa, когато пускаш пин, пишеш ни или отваряш картата.',
+                '/privacy',
+            ),
+        ]);
+    }
+
+    public function terms(): View
+    {
+        return view('terms', [
+            'preview' => $this->preview(
+                'Условия за ползване — Kostaa',
+                'Правилата за картата, пиновете и събитията в Kostaa.',
+                '/terms',
+            ),
+        ]);
+    }
+
     public function support(): View
     {
         return view('support', [

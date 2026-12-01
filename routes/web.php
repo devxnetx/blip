@@ -42,6 +42,8 @@ Route::post('/contact', [SiteController::class, 'storeContact'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
 Route::get('/support', [SiteController::class, 'support'])->name('support');
+Route::get('/privacy', [SiteController::class, 'privacy'])->name('privacy');
+Route::get('/terms', [SiteController::class, 'terms'])->name('terms');
 Route::redirect('/history', '/media', 301);
 Route::get('/media', [SiteController::class, 'media'])->name('media');
 Route::get('/sitemap', [SiteController::class, 'karta'])->name('karta');

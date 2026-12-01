@@ -22,12 +22,12 @@ class PinTest extends TestCase
             ->assertOk()
             ->assertSee('Остави бележка там, където стоиш.')
             ->assertSee('„Пин тук“ ползва местоположението ти.', false)
-            ->assertDontSee('App Store')
-            ->assertDontSee('Google Play')
+            ->assertSee('App Store')
+            ->assertSee('Google Play')
             ->assertDontSee('Expo', false)
             ->assertDontSee('APK', false)
-            ->assertDontSee('exp://jvjzxya-devxnetx-8081.exp.direct', false)
-            ->assertDontSee('https://expo.dev/artifacts/eas/VqULEX8iLSXqNtbO78vAZoc_y8QMjXuBYCwaMruoIVA.apk', false)
+            ->assertSee('exp://jvjzxya-devxnetx-8081.exp.direct', false)
+            ->assertSee('https://expo.dev/artifacts/eas/VqULEX8iLSXqNtbO78vAZoc_y8QMjXuBYCwaMruoIVA.apk', false)
             ->assertDontSee('exp://u.expo.dev/update/01a1e4d4-a46f-7bac-9b48-48946b24bd2e', false)
             ->assertDontSee('https://apps.apple.com', false)
             ->assertDontSee('https://play.google.com/store', false)
@@ -37,7 +37,11 @@ class PinTest extends TestCase
             ->assertSee('aria-label="Discord"', false)
             ->assertDontSee('>Discord<', false)
             ->assertSee('https://discord.com/channels/1574875809603133562', false)
-            ->assertSeeInOrder(['class="discord-link"', 'class="pins-link"', 'class="view-map"'], false)
+            ->assertSeeInOrder(['class="stores"', 'class="discord-link"', 'class="pins-link"', 'class="view-map"', 'class="legal-links"'], false)
+            ->assertSee('Поверителност')
+            ->assertSee('Условия за ползване')
+            ->assertSee('href="'.route('privacy').'"', false)
+            ->assertSee('href="'.route('terms').'"', false)
             ->assertDontSee('За нас')
             ->assertSee('Виж картата')
             ->assertSee('id="rain"', false)
@@ -51,6 +55,16 @@ class PinTest extends TestCase
             ->assertSee('id="boot"', false)
             ->assertDontSee('Снимката не е задължителна')
             ->assertDontSee('Когато времето свърши');
+
+        $this->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('Поверителност')
+            ->assertSee('Не следим къде ходиш след това.');
+
+        $this->get(route('terms'))
+            ->assertOk()
+            ->assertSee('Условия за ползване')
+            ->assertSee('Услугата е безплатна и се дава както е.');
     }
 
     public function test_the_latest_feed_is_the_fifteen_newest_pins_from_any_city(): void
