@@ -1840,7 +1840,9 @@
             <button class="city-pill" id="open-search" type="button" aria-label="Търси"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
         </nav>
         <div class="top-right">
+            {{-- Клубове се връщат, когато слоят е готов.
             <button class="city-pill on" id="clubs-toggle" type="button" aria-pressed="true">Клубове</button>
+            --}}
             <button class="city-pill" id="open-pins" type="button">Пинове</button>
         </div>
     </header>
@@ -1863,7 +1865,9 @@
         <button class="hud" id="open-list" type="button" aria-label="Пинове наблизо"><span class="bars"><i></i><i></i><i></i></span></button>
         <button class="hud" id="open-search-mobile" type="button" aria-label="Търси"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
         <div class="phone-row">
+            {{-- Клубове се връщат, когато слоят е готов.
             <button class="city-pill" id="clubs-toggle-phone" type="button" aria-pressed="false">Клубове</button>
+            --}}
             <button class="city-pill" id="open-cities-mobile" type="button">Градове</button>
         </div>
     </div>

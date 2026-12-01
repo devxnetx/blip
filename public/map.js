@@ -91,8 +91,10 @@ let pins = [];
 let markers = [];
 let selected = null;
 const phoneLayout = window.matchMedia('(max-width: 800px)').matches;
-const savedClubs = localStorage.getItem('kostaa-clubs');
-let clubsOn = savedClubs === null ? !phoneLayout : savedClubs !== '0';
+// Clubs stay off until the Клубове buttons are back. The saved choice was:
+// const savedClubs = localStorage.getItem('kostaa-clubs');
+// let clubsOn = savedClubs === null ? !phoneLayout : savedClubs !== '0';
+let clubsOn = false;
 let venues = [];
 let venueMarkers = [];
 let selectedVenue = null;

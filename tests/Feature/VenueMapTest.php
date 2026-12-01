@@ -11,18 +11,17 @@ class VenueMapTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_map_offers_a_switch_for_clubs(): void
+    public function test_the_map_hides_the_clubs_switch(): void
     {
         $this->get('/map')
             ->assertOk()
-            ->assertSee('id="clubs-toggle" type="button" aria-pressed="true"', false)
-            ->assertSee('id="clubs-toggle-phone" type="button" aria-pressed="false"', false)
-            ->assertSee('id="clubs-toggle-phone" type="button" aria-pressed="false">Клубове</button>', false)
+            ->assertDontSee('id="clubs-toggle"', false)
+            ->assertDontSee('id="clubs-toggle-phone"', false)
+            ->assertDontSee('>Клубове<', false)
             ->assertSee('<button class="city-pill" id="open-cities-mobile"', false)
             ->assertSee('id="venue-panel"', false)
             ->assertSee('id="venue-lightbox"', false)
             ->assertSee('id="venue-thumbs"', false)
-            ->assertSee('>Клубове<', false)
             ->assertSee('id="venue-copy"', false)
             ->assertSee('id="venue-share"', false)
             ->assertSee('Копирай връзката към клуба', false)
