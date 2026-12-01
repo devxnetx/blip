@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\PinPhoto;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 #[Fillable(['device_hash', 'message', 'description', 'category', 'kind', 'latitude', 'longitude', 'image_path', 'starts_at', 'duration_minutes', 'expires_at', 'source', 'external_id', 'source_url', 'placed_manually', 'suppressed_at'])]
@@ -529,20 +529,49 @@ class Pin extends Model
         return is_string($this->source) && $this->source !== '';
     }
 
+    /**
+     * A note placed by a person, not an imported event and not a staff pin.
+     */
+    public function isAnonymous(): bool
+    {
+        return ! $this->isImported() && ! $this->placedByStaff();
+    }
+
+    public function placedByStaff(): bool
+    {
+        return in_array($this->device_hash, self::staffHashes(), true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function staffHashes(): array
+    {
+        return Cache::remember('pins.staff-hashes', 300, function (): array {
+            return User::query()->pluck('id')
+                ->map(fn (mixed $id): string => Device::hashForAdmin((int) $id))
+                ->all();
+        });
+    }
+
     public function imageUrl(): ?string
     {
         if (! $this->image_path) {
             return null;
         }
 
-        return rtrim(request()->getSchemeAndHttpHost(), '/').'/storage/'.$this->image_path;
+        $root = rtrim(request()->getSchemeAndHttpHost(), '/');
+
+        if ($this->isAnonymous()) {
+            return $root.'/pin-photo/'.$this->id;
+        }
+
+        return $root.'/storage/'.$this->image_path;
     }
 
     public function deleteImage(): void
     {
-        if ($this->image_path) {
-            Storage::disk('public')->delete($this->image_path);
-        }
+        PinPhoto::delete($this->image_path);
     }
 
     public static function pruneExpired(): int

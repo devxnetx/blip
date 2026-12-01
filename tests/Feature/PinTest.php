@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Device;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Models\Setting;
+use App\Models\User;
 use App\Support\LinkPreview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -61,7 +63,8 @@ class PinTest extends TestCase
             ->assertOk()
             ->assertSee('Поверителност')
             ->assertSee('Комисията за защита на личните данни')
-            ->assertSee('да я следва докато е отворена');
+            ->assertSee('да я следва докато е отворена')
+            ->assertSee('остава само картината');
 
         $this->get(route('terms'))
             ->assertOk()
@@ -240,6 +243,7 @@ class PinTest extends TestCase
             'device_hash' => hash('sha256', 'preview'),
             'message' => 'Концерт на площада',
             'description' => 'Голям концерт в центъра.',
+            'source' => 'eventibg',
             'latitude' => 42.6977,
             'longitude' => 23.3219,
             'image_path' => 'pins/card.jpg',
@@ -268,17 +272,22 @@ class PinTest extends TestCase
             ->assertSee('/storage/pins/card.jpg', false)
             ->assertSee('content="image/jpeg"', false)
             ->assertSee('/map?pin='.$withPhoto->id, false)
-            ->assertDontSee(LinkPreview::FALLBACK_DESCRIPTION, false);
+            ->assertDontSee(LinkPreview::FALLBACK_DESCRIPTION, false)
+            ->assertDontSee('name="robots"', false);
 
         $this->get('/map?pin='.$plain->id)
             ->assertOk()
             ->assertSee('Бележка без снимка — Kostaa', false)
+            ->assertSee('name="twitter:card"', false)
+            ->assertSee('name="robots" content="noindex"', false)
+            ->assertHeader('X-Robots-Tag', 'noindex')
             ->assertSee(LinkPreview::FALLBACK_DESCRIPTION, false)
             ->assertSee('/brand/banner-og.png', false)
             ->assertSee('content="image/png"', false);
 
         $this->get('/map?pin='.$hidden->id)
             ->assertOk()
+            ->assertDontSee('name="robots"', false)
             ->assertDontSee('Скрит пин', false)
             ->assertSee('Карта — Kostaa', false);
 
@@ -365,6 +374,7 @@ class PinTest extends TestCase
     public function test_a_photo_is_optional_and_only_the_author_can_remove_the_pin(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $device = (string) Str::uuid();
 
         $created = $this->withHeader('X-Device-Id', $device)->post('/api/pins', [
@@ -378,7 +388,11 @@ class PinTest extends TestCase
         $created->assertCreated();
         $id = $created->json('id');
         $this->assertNotNull($created->json('image_url'));
-        Storage::disk('public')->assertExists(Pin::query()->findOrFail($id)->image_path);
+        $path = Pin::query()->findOrFail($id)->image_path;
+        $this->assertIsString($path);
+        $this->assertStringStartsWith('notes/', $path);
+        Storage::disk('local')->assertExists('pin-photos/'.substr($path, strlen('notes/')));
+        $this->assertStringContainsString('/pin-photo/'.$id, (string) $created->json('image_url'));
 
         $this->withHeader('X-Device-Id', (string) Str::uuid())
             ->deleteJson('/api/pins/'.$id)
@@ -390,6 +404,89 @@ class PinTest extends TestCase
             ->assertJsonPath('deleted', true);
 
         $this->assertNull(Pin::query()->find($id));
+        Storage::disk('local')->assertMissing('pin-photos/'.substr($path, strlen('notes/')));
+    }
+
+    public function test_an_uploaded_photo_loses_its_location_data(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $created = $this->withHeader('X-Device-Id', (string) Str::uuid())->post('/api/pins', [
+            'message' => 'Bench with a photo',
+            'latitude' => 42.7,
+            'longitude' => 23.3,
+            'duration' => '1h',
+            'image' => UploadedFile::fake()->createWithContent('bench.jpg', $this->jpegWithGps()),
+        ]);
+
+        $created->assertCreated();
+        $id = $created->json('id');
+        $path = Pin::query()->findOrFail($id)->image_path;
+        $stored = Storage::disk('local')->get('pin-photos/'.substr((string) $path, strlen('notes/')));
+        $this->assertIsString($stored);
+        $this->assertStringStartsWith("\xFF\xD8", $stored);
+        $this->assertStringNotContainsString('GPSLatitude', $stored);
+        $this->assertStringNotContainsString('Exif', $stored);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->get('/pin-photo/'.$id)
+            ->assertOk()
+            ->assertHeader('content-type', 'image/jpeg')
+            ->assertHeader('X-Robots-Tag', 'noindex');
+    }
+
+    public function test_existing_anonymous_photos_move_off_the_public_disk(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        Storage::disk('public')->put('pins/old-note.jpg', $this->jpegWithGps());
+        Storage::disk('public')->put('pins/event.jpg', $this->jpegWithGps());
+        $admin = User::factory()->create();
+
+        $note = Pin::query()->create([
+            'device_hash' => hash('sha256', 'phone'),
+            'message' => 'Лична снимка',
+            'latitude' => 42.7,
+            'longitude' => 23.3,
+            'image_path' => 'pins/old-note.jpg',
+            'expires_at' => now()->addHour(),
+        ]);
+        $staff = Pin::query()->create([
+            'device_hash' => Device::hashForAdmin($admin->id),
+            'message' => 'От екипа',
+            'latitude' => 42.71,
+            'longitude' => 23.31,
+            'image_path' => 'pins/event.jpg',
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->artisan('pins:strip-photo-locations')->assertSuccessful();
+
+        $note->refresh();
+        $staff->refresh();
+        $this->assertStringStartsWith('notes/', (string) $note->image_path);
+        $stored = Storage::disk('local')->get('pin-photos/'.substr((string) $note->image_path, strlen('notes/')));
+        $this->assertIsString($stored);
+        $this->assertStringNotContainsString('GPSLatitude', $stored);
+        Storage::disk('public')->assertMissing('pins/old-note.jpg');
+        $this->assertSame('pins/event.jpg', $staff->image_path);
+        Storage::disk('public')->assertExists('pins/event.jpg');
+        $this->assertFalse($staff->isAnonymous());
+        $this->assertTrue($note->isAnonymous());
+    }
+
+    private function jpegWithGps(): string
+    {
+        $image = imagecreatetruecolor(4, 4);
+        ob_start();
+        imagejpeg($image, null, 80);
+        $jpeg = (string) ob_get_clean();
+        imagedestroy($image);
+        $payload = "Exif\0\0GPSLatitude42.1";
+        $segment = "\xFF\xE1".pack('n', strlen($payload) + 2).$payload;
+
+        return substr($jpeg, 0, 2).$segment.substr($jpeg, 2);
     }
 
     public function test_the_same_person_cannot_pin_the_same_spot_twice(): void

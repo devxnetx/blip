@@ -13,8 +13,10 @@ use App\Services\Discord\CityNotifier;
 use App\Services\Discord\ReportChannel;
 use App\Support\LatinBulgarian;
 use App\Support\MapCities;
+use App\Support\PinPhoto;
 use App\Support\SearchHints;
 use App\Support\UpcomingHorizon;
+use RuntimeException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -265,9 +267,17 @@ class PinController extends Controller
             ]);
         }
 
-        $path = $request->hasFile('image')
-            ? $request->file('image')->store('pins', 'public')
-            : null;
+        $path = null;
+
+        if ($request->hasFile('image')) {
+            try {
+                $path = PinPhoto::storeUpload($request->file('image'));
+            } catch (RuntimeException) {
+                throw ValidationException::withMessages([
+                    'image' => 'Снимката не се качи.',
+                ]);
+            }
+        }
 
         $kind = $data['kind'] ?? Pin::KIND_NORMAL;
         $startsAt = $kind === Pin::KIND_UPCOMING

@@ -91,6 +91,7 @@ class PinReplyTest extends TestCase
     public function test_five_different_reports_delete_the_pin(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $author = (string) Str::uuid();
         $pinId = $this->dropPin($author, withImage: true);
         $image = Pin::query()->findOrFail($pinId)->image_path;
@@ -133,7 +134,7 @@ class PinReplyTest extends TestCase
         $this->assertNull(Pin::query()->find($pinId));
         $this->assertSame(0, Reply::query()->count());
         $this->assertSame(0, Report::query()->count());
-        Storage::disk('public')->assertMissing($image);
+        Storage::disk('local')->assertMissing('pin-photos/'.substr((string) $image, strlen('notes/')));
     }
 
     public function test_an_imported_pin_can_be_reported_but_not_answered(): void

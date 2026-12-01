@@ -37,6 +37,7 @@ jobs:
             /usr/bin/php8.4 artisan view:clear
             /usr/bin/php8.4 artisan queue:restart || true
             /usr/bin/php8.4 artisan up || true
+            /usr/bin/php8.4 artisan pins:strip-photo-locations || true
             chown -R www-data:www-data storage bootstrap/cache
             systemctl reload apache2
             curl -fsS -o /dev/null -I https://kostaa.space/trello/webhook || true

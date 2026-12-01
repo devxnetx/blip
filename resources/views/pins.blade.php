@@ -310,7 +310,7 @@
             </div>
             @if ($city)
                 @forelse ($pins as $row)
-                    <a class="pin-row {{ $pin && $pin->is($row['pin']) ? 'on' : '' }}" href="{{ $row['path'] }}?{{ http_build_query($query) }}">
+                    <a class="pin-row{{ $pin && $pin->is($row['pin']) ? ' on' : '' }}" href="{{ $row['path'] }}?{{ http_build_query($query) }}"@if ($row['pin']->isAnonymous()) rel="nofollow" data-nosnippet @endif>
                         @if ($row['pin']->imageUrl())
                             <img src="{{ $row['pin']->imageUrl() }}" alt="">
                         @endif

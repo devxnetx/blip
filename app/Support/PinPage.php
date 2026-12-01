@@ -235,7 +235,7 @@ class PinPage
             ->each(function (Pin $pin) use ($cities, $root, &$urls): void {
                 $path = self::path($pin, $cities);
 
-                if ($path === null) {
+                if ($path === null || $pin->isAnonymous()) {
                     return;
                 }
 

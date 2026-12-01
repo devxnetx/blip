@@ -18,15 +18,19 @@ class PinPageTest extends TestCase
         $here = $this->pin('Концерт на площада', 42.4258, 25.6345, [
             'description' => 'Голям концерт в центъра.',
             'category' => 'event',
+            'source' => 'eventibg',
             'kind' => Pin::KIND_UPCOMING,
             'starts_at' => now()->addDay(),
             'expires_at' => now()->addDays(2),
         ]);
         $sport = $this->pin('Мач в парка', 42.43, 25.64, [
             'category' => 'sport',
+            'source' => 'eventibg',
             'image_path' => 'pins/match.jpg',
         ]);
-        $far = $this->pin('Далечен пин', 42.4758, 25.6345);
+        $far = $this->pin('Далечен пин', 42.4758, 25.6345, [
+            'source' => 'eventibg',
+        ]);
         $sofia = $this->pin('Софийска бележка', 42.6977, 23.3219);
         $secret = Reply::query()->create([
             'pin_id' => $here->id,
@@ -149,7 +153,7 @@ class PinPageTest extends TestCase
 
     public function test_missing_and_hidden_pins_stay_out_of_the_sitemap(): void
     {
-        $live = $this->pin('Жив пин', 42.4258, 25.6345);
+        $live = $this->pin('Жив пин', 42.4258, 25.6345, ['source' => 'eventibg']);
         $expired = $this->pin('Стар пин', 42.4258, 25.6345, ['expires_at' => now()->subMinute()]);
 
         $this->get('/pins/stara-zagora/'.PinPage::token($expired))->assertNotFound();
@@ -193,6 +197,63 @@ class PinPageTest extends TestCase
             ->assertOk()
             ->assertSee('Sitemap:', false)
             ->assertSee('/sitemap.xml', false);
+    }
+
+    public function test_an_anonymous_pin_stays_on_the_board_and_out_of_search(): void
+    {
+        $note = $this->pin('Лична бележка', 42.4258, 25.6345, [
+            'description' => 'Само за хората наоколо.',
+            'image_path' => 'pins/note.jpg',
+        ]);
+        $event = $this->pin('Градски концерт', 42.426, 25.635, [
+            'source' => 'eventibg',
+            'category' => 'event',
+            'description' => 'На площада.',
+        ]);
+        $notePath = PinPage::path($note);
+        $eventPath = PinPage::path($event);
+
+        $this->get($notePath)
+            ->assertOk()
+            ->assertSee('<h1>'.$note->message.'</h1>', false)
+            ->assertSee('Само за хората наоколо.')
+            ->assertSee('property="og:title"', false)
+            ->assertSee('name="twitter:card"', false)
+            ->assertSee('name="robots" content="noindex"', false)
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertSee('/pin-photo/'.$note->id, false)
+            ->assertDontSee('application/ld+json', false);
+
+        $this->get($eventPath)
+            ->assertOk()
+            ->assertDontSee('name="robots"', false)
+            ->assertSee('application/ld+json', false);
+
+        $board = $this->get('/pins/stara-zagora')->assertOk();
+        $board->assertSee($note->message)
+            ->assertSee($event->message);
+        $html = $board->getContent();
+        $this->assertStringContainsString('href="'.$notePath.'?km=18" rel="nofollow" data-nosnippet', $html);
+        $this->assertStringContainsString('href="'.$eventPath.'?km=18"', $html);
+        $this->assertStringNotContainsString('href="'.$eventPath.'?km=18" rel="nofollow"', $html);
+
+        $this->get('/sitemap.xml')
+            ->assertOk()
+            ->assertSee($eventPath, false)
+            ->assertDontSee($notePath, false);
+
+        $this->get('/map?pin='.$note->id)
+            ->assertOk()
+            ->assertSee($note->message.' — Kostaa', false)
+            ->assertSee('name="robots" content="noindex"', false)
+            ->assertHeader('X-Robots-Tag', 'noindex');
+
+        $this->get('/map?pin='.$event->id)
+            ->assertOk()
+            ->assertSee($event->message.' — Kostaa', false)
+            ->assertDontSee('name="robots"', false);
+
+        $this->get('/pin-photo/'.$event->id)->assertNotFound();
     }
 
     public function test_upcoming_time_is_relative_and_red_inside_twenty_four_hours(): void

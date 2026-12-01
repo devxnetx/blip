@@ -11,11 +11,10 @@ use App\Support\PinPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\View\View;
 
 class PinPageController extends Controller
 {
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request): Response|RedirectResponse
     {
         if ($redirect = $this->phoneRedirect($request)) {
             return $redirect;
@@ -24,7 +23,7 @@ class PinPageController extends Controller
         return $this->render($request, null, null);
     }
 
-    public function city(Request $request, string $city): View|RedirectResponse
+    public function city(Request $request, string $city): Response|RedirectResponse
     {
         if ($redirect = $this->phoneRedirect($request)) {
             return $redirect;
@@ -33,7 +32,7 @@ class PinPageController extends Controller
         return $this->render($request, $city, null);
     }
 
-    public function show(Request $request, string $city, string $pin): View|RedirectResponse
+    public function show(Request $request, string $city, string $pin): Response|RedirectResponse
     {
         $id = self::idFromToken($pin);
         $found = $id === null ? null : Pin::query()->find($id);
@@ -108,7 +107,7 @@ class PinPageController extends Controller
     /**
      * @param  list<array{name: string, slug: string, latitude: float, longitude: float, find: string}>|null  $cities
      */
-    private function render(Request $request, ?string $citySlug, ?Pin $pin, ?array $cities = null): View
+    private function render(Request $request, ?string $citySlug, ?Pin $pin, ?array $cities = null): Response
     {
         $cities ??= PinPage::directory();
         $city = null;
@@ -159,7 +158,7 @@ class PinPageController extends Controller
                     default => 'image/jpeg',
                 };
             }
-            $jsonLd = PinPage::jsonLd($pin, $city, $url);
+            $jsonLd = $pin->isAnonymous() ? null : PinPage::jsonLd($pin, $city, $url);
         } elseif ($city !== null) {
             $preview = LinkPreview::page(
                 'Пинове в '.$city['name'].' — Kostaa',
@@ -176,8 +175,10 @@ class PinPageController extends Controller
             $jsonLd = null;
         }
 
-        return view('pins', [
+        $noindex = $pin !== null && $pin->isAnonymous();
+        $response = response()->view('pins', [
             'wide' => true,
+            'noindex' => $noindex,
             'preview' => $preview,
             'cities' => PinPage::withCounts($cities),
             'city' => $city,
@@ -194,6 +195,12 @@ class PinPageController extends Controller
                 'category' => $category,
             ], fn (?string $value): bool => $value !== null && $value !== ''),
         ]);
+
+        if ($noindex) {
+            $response->header('X-Robots-Tag', 'noindex');
+        }
+
+        return $response;
     }
 
     private static function idFromToken(string $token): ?int

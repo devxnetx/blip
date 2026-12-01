@@ -1,5 +1,8 @@
 <title>{{ $preview['title'] }}</title>
 <meta name="description" content="{{ $preview['description'] }}">
+@if (!empty($noindex))
+<meta name="robots" content="noindex">
+@endif
 <link rel="canonical" href="{{ $preview['url'] }}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kostaa">

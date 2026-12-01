@@ -17,6 +17,7 @@ use App\Http\Controllers\TrelloWebhookController;
 use App\Models\Pin;
 use App\Models\Venue;
 use App\Support\LinkPreview;
+use App\Support\PinPhoto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -54,6 +55,9 @@ Route::get('/pins/{city}', [PinPageController::class, 'city'])->where('city', '[
 Route::get('/pins/{city}/{pin}', [PinPageController::class, 'show'])->where(['city' => '[a-z0-9-]+', 'pin' => '[a-z0-9-]+'])->name('pins.show');
 Route::get('/sitemap.xml', [PinPageController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [PinPageController::class, 'robots'])->name('robots');
+Route::get('/pin-photo/{pin}', function (Pin $pin) {
+    return PinPhoto::response($pin);
+})->whereNumber('pin')->name('pin-photo');
 
 Route::get('/map', function (Request $request) {
     $pin = null;
@@ -68,9 +72,17 @@ Route::get('/map', function (Request $request) {
         $venue = Venue::query()->find((int) $rawVenue);
     }
 
-    return view('map', [
+    $noindex = $pin !== null && $pin->isPublic() && $pin->suppressed_at === null && $pin->isAnonymous();
+    $response = response()->view('map', [
         'preview' => $pin !== null ? LinkPreview::forPin($pin) : LinkPreview::forVenue($venue),
+        'noindex' => $noindex,
     ]);
+
+    if ($noindex) {
+        $response->header('X-Robots-Tag', 'noindex');
+    }
+
+    return $response;
 })->name('map');
 Route::view('/testmap', 'testmap');
 
