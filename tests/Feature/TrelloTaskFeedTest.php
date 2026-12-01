@@ -225,6 +225,10 @@ class TrelloTaskFeedTest extends TestCase
     public function test_the_webhook_is_registered_once(): void
     {
         Http::fake(function ($request) {
+            if ($request->method() === 'GET' && str_contains($request->url(), '/boards/')) {
+                return Http::response(['id' => 'board-1']);
+            }
+
             if ($request->method() === 'GET' && str_contains($request->url(), '/webhooks')) {
                 return Http::response([]);
             }
@@ -244,20 +248,28 @@ class TrelloTaskFeedTest extends TestCase
             return $request->method() === 'POST'
                 && str_contains($request->url(), '/webhooks')
                 && $request['callbackURL'] === self::CALLBACK
-                && $request['idModel'] === 'f7V0aAwm'
+                && $request['idModel'] === 'board-1'
                 && $request['description'] === 'Kostaa task changes';
         });
     }
 
     public function test_an_active_webhook_is_left_alone(): void
     {
-        Http::fake([
-            'https://api.trello.com/1/tokens/test-token/webhooks*' => Http::response([[
-                'id' => 'hook-1',
-                'callbackURL' => self::CALLBACK,
-                'active' => true,
-            ]]),
-        ]);
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/boards/')) {
+                return Http::response(['id' => 'board-1']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), '/webhooks')) {
+                return Http::response([[
+                    'id' => 'hook-1',
+                    'callbackURL' => self::CALLBACK,
+                    'active' => true,
+                ]]);
+            }
+
+            return null;
+        });
 
         $this->artisan('trello:watch')->assertSuccessful();
 
@@ -267,6 +279,10 @@ class TrelloTaskFeedTest extends TestCase
     public function test_an_inactive_webhook_is_replaced(): void
     {
         Http::fake(function ($request) {
+            if (str_contains($request->url(), '/boards/')) {
+                return Http::response(['id' => 'board-1']);
+            }
+
             if ($request->method() === 'GET') {
                 return Http::response([[
                     'id' => 'hook-old',

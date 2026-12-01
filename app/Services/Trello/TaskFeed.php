@@ -8,7 +8,14 @@ use Illuminate\Support\Facades\Log;
 
 class TaskFeed
 {
+    private string $failure = '';
+
     public function __construct(private TaskMessage $messages) {}
+
+    public function failure(): string
+    {
+        return $this->failure;
+    }
 
     /**
      * @param  array<string, mixed>  $action
@@ -86,6 +93,11 @@ class TaskFeed
             return 'missing';
         }
 
+        $boardId = $this->boardId($board);
+        if ($boardId === null) {
+            return 'failed';
+        }
+
         $hooks = $this->trello('GET', '/tokens/'.rawurlencode($token).'/webhooks');
         if ($hooks === null) {
             return 'failed';
@@ -108,11 +120,21 @@ class TaskFeed
 
         $created = $this->trello('POST', '/webhooks', [
             'callbackURL' => $callback,
-            'idModel' => $board,
+            'idModel' => $boardId,
             'description' => 'Kostaa task changes',
         ]);
 
         return is_array($created) && isset($created['id']) ? 'ready' : 'failed';
+    }
+
+    private function boardId(string $board): ?string
+    {
+        $details = $this->trello('GET', '/boards/'.rawurlencode($board), [
+            'fields' => 'id',
+        ]);
+        $id = is_array($details) ? (string) ($details['id'] ?? '') : '';
+
+        return $id !== '' ? $id : null;
     }
 
     /**
@@ -130,7 +152,7 @@ class TaskFeed
             $pending = Http::timeout(12)->acceptJson();
             $url = 'https://api.trello.com/1'.$path;
             $response = match ($method) {
-                'GET' => $pending->get($url, $query),
+                'GET' => $pending->get($url, $query + $fields),
                 'DELETE' => $pending->delete($url, $query),
                 default => $pending->asForm()->post($url, $query + $fields),
             };
@@ -141,6 +163,7 @@ class TaskFeed
         }
 
         if (! $response->successful()) {
+            $this->failure = $this->safeError($response);
             Log::warning('Trello webhook request was refused.', ['status' => $response->status()]);
 
             return null;
@@ -152,13 +175,27 @@ class TaskFeed
 
         $json = $response->json();
         if (! is_array($json)) {
+            $this->failure = $response->status().' empty';
+
             return null;
         }
 
-        if ($method === 'GET' && ! array_is_list($json)) {
+        if ($method === 'GET' && ! isset($json['id']) && ! array_is_list($json)) {
+            $this->failure = $response->status().' unexpected';
+
             return null;
         }
 
         return $json;
+    }
+
+    private function safeError(\Illuminate\Http\Client\Response $response): string
+    {
+        $message = $response->json('message');
+        $message = is_string($message) ? $message : '';
+        $message = preg_replace('/(key|token|secret)=[^&\s]+/i', '$1=***', $message) ?? '';
+        $message = trim(mb_substr($message, 0, 180));
+
+        return $response->status().($message !== '' ? ' '.$message : '');
     }
 }

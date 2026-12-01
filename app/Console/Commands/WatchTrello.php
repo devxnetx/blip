@@ -27,7 +27,8 @@ class WatchTrello extends Command
             return self::SUCCESS;
         }
 
-        $this->error('Trello task webhook could not be saved.');
+        $reason = $feed->failure();
+        $this->error('Trello task webhook could not be saved.'.($reason !== '' ? ' '.$reason : ''));
 
         return self::FAILURE;
     }

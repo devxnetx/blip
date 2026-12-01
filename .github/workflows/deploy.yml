@@ -39,4 +39,5 @@ jobs:
             /usr/bin/php8.4 artisan up || true
             chown -R www-data:www-data storage bootstrap/cache
             systemctl reload apache2
+            curl -fsS -o /dev/null -I https://kostaa.space/trello/webhook || true
             /usr/bin/php8.4 artisan trello:watch || true
