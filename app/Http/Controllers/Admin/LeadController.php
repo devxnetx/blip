@@ -80,6 +80,8 @@ class LeadController extends Controller
     public function send(Request $request, OutboundMail $mail): RedirectResponse
     {
         $data = $request->validate([
+            'to' => ['array'],
+            'to.*' => ['integer', 'distinct', 'exists:leads,id'],
             'cc' => ['array'],
             'cc.*' => ['integer', 'distinct', 'exists:leads,id'],
             'bcc' => ['array'],
@@ -91,19 +93,21 @@ class LeadController extends Controller
             'body.required' => 'Напиши текста на писмото.',
         ]);
 
+        $toIds = array_map('intval', $data['to'] ?? []);
         $ccIds = array_map('intval', $data['cc'] ?? []);
         $bccIds = array_map('intval', $data['bcc'] ?? []);
+        $chosen = [...$toIds, ...$ccIds, ...$bccIds];
 
-        if ($ccIds === [] && $bccIds === []) {
-            return back()->withInput()->withErrors(['cc' => 'Избери поне един човек в CC или BCC.']);
+        if ($chosen === []) {
+            return back()->withInput()->withErrors(['to' => 'Избери поне един получател.']);
         }
 
-        if (array_intersect($ccIds, $bccIds) !== []) {
-            return back()->withInput()->withErrors(['cc' => 'Един човек не може да е едновременно в CC и BCC.']);
+        if (count($chosen) !== count(array_unique($chosen))) {
+            return back()->withInput()->withErrors(['to' => 'Един човек може да е само на едно място: До, копие или скрито копие.']);
         }
 
-        if (count($ccIds) + count($bccIds) > 50) {
-            return back()->withInput()->withErrors(['cc' => 'Най-много 50 получатели наведнъж.']);
+        if (count($chosen) > 50) {
+            return back()->withInput()->withErrors(['to' => 'Най-много 50 получатели наведнъж.']);
         }
 
         $html = MailHtml::clean($data['body']);
@@ -112,18 +116,19 @@ class LeadController extends Controller
             return back()->withInput()->withErrors(['body' => 'Напиши текста на писмото.']);
         }
 
-        $leads = Lead::query()->whereIn('id', [...$ccIds, ...$bccIds])->get()->keyBy('id');
-        $cc = $leads->only($ccIds)->pluck('email')->values()->all();
-        $bcc = $leads->only($bccIds)->pluck('email')->values()->all();
-        $admin = $request->user();
-        $to = (string) $admin?->email;
-        $cc = array_values(array_filter($cc, fn (string $email) => strcasecmp($email, $to) !== 0));
-        $bcc = array_values(array_filter($bcc, fn (string $email) => strcasecmp($email, $to) !== 0));
-        sort($cc);
-        sort($bcc);
+        $leads = Lead::query()->whereIn('id', $chosen)->get()->keyBy('id');
+        $adminEmail = (string) $request->user()?->email;
+        $dropAdmin = fn (string $email) => strcasecmp($email, $adminEmail) !== 0;
+        $to = $this->emails($leads, $toIds);
+        $cc = array_values(array_filter($this->emails($leads, $ccIds), $dropAdmin));
+        $bcc = array_values(array_filter($this->emails($leads, $bccIds), $dropAdmin));
 
-        if ($cc === [] && $bcc === []) {
-            return back()->withInput()->withErrors(['cc' => 'Избери поне един човек в CC или BCC.']);
+        if ([...$to, ...$cc, ...$bcc] === []) {
+            return back()->withInput()->withErrors(['to' => 'Избери поне един получател.']);
+        }
+
+        if ($to === []) {
+            $to = [$adminEmail];
         }
 
         try {
@@ -134,7 +139,7 @@ class LeadController extends Controller
                 trim($data['subject']),
                 view('mail.lead', ['body' => $html])->render(),
                 trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
-                $to,
+                $adminEmail,
             );
         } catch (RuntimeException $exception) {
             $message = $exception->getMessage() === 'missing-key'
@@ -146,11 +151,33 @@ class LeadController extends Controller
             return back()->withInput()->withErrors(['body' => 'Писмото не тръгна. Провери домейна и опитай отново.']);
         }
 
-        $count = count($cc) + count($bcc);
+        $count = ($toIds === [] ? 0 : count($to)) + count($cc) + count($bcc);
 
         return redirect()
             ->route('admin.leads')
             ->with('status', 'Писмото е изпратено до '.$count.' '.($count === 1 ? 'човек' : 'души').'.');
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Lead>  $leads
+     * @param  list<int>  $ids
+     * @return list<string>
+     */
+    private function emails($leads, array $ids): array
+    {
+        $emails = [];
+
+        foreach ($ids as $id) {
+            $lead = $leads->get($id);
+
+            if ($lead) {
+                $emails[] = $lead->email;
+            }
+        }
+
+        sort($emails);
+
+        return $emails;
     }
 
     /**

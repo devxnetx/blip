@@ -98,9 +98,53 @@ class LeadTest extends TestCase
                 && ! array_key_exists('cc', $data)
                 && $data['subject'] === 'Събота'
                 && str_contains($data['html'], 'Kostaa')
+                && str_contains($data['html'], 'logo-h-256.png')
                 && str_contains($data['html'], 'Елате.')
                 && str_contains($data['html'], 'kostaa.space')
                 && ! str_contains($data['html'], 'alert');
+        });
+    }
+
+    public function test_the_send_form_shows_receiver_subject_and_logo(): void
+    {
+        Lead::query()->create(['name' => 'Ана', 'email' => 'ana@example.com']);
+
+        $this->actingAs(User::factory()->create())
+            ->get('/admin/leads/send')
+            ->assertOk()
+            ->assertSee('data-pick="to"', false)
+            ->assertSee('Тема')
+            ->assertSee('brand/logo-h-256.png', false)
+            ->assertSee('ana@example.com', false);
+    }
+
+    public function test_chosen_receivers_are_the_to_line(): void
+    {
+        Http::fake([
+            'https://api.resend.com/emails' => Http::response(['id' => 'email_2']),
+        ]);
+        config(['services.resend.key' => 'test-key']);
+
+        $admin = User::factory()->create(['email' => 'devxnetx@gmail.com']);
+        $first = Lead::query()->create(['name' => 'Ана', 'email' => 'ana@example.com']);
+        $second = Lead::query()->create(['name' => 'Борис', 'email' => 'boris@example.com']);
+
+        $this->actingAs($admin)
+            ->post('/admin/leads/send', [
+                'to' => [$first->id],
+                'cc' => [$second->id],
+                'subject' => 'Събота',
+                'body' => '<p>Елате.</p>',
+            ])
+            ->assertRedirect('/admin/leads');
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $data['to'] === ['ana@example.com']
+                && $data['cc'] === ['boris@example.com']
+                && ! array_key_exists('bcc', $data)
+                && $data['reply_to'] === 'devxnetx@gmail.com';
         });
     }
 
@@ -119,7 +163,7 @@ class LeadTest extends TestCase
                 'body' => '<p>Елате.</p>',
             ])
             ->assertRedirect('/admin/leads/send')
-            ->assertSessionHasErrors('cc');
+            ->assertSessionHasErrors('to');
 
         Http::assertNothingSent();
     }

@@ -8,10 +8,11 @@ use RuntimeException;
 class OutboundMail
 {
     /**
+     * @param  list<string>  $to
      * @param  list<string>  $cc
      * @param  list<string>  $bcc
      */
-    public function send(string $to, array $cc, array $bcc, string $subject, string $html, string $text, ?string $replyTo = null): void
+    public function send(array $to, array $cc, array $bcc, string $subject, string $html, string $text, ?string $replyTo = null): void
     {
         $key = config('services.resend.key');
 
@@ -25,9 +26,15 @@ class OutboundMail
             throw new RuntimeException('missing-from');
         }
 
+        $to = array_values(array_filter($to, fn (string $email) => $email !== ''));
+
+        if ($to === []) {
+            throw new RuntimeException('missing-to');
+        }
+
         $payload = [
             'from' => $from,
-            'to' => [$to],
+            'to' => $to,
             'subject' => $subject,
             'html' => $html,
             'text' => $text,

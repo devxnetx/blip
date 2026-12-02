@@ -386,15 +386,161 @@
 
         label.check input { width: auto; margin: 0; }
 
-        .picks {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
+        .compose { max-width: 720px; padding: 6px 6px 14px; }
+
+        .mail-row {
+            position: relative;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--line);
         }
 
-        .letter { max-width: 640px; background: #f6f4ef; color: #1c1b19; }
-        .letter-mark { margin: 0 0 12px; color: #c2410c; font-family: Georgia, serif; font-size: 28px; font-weight: 700; letter-spacing: -0.04em; }
-        .letter-foot { margin: 12px 0 0; font-size: 13px; }
+        .mail-row:focus-within { z-index: 5; }
+
+        .mail-row > label {
+            width: 72px;
+            flex: none;
+            margin: 9px 0 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .compose .mail-row > input {
+            flex: 1;
+            width: auto;
+            min-width: 0;
+            margin: 0;
+            padding: 8px 0;
+            background: transparent;
+            border-radius: 0;
+        }
+
+        .pick {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            min-height: 38px;
+        }
+
+        .pick-search {
+            flex: 1 1 140px;
+            width: auto;
+            min-width: 120px;
+            margin: 0;
+            padding: 6px 0;
+            background: transparent;
+            border-radius: 0;
+        }
+
+        .pick-search:focus,
+        .compose .mail-row > input:focus { outline: none; }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            max-width: 100%;
+            padding: 4px 6px 4px 10px;
+            border-radius: 999px;
+            background: var(--field);
+            border: 1px solid var(--line);
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .chip span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 240px;
+        }
+
+        .chip button {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-weight: 700;
+            line-height: 1;
+            padding: 0 4px;
+            cursor: pointer;
+        }
+
+        .pick-menu {
+            position: absolute;
+            z-index: 8;
+            left: 0;
+            right: 0;
+            top: calc(100% + 6px);
+            max-height: 260px;
+            overflow: auto;
+            padding: 6px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: var(--card);
+            box-shadow: 0 14px 32px rgba(28, 27, 25, 0.14);
+        }
+
+        .pick-menu button {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            width: 100%;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--ink);
+            font: inherit;
+            text-align: left;
+            padding: 8px 10px;
+            cursor: pointer;
+        }
+
+        .pick-menu button small { color: var(--muted); font-size: 13px; }
+        .pick-menu button.on,
+        .pick-menu button:hover { background: var(--field); }
+        .pick-menu p { margin: 8px 10px; color: var(--muted); }
+
+        .letter {
+            margin: 10px 8px 0;
+            background: #fff;
+            color: #1c1b19;
+            border: 1px solid #e7e4de;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .letter-head { padding: 22px 24px 16px; background: #fff; }
+        .letter-head img { display: block; width: 180px; height: auto; }
+        .letter-rule { height: 3px; background: #c2410c; }
+        .letter-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px 0; }
+        .letter-bar button {
+            border: 0;
+            border-radius: 999px;
+            background: #e7e4de;
+            color: #1c1b19;
+            font: inherit;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .letter .editor { margin: 10px 16px 18px; }
+        .letter-foot {
+            margin: 0;
+            padding: 14px 24px 18px;
+            background: #f6f4ef;
+            border-top: 1px solid #e7e4de;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #5e5a54;
+        }
         .letter-foot a { color: #c2410c; }
         .editor-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
         .editor-bar button {
@@ -555,7 +701,8 @@
             .side { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); }
             main { padding: 20px 16px 48px; }
             .page-head { flex-direction: column; }
-            .picks { grid-template-columns: 1fr; }
+            .mail-row { flex-direction: column; gap: 2px; }
+            .mail-row > label { width: auto; margin: 0; }
             .stats { grid-template-columns: 1fr 1fr; }
         }
     </style>
