@@ -1712,10 +1712,33 @@ function closeRelocate() {
   }
 }
 
+function replaceMapUrl(mutate) {
+  const url = new URL(window.location.href);
+  mutate(url.searchParams);
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    history.replaceState(null, '', url);
+  }
+}
+
+function showPinInUrl(pin) {
+  replaceMapUrl((params) => {
+    params.set('pin', String(pin.id));
+    params.delete('venue');
+  });
+}
+
+function clearPinFromUrl() {
+  replaceMapUrl((params) => {
+    params.delete('pin');
+  });
+}
+
 async function openPin(pin) {
   closeVenue();
   closeRelocate();
   selected = pin;
+  showPinInUrl(pin);
   replies = [];
   replyError = '';
   replyText.value = '';
@@ -1762,6 +1785,7 @@ function closePanel() {
   closeRelocate();
   const wasOpen = !panel.hidden;
   selected = null;
+  clearPinFromUrl();
   replies = [];
   panel.hidden = true;
   syncSheetScrim();
@@ -2128,6 +2152,7 @@ function renderNearbyList() {
           openPin(pin);
           return;
         }
+        showPinInUrl(pin);
         map.panTo([pin.longitude, pin.latitude]);
       });
       const more = document.createElement('button');
