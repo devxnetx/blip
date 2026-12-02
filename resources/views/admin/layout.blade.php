@@ -362,8 +362,8 @@
 
         label { display: block; margin-top: 12px; font-weight: 700; }
 
-        input {
-            width: min(360px, 100%);
+        input, textarea, select {
+            width: min(640px, 100%);
             margin-top: 6px;
             border: 0;
             border-radius: 14px;
@@ -372,6 +372,51 @@
             font: inherit;
             color: var(--ink);
         }
+
+        textarea { resize: vertical; }
+
+        select[multiple] { width: 100%; min-height: 220px; }
+
+        label.check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        label.check input { width: auto; margin: 0; }
+
+        .picks {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .letter { max-width: 640px; background: #f6f4ef; color: #1c1b19; }
+        .letter-mark { margin: 0 0 12px; color: #c2410c; font-family: Georgia, serif; font-size: 28px; font-weight: 700; letter-spacing: -0.04em; }
+        .letter-foot { margin: 12px 0 0; font-size: 13px; }
+        .letter-foot a { color: #c2410c; }
+        .editor-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+        .editor-bar button {
+            border: 0;
+            border-radius: 999px;
+            background: #fff;
+            color: #1c1b19;
+            font: inherit;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .editor {
+            min-height: 180px;
+            background: #fff;
+            color: #1c1b19;
+            border-radius: 14px;
+            padding: 12px 14px;
+            line-height: 1.5;
+        }
+        .editor:focus { outline: 2px solid #c2410c; }
 
         .venue-search {
             display: flex;
@@ -510,6 +555,7 @@
             .side { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); }
             main { padding: 20px 16px 48px; }
             .page-head { flex-direction: column; }
+            .picks { grid-template-columns: 1fr; }
             .stats { grid-template-columns: 1fr 1fr; }
         }
     </style>
@@ -560,5 +606,6 @@
             });
         })();
     </script>
+    @stack('scripts')
 </body>
 </html>
