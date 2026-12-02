@@ -1,0 +1,44 @@
+name: Resend env
+
+on:
+  workflow_dispatch:
+
+jobs:
+  env:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Store the Resend key on the server
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
+          port: 22
+          command_timeout: 5m
+          envs: RESEND_API_KEY
+          script: |
+            set -eu
+            cd /var/www/kostaa
+            if [ -z "${RESEND_API_KEY}" ]; then
+              echo "missing key"
+              exit 1
+            fi
+            touch .env
+            if grep -q '^RESEND_API_KEY=' .env; then
+              grep -v '^RESEND_API_KEY=' .env > .env.resend-tmp
+              mv .env.resend-tmp .env
+            fi
+            if grep -q '^RESEND_FROM=' .env; then
+              grep -v '^RESEND_FROM=' .env > .env.resend-tmp
+              mv .env.resend-tmp .env
+            fi
+            printf 'RESEND_API_KEY=%s\n' "$RESEND_API_KEY" >> .env
+            printf 'RESEND_FROM=%s\n' 'Kostaa <hello@contact.kostaa.space>' >> .env
+            chown www-data:www-data .env
+            chmod 640 .env
+            /usr/bin/php8.4 artisan config:clear
+            echo "resend env stored"
