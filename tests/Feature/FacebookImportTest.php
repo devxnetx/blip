@@ -455,6 +455,125 @@ class FacebookImportTest extends TestCase
         $this->assertFalse(Client::isCoverUrl('http://scontent.xx.fbcdn.net/v/t39/cover.jpg'));
     }
 
+    public function test_days_of_one_long_facebook_event_stay_one_pin(): void
+    {
+        Storage::fake('public');
+        $day = now()->addDays(2)->startOfHour();
+        $next = now()->addDays(9)->startOfHour();
+        $far = now()->addDays(40)->startOfHour();
+        $description = 'Една изложба през целия месец.';
+
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use ($day, $next, $far, $description) {
+            if (str_contains($request->url(), '/runs')) {
+                return Http::response(['data' => ['id' => 'WideRun123456']]);
+            }
+
+            if (str_contains($request->url(), '/actor-runs/WideRun123456')) {
+                return Http::response([
+                    'data' => ['status' => 'SUCCEEDED', 'defaultDatasetId' => 'WideData12345'],
+                ]);
+            }
+
+            if (str_contains($request->url(), '/datasets/WideData12345') && ! str_contains($request->url(), '/items')) {
+                return Http::response(['data' => ['itemCount' => 4]]);
+            }
+
+            return Http::response([
+                $this->event('18001', 'Следи от светлина', $day, $day->copy()->addHours(8), '108597975837530', 'Stara Zagora, Bulgaria', 42.40252, 25.57238, $description, null),
+                $this->event('18002', 'Следи от светлина', $next, $next->copy()->addHours(8), '108597975837530', 'Stara Zagora, Bulgaria', 42.40252, 25.57238, $description, null),
+                $this->event('18003', 'Следи от светлина', $day->copy()->addDay(), $day->copy()->addDay()->addHours(3), '108597975837530', 'Stara Zagora, Bulgaria', 42.40252, 25.57238, 'Друга програма на същото място.', null),
+                $this->event('18004', 'Следи от светлина', $far, $far->copy()->addHours(8), '108597975837530', 'Stara Zagora, Bulgaria', 42.40252, 25.57238, $description, null),
+            ]);
+        });
+
+        $this->artisan('pins:import-facebook', ['city' => 'stara-zagora', '--wide' => true])
+            ->expectsOutputToContain('Upcoming 4, on the map now 0, unassigned 0, skipped 0, hidden 0.')
+            ->assertSuccessful();
+
+        $this->assertNull(Pin::query()->where('external_id', '18002')->first());
+        $run = Pin::query()->where('external_id', '18001')->firstOrFail();
+        $this->assertEqualsWithDelta($day->getTimestamp(), $run->starts_at->getTimestamp(), 1);
+        $this->assertEqualsWithDelta($next->copy()->addHours(8)->getTimestamp(), $run->expires_at->getTimestamp(), 1);
+        $this->assertNotNull(Pin::query()->where('external_id', '18003')->first());
+        $this->assertNotNull(Pin::query()->where('external_id', '18004')->first());
+        $this->assertSame(3, Pin::query()->where('message', 'Следи от светлина')->count());
+
+        $ended = now()->subHours(10);
+        Http::fake(function (Request $request) use ($ended, $description) {
+            if (str_contains($request->url(), '/runs')) {
+                return Http::response(['data' => ['id' => 'WideRun123456']]);
+            }
+
+            if (str_contains($request->url(), '/actor-runs/WideRun123456')) {
+                return Http::response([
+                    'data' => ['status' => 'SUCCEEDED', 'defaultDatasetId' => 'WideData12345'],
+                ]);
+            }
+
+            if (str_contains($request->url(), '/datasets/WideData12345') && ! str_contains($request->url(), '/items')) {
+                return Http::response(['data' => ['itemCount' => 1]]);
+            }
+
+            return Http::response([
+                $this->event('18001', 'Следи от светлина', $ended, $ended->copy()->addHours(8), '108597975837530', 'Stara Zagora, Bulgaria', 42.40252, 25.57238, $description, null),
+            ]);
+        });
+
+        $this->artisan('pins:import-facebook', ['city' => 'stara-zagora', '--wide' => true])->assertSuccessful();
+
+        $run->refresh();
+        $this->assertEqualsWithDelta($day->getTimestamp(), $run->starts_at->getTimestamp(), 1);
+        $this->assertEqualsWithDelta($next->copy()->addHours(8)->getTimestamp(), $run->expires_at->getTimestamp(), 1);
+        $this->assertTrue($run->expires_at->isFuture());
+    }
+
+    public function test_collapse_command_folds_existing_day_copies(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('pins/facebook-1008.jpg', 'a');
+        Storage::disk('public')->put('pins/facebook-1013.jpg', 'b');
+        $description = 'Изложбата може да бъде разгледана до 15 декември.';
+        $first = $this->facebookPin('1008', 'Следи от светлина', $description, now()->addDays(7), 480, 'pins/facebook-1008.jpg');
+        $second = $this->facebookPin('1013', 'Следи от светлина', $description, now(), 480, 'pins/facebook-1013.jpg');
+        $other = $this->facebookPin('2001', 'Следи от светлина', 'Друг текст.', now()->addDay(), 180, null);
+        $later = $this->facebookPin('2002', 'Следи от светлина', $description, now()->addDays(40), 480, null);
+
+        $this->artisan('pins:collapse-facebook-runs')
+            ->expectsOutputToContain('Collapsed 1 runs, removed 1 pins.')
+            ->assertSuccessful();
+
+        $first->refresh();
+        $this->assertNull($second->fresh());
+        $this->assertNotNull($other->fresh());
+        $this->assertNotNull($later->fresh());
+        $this->assertEqualsWithDelta(now()->getTimestamp(), $first->starts_at->getTimestamp(), 1);
+        $this->assertEqualsWithDelta(now()->addDays(7)->addMinutes(480)->getTimestamp(), $first->expires_at->getTimestamp(), 1);
+        $this->assertSame('pins/facebook-1008.jpg', $first->image_path);
+        $this->assertTrue(Storage::disk('public')->exists('pins/facebook-1008.jpg'));
+        $this->assertFalse(Storage::disk('public')->exists('pins/facebook-1013.jpg'));
+    }
+
+    private function facebookPin(string $externalId, string $message, string $description, \Illuminate\Support\Carbon $start, int $minutes, ?string $image): Pin
+    {
+        return Pin::query()->create([
+            'device_hash' => hash('sha256', 'kostaa-import:facebook'),
+            'message' => $message,
+            'description' => $description,
+            'category' => 'event',
+            'kind' => Pin::KIND_UPCOMING,
+            'latitude' => 42.40252,
+            'longitude' => 25.57238,
+            'starts_at' => $start,
+            'duration_minutes' => $minutes,
+            'expires_at' => $start->copy()->addMinutes($minutes),
+            'source' => 'facebook',
+            'external_id' => $externalId,
+            'source_url' => 'https://www.facebook.com/events/'.$externalId.'/',
+            'image_path' => $image,
+        ]);
+    }
+
     private function fakeFeed(): void
     {
         Http::preventStrayRequests();

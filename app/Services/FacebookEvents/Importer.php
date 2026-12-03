@@ -412,6 +412,12 @@ class Importer
             ->where('source', self::SOURCE)
             ->where('external_id', $event->id)
             ->first();
+        $joined = false;
+
+        if ($existing === null) {
+            $existing = $this->runPin($event);
+            $joined = $existing !== null;
+        }
 
         if ($existing?->suppressed_at !== null || $event->canceled || $event->online) {
             return 'skipped';
@@ -420,6 +426,11 @@ class Importer
         $now = now();
 
         if ($event->endsAt->lessThanOrEqualTo($now)) {
+            // One finished day must not end a run that still has a later day.
+            if ($existing !== null && $existing->expires_at !== null && $existing->expires_at->greaterThan($event->endsAt) && ($existing->external_id !== $event->id || SameRun::wider($existing, $event))) {
+                return 'skipped';
+            }
+
             if ($existing !== null && $existing->expires_at !== null && $existing->expires_at->isFuture()) {
                 $existing->forceFill(['expires_at' => $event->endsAt])->save();
 
@@ -435,9 +446,23 @@ class Importer
 
         $minutes = (int) round(($event->endsAt->getTimestamp() - $event->startsAt->getTimestamp()) / 60);
         $minutes = max(1, min(65535, $minutes));
+        $startsAt = $event->startsAt->copy();
         $expiresAt = $minutes === 65535 && $event->endsAt->greaterThan($event->startsAt->copy()->addMinutes(65535))
             ? $event->startsAt->copy()->addMinutes(65535)
-            : $event->endsAt;
+            : $event->endsAt->copy();
+
+        if ($existing !== null && ($joined || SameRun::wider($existing, $event))) {
+            if ($existing->starts_at !== null && $existing->starts_at->lt($startsAt)) {
+                $startsAt = $existing->starts_at->copy();
+            }
+
+            if ($existing->expires_at !== null && $existing->expires_at->gt($expiresAt)) {
+                $expiresAt = $existing->expires_at->copy();
+            }
+
+            $minutes = max(1, min(65535, (int) round(($expiresAt->getTimestamp() - $startsAt->getTimestamp()) / 60)));
+        }
+
         $point = null;
 
         if ($existing?->placed_manually) {
@@ -455,7 +480,7 @@ class Importer
         $kind = Pin::KIND_UNASSIGNED;
         $outcome = 'unassigned';
 
-        if ($point !== null && $event->startsAt->isFuture()) {
+        if ($point !== null && $startsAt->isFuture()) {
             $kind = Pin::KIND_UPCOMING;
             $outcome = 'upcoming';
         } elseif ($point !== null) {
@@ -469,12 +494,12 @@ class Importer
             'description' => $event->description,
             'category' => 'event',
             'kind' => $existing?->placed_manually ? $existing->kind : $kind,
-            'starts_at' => $event->startsAt,
+            'starts_at' => $startsAt,
             'duration_minutes' => $minutes,
             'expires_at' => $expiresAt,
             'source' => self::SOURCE,
-            'external_id' => $event->id,
-            'source_url' => $event->url,
+            'external_id' => $existing?->external_id ?? $event->id,
+            'source_url' => $existing?->source_url ?? $event->url,
         ];
 
         if ($existing?->placed_manually) {
@@ -493,10 +518,12 @@ class Importer
             $outcome = 'unassigned';
         }
 
-        $imagePath = $this->image($event, $existing);
+        if (! ($joined && $existing?->image_path)) {
+            $imagePath = $this->image($event, $existing);
 
-        if ($imagePath !== null) {
-            $attributes['image_path'] = $imagePath;
+            if ($imagePath !== null) {
+                $attributes['image_path'] = $imagePath;
+            }
         }
 
         if ($existing === null) {
@@ -506,6 +533,27 @@ class Importer
         }
 
         return $outcome;
+    }
+
+    /**
+     * Another day of an event already stored under a different Facebook id.
+     */
+    private function runPin(ParsedEvent $event): ?Pin
+    {
+        $matches = Pin::query()
+            ->where('source', self::SOURCE)
+            ->where('message', $event->title)
+            ->where('external_id', '!=', $event->id)
+            ->get()
+            ->filter(fn (Pin $pin): bool => SameRun::matches($pin, $event));
+
+        $open = $matches->filter(fn (Pin $pin): bool => $pin->suppressed_at === null);
+
+        if ($open->isNotEmpty()) {
+            return SameRun::keeper($open);
+        }
+
+        return $matches->first();
     }
 
     private function eventCategory(): void
