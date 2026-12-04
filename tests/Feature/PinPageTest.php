@@ -115,7 +115,7 @@ class PinPageTest extends TestCase
             ->assertSee('Докладът е изпратен.')
             ->assertSee('class="pin-head"', false)
             ->assertSee('class="pin-foot"', false)
-            ->assertSee('grid-template-columns: 200px 460px 420px minmax(380px, 1fr)', false);
+            ->assertSee('grid-template-columns: 200px 460px 420px minmax(560px, 1fr)', false);
 
         $this->get(PinPage::path($sport))
             ->assertOk()
@@ -411,7 +411,10 @@ class PinPageTest extends TestCase
                 ->assertSee('checkin=2026-12-04', false)
                 ->assertSee('checkout=2026-12-07', false)
                 ->assertSee('lat=42.4258', false)
-                ->assertSee('lng=25.6345', false);
+                ->assertSee('lng=25.6345', false)
+                ->assertSee('zoom=13', false)
+                ->assertSee('viewmode=all', false)
+                ->assertSee('listviewexpand=true', false);
 
             $endedUrl = Stay22::embedUrl($ended);
             $this->assertNotNull($endedUrl);

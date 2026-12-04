@@ -5,10 +5,10 @@
     <style>
         .board {
             display: grid;
-            grid-template-columns: 200px 460px 420px minmax(380px, 1fr);
+            grid-template-columns: 200px 460px 420px minmax(560px, 1fr);
             width: 100%;
             height: 100%;
-            min-width: 1460px;
+            min-width: 1640px;
         }
 
         .col {

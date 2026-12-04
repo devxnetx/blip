@@ -22,6 +22,10 @@ class Stay22
             'aid' => $aid,
             'lat' => $pin->latitude,
             'lng' => $pin->longitude,
+            // Street-level zoom hides the city's hotels and the booking list stays closed.
+            'zoom' => 13,
+            'viewmode' => 'all',
+            'listviewexpand' => 'true',
             'campaign' => 'pin-'.$pin->id,
             'maincolor' => 'c2410c',
         ];
