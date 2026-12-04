@@ -97,10 +97,9 @@ class PinPageTest extends TestCase
             ->assertSee('application/ld+json', false)
             ->assertSee('"@type": "Event"', false)
             ->assertSee('OfflineEventAttendanceMode', false)
-            ->assertSee('data-marked="1"', false)
-            ->assertSee('data-zoom="17"', false)
-            ->assertSee('class="bubble"', false)
-            ->assertSee('border-top: 8px solid #1c1b19', false)
+            ->assertDontSee('id="pin-map"', false)
+            ->assertDontSee('class="bubble"', false)
+            ->assertSee('class="stay-map"', false)
             ->assertSee('Места за настаняване')
             ->assertSee('https://www.stay22.com/embed/gm?', false)
             ->assertSee('aid=kostaa', false)
@@ -120,7 +119,8 @@ class PinPageTest extends TestCase
 
         $this->get(PinPage::path($sport))
             ->assertOk()
-            ->assertSee('class="bubble"', false)
+            ->assertDontSee('id="pin-map"', false)
+            ->assertSee('class="stay-map"', false)
             ->assertSee('/storage/pins/match.jpg', false);
 
         $this->get('/pins/stara-zagora/wrong-name-'.$here->id)

@@ -194,15 +194,12 @@
         .detail { padding: 18px 18px 28px; }
         .detail h1 { font-family: "Sofia Sans", sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
         .open-map { display: inline-flex; margin-top: 16px; color: var(--pin); font-weight: 700; }
-        .stay { margin-top: 18px; }
-        .stay h2 { margin: 0 0 8px; font-size: 16px; }
-        .stay iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 14px; background: var(--paper); }
         .replies { margin-top: 18px; }
         .replies article { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--paper); }
         .replies small { color: var(--muted); }
 
         .map-col { overflow: hidden; border-right: 0; background: var(--line); }
-        #pin-map { width: 100%; height: 100%; }
+        #pin-map, .stay-map { width: 100%; height: 100%; border: 0; }
 
         .kostaa-icon { background: none; border: none; }
         .bubble-wrap { display: flex; flex-direction: column; align-items: center; width: 240px; }
@@ -273,6 +270,7 @@
 @endpush
 
 @section('content')
+    @php($stay = $pin ? \App\Support\Stay22::embedUrl($pin) : null)
     <div class="board">
         <section class="col" aria-label="Градове">
             <div class="col-head">
@@ -351,12 +349,6 @@
                     @if (trim((string) $pin->description) !== '')
                         <p class="story">{{ $pin->description }}</p>
                     @endif
-                    @if ($stay = \App\Support\Stay22::embedUrl($pin))
-                        <div class="stay">
-                            <h2>Места за настаняване</h2>
-                            <iframe src="{{ $stay }}" title="Места за настаняване" loading="lazy"></iframe>
-                        </div>
-                    @endif
                     @if ($replies->isNotEmpty())
                         <div class="replies">
                             <h2>Отговори</h2>
@@ -386,9 +378,13 @@
             @endif
         </section>
 
-        <section class="col map-col" aria-label="Карта">
+        <section class="col map-col" aria-label="{{ $stay ? 'Места за настаняване' : 'Карта' }}">
+            @if ($stay)
+                <iframe class="stay-map" src="{{ $stay }}" title="Места за настаняване"></iframe>
+            @else
             <div id="pin-map" data-lat="{{ $map['latitude'] }}" data-lng="{{ $map['longitude'] }}" data-zoom="{{ $map['zoom'] }}" data-marked="{{ $map['marked'] ? '1' : '0' }}"></div>
-            @if ($pin)
+            @endif
+            @if ($pin && ! $stay)
                 <template id="pin-bubble">
                     <div class="kostaa-icon">
                         <div class="bubble-wrap">
@@ -436,7 +432,9 @@
 @endsection
 
 @push('scripts')
-    <script src="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+    @if (! $stay)
+        <script src="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+    @endif
     <script>
         const cityFind = document.getElementById('city-find');
         const cityEmpty = document.getElementById('city-empty');
@@ -563,6 +561,7 @@
         }
 
         const spot = document.getElementById('pin-map');
+        if (spot) {
         const latitude = Number(spot.dataset.lat);
         const longitude = Number(spot.dataset.lng);
         const marked = spot.dataset.marked === '1';
@@ -605,6 +604,7 @@
             });
         } else {
             pageMap.on('load', () => pageMap.resize());
+        }
         }
     </script>
 @endpush
