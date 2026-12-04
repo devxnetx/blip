@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Support\PinPage;
+use App\Support\Stay22;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -70,7 +71,8 @@ class PinPageTest extends TestCase
             ->assertSee('Избери пин от списъка.')
             ->assertSee('Всички')
             ->assertSee('href="'.$path, false)
-            ->assertSee('/storage/pins/match.jpg', false);
+            ->assertSee('/storage/pins/match.jpg', false)
+            ->assertDontSee('stay22.com/embed', false);
 
         $this->get('/pins/stara-zagora?category=sport')
             ->assertOk()
@@ -99,6 +101,10 @@ class PinPageTest extends TestCase
             ->assertSee('data-zoom="17"', false)
             ->assertSee('class="bubble"', false)
             ->assertSee('border-top: 8px solid #1c1b19', false)
+            ->assertSee('Места за настаняване')
+            ->assertSee('https://www.stay22.com/embed/gm?', false)
+            ->assertSee('aid=kostaa', false)
+            ->assertSee('campaign=pin-'.$here->id, false)
             ->assertSee('Отвори в картата')
             ->assertSee('Копирай адреса')
             ->assertSee('Сподели')
@@ -224,7 +230,8 @@ class PinPageTest extends TestCase
             ->assertSee('name="robots" content="noindex"', false)
             ->assertHeader('X-Robots-Tag', 'noindex')
             ->assertSee('/pin-photo/'.$note->id, false)
-            ->assertDontSee('application/ld+json', false);
+            ->assertDontSee('application/ld+json', false)
+            ->assertDontSee('stay22.com/embed', false);
 
         $this->get($eventPath)
             ->assertOk()
@@ -375,6 +382,44 @@ class PinPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('още 4 дни и 55 мин', false)
                 ->assertSee('class="soon"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_a_stay_map_uses_the_event_dates_and_skips_notes(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-04 12:00:00', 'Europe/Sofia'));
+
+        try {
+            $cup = $this->pin('Купа', 42.4258, 25.6345, [
+                'category' => 'sport',
+                'starts_at' => Carbon::parse('2026-12-03 15:00:00', 'Europe/Sofia')->utc(),
+                'expires_at' => Carbon::parse('2026-12-06 18:00:00', 'Europe/Sofia')->utc(),
+            ]);
+            $ended = $this->pin('Минало', 42.426, 25.635, [
+                'category' => 'event',
+                'starts_at' => Carbon::parse('2026-11-01 19:00:00', 'Europe/Sofia')->utc(),
+                'expires_at' => Carbon::parse('2026-11-01 22:00:00', 'Europe/Sofia')->utc(),
+            ]);
+            $note = $this->pin('Загубено куче', 42.427, 25.636, [
+                'category' => 'lost',
+            ]);
+
+            $this->get(PinPage::path($cup))
+                ->assertOk()
+                ->assertSee('checkin=2026-12-04', false)
+                ->assertSee('checkout=2026-12-07', false)
+                ->assertSee('lat=42.4258', false)
+                ->assertSee('lng=25.6345', false);
+
+            $endedUrl = Stay22::embedUrl($ended);
+            $this->assertNotNull($endedUrl);
+            $this->assertStringNotContainsString('checkin=', $endedUrl);
+
+            $this->get(PinPage::path($note))
+                ->assertOk()
+                ->assertDontSee('stay22.com/embed', false);
         } finally {
             Carbon::setTestNow();
         }

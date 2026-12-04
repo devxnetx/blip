@@ -21,6 +21,9 @@ return [
     // Gap between Kupi Bileti pages. That import reads every upcoming event.
     'kupibileti_pause_ms' => (int) env('KUPIBILETI_PAUSE_MS', 1500),
 
+    // Public Stay22 affiliate id. It appears in the pin-page embed.
+    'stay22_aid' => env('STAY22_AID', 'kostaa'),
+
     // Gap between Facebook event reads. The whole run stops at this many actor results.
     'facebook_pause_ms' => (int) env('FACEBOOK_PAUSE_MS', 1500),
     'facebook_events_max_total' => max(0, (int) env('FACEBOOK_EVENTS_MAX_TOTAL', 10000)),

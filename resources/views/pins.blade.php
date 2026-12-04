@@ -194,6 +194,9 @@
         .detail { padding: 18px 18px 28px; }
         .detail h1 { font-family: "Sofia Sans", sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
         .open-map { display: inline-flex; margin-top: 16px; color: var(--pin); font-weight: 700; }
+        .stay { margin-top: 18px; }
+        .stay h2 { margin: 0 0 8px; font-size: 16px; }
+        .stay iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 14px; background: var(--paper); }
         .replies { margin-top: 18px; }
         .replies article { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--paper); }
         .replies small { color: var(--muted); }
@@ -347,6 +350,12 @@
                     @endif
                     @if (trim((string) $pin->description) !== '')
                         <p class="story">{{ $pin->description }}</p>
+                    @endif
+                    @if ($stay = \App\Support\Stay22::embedUrl($pin))
+                        <div class="stay">
+                            <h2>Места за настаняване</h2>
+                            <iframe src="{{ $stay }}" title="Места за настаняване" loading="lazy"></iframe>
+                        </div>
                     @endif
                     @if ($replies->isNotEmpty())
                         <div class="replies">
