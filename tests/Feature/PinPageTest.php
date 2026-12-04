@@ -115,13 +115,27 @@ class PinPageTest extends TestCase
             ->assertSee('Докладът е изпратен.')
             ->assertSee('class="pin-head"', false)
             ->assertSee('class="pin-foot"', false)
-            ->assertSee('grid-template-columns: 200px 460px 420px minmax(560px, 1fr)', false);
+            ->assertSee('grid-template-columns: 200px 460px 420px minmax(380px, 1fr)', false)
+            ->assertSee('viewmode=map', false)
+            ->assertSee('hotelsapi=booking', false)
+            ->assertSee('showhotels=true', false)
+            ->assertSee('showairbnbs=true', false)
+            ->assertSee('showothers=false', false)
+            ->assertSee('disablerentals=true', false)
+            ->assertSee('hidebrandlogo=true', false)
+            ->assertSee('hidesearchbar=true', false)
+            ->assertSee('hidemappanels=true', false)
+            ->assertSee('markerimage=', false)
+            ->assertDontSee('listviewexpand=', false)
+            ->assertDontSee('viewmode=all', false);
 
         $this->get(PinPage::path($sport))
             ->assertOk()
             ->assertDontSee('id="pin-map"', false)
             ->assertSee('class="stay-map"', false)
-            ->assertSee('/storage/pins/match.jpg', false);
+            ->assertSee('/storage/pins/match.jpg', false)
+            ->assertSee('markerimage=', false)
+            ->assertSee('storage%2Fpins%2Fmatch.jpg', false);
 
         $this->get('/pins/stara-zagora/wrong-name-'.$here->id)
             ->assertRedirect($path);
@@ -413,8 +427,11 @@ class PinPageTest extends TestCase
                 ->assertSee('lat=42.4258', false)
                 ->assertSee('lng=25.6345', false)
                 ->assertSee('zoom=13', false)
-                ->assertSee('viewmode=all', false)
-                ->assertSee('listviewexpand=true', false);
+                ->assertSee('viewmode=map', false)
+                ->assertSee('venue='.rawurlencode('Купа'), false)
+                ->assertSee('markerimage=', false)
+                ->assertSee('brand%2Ficon-512.png', false)
+                ->assertDontSee('listviewexpand=', false);
 
             $endedUrl = Stay22::embedUrl($ended);
             $this->assertNotNull($endedUrl);
