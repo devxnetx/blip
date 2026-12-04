@@ -695,6 +695,7 @@
         .switch input:checked + i { background: var(--ink); }
         .switch input:checked + i::after { transform: translateX(18px); }
         .switch input:focus-visible + i { outline: 2px solid var(--pin); outline-offset: 2px; }
+        .switch.compact { margin-top: 0; position: relative; }
 
         @media (max-width: 800px) {
             .shell { flex-direction: column; }

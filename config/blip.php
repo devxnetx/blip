@@ -21,6 +21,10 @@ return [
     // Gap between Kupi Bileti pages. That import reads every upcoming event.
     'kupibileti_pause_ms' => (int) env('KUPIBILETI_PAUSE_MS', 1500),
 
+    // Gap between Bilet BG pages. Search pages decide what is live. The sitemap is the change index.
+    'bilet_pause_ms' => (int) env('BILET_PAUSE_MS', 2000),
+    'bilet_search_pages' => (int) env('BILET_SEARCH_PAGES', 80),
+
     // Public Stay22 affiliate id. It appears in the pin-page embed.
     'stay22_aid' => env('STAY22_AID', 'kostaa'),
 

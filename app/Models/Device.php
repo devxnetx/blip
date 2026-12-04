@@ -6,9 +6,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['device_hash', 'label', 'banned_at', 'first_seen_at', 'last_seen_at'])]
+#[Fillable(['device_hash', 'label', 'banned_at', 'pins_enabled', 'first_seen_at', 'last_seen_at'])]
 class Device extends Model
 {
+    protected $attributes = [
+        'pins_enabled' => true,
+    ];
+
     public static function hashForAdmin(int $userId): string
     {
         return hash('sha256', 'kostaa-admin:'.$userId);
@@ -68,6 +72,11 @@ class Device extends Model
         return $this->banned_at !== null;
     }
 
+    public function showsPins(): bool
+    {
+        return (bool) $this->pins_enabled;
+    }
+
     public function isImporter(): bool
     {
         foreach (array_keys(PinImport::LABELS) as $source) {
@@ -93,6 +102,7 @@ class Device extends Model
     {
         return [
             'banned_at' => 'datetime',
+            'pins_enabled' => 'boolean',
             'first_seen_at' => 'datetime',
             'last_seen_at' => 'datetime',
         ];

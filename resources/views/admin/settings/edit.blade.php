@@ -38,6 +38,13 @@
         <p class="meta">Всяка нощ в 06:00, българско време. Чете всички предстоящи събития. Ограничението в дни не важи тук. Снимката се записва.</p>
 
         <label class="switch">
+            <input type="checkbox" name="import_bilet_enabled" value="1" @checked($bilet)>
+            <i aria-hidden="true"></i>
+            <span>Билет</span>
+        </label>
+        <p class="meta">Всеки вторник в 06:30, българско време. Чете само събитията от търсенето. Ограничението в дни не важи тук. Снимката се записва.</p>
+
+        <label class="switch">
             <input type="checkbox" name="import_aktualnitenovini_enabled" value="1" @checked($aktualnitenovini)>
             <i aria-hidden="true"></i>
             <span>Актуалните новини</span>
@@ -53,7 +60,7 @@
 
         <label for="import-days">Дни напред</label>
         <input id="import-days" name="import_days_ahead" type="number" min="1" max="90" value="{{ old('import_days_ahead', $days) }}" required>
-        <p class="meta">Колко дни напред да се четат Спортен календар, EventiBG, Актуалните новини и Facebook. Купи билети чете целия предстоящ списък. Събитие, което трае цяла седмица, се записва веднъж.</p>
+        <p class="meta">Колко дни напред да се четат Спортен календар, EventiBG, Актуалните новини и Facebook. Купи билети и Билет четат целия предстоящ списък. Събитие, което трае цяла седмица, се записва веднъж.</p>
 
         <h2>Discord</h2>
         <p class="meta">Сутрешното съобщение в 08:00 остава. Отделно, всеки град получава едно съобщение за това, което върви сега, и за това, което започва скоро. Ако нищо не започва в избраните часове, съобщение няма.</p>

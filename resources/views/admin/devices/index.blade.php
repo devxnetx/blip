@@ -6,7 +6,7 @@
     <div class="page-head">
         <div>
             <h1>Устройства</h1>
-            <p class="lede">При първото отваряне приложението записва свой номер в телефона и го праща с всеки пин. Тук това е устройство. Забрана спира новите пинове от този телефон и скрива активните. Изтриване на приложението прави нов номер.</p>
+            <p class="lede">При първото отваряне приложението записва свой номер в телефона и го праща с всеки пин. Тук това е устройство. Забрана спира новите пинове от този телефон и скрива активните. Доставчик се спира с превключвателя: пиновете изчезват от картата и се връщат, като го включиш.</p>
         </div>
     </div>
 
@@ -23,6 +23,7 @@
                         <th>Активни</th>
                         <th>Последно</th>
                         <th>Статус</th>
+                        <th>Карта</th>
                         <th class="actions">Действия</th>
                     </tr>
                 </thead>
@@ -39,6 +40,19 @@
                                     <span class="pill off">Забранено</span>
                                 @else
                                     <span class="pill">Активно</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($device->isImporter())
+                                    <form method="POST" action="{{ route('admin.devices.pins', $device) }}">
+                                        @csrf
+                                        <label class="switch compact">
+                                            <input type="checkbox" name="pins_enabled" value="1" @checked($device->showsPins()) onchange="this.form.submit()" aria-label="{{ $device->label ?: 'Доставчик' }} на картата">
+                                            <i aria-hidden="true"></i>
+                                        </label>
+                                    </form>
+                                @else
+                                    —
                                 @endif
                             </td>
                             <td class="actions">

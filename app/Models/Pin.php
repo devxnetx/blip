@@ -400,7 +400,24 @@ class Pin extends Model
             && $this->latitude !== null
             && $this->longitude !== null
             && $this->expires_at !== null
-            && $this->expires_at->isFuture();
+            && $this->expires_at->isFuture()
+            && $this->providerPinsEnabled();
+    }
+
+    /**
+     * A provider switch hides every pin from that device. A phone has no switch.
+     */
+    private function providerPinsEnabled(): bool
+    {
+        if (! $this->isImported()) {
+            return true;
+        }
+
+        $device = $this->relationLoaded('device')
+            ? $this->device
+            : Device::query()->where('device_hash', $this->device_hash)->first(['pins_enabled']);
+
+        return $device === null || $device->showsPins();
     }
 
     /**
@@ -421,7 +438,13 @@ class Pin extends Model
             ->where('kind', '!=', self::KIND_UNASSIGNED)
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
-            ->where('expires_at', '>', now());
+            ->where('expires_at', '>', now())
+            ->whereNotExists(function ($disabled): void {
+                $disabled->selectRaw('1')
+                    ->from('devices')
+                    ->whereColumn('devices.device_hash', 'pins.device_hash')
+                    ->where('devices.pins_enabled', false);
+            });
     }
 
     public function scopeExceptBlocked(Builder $query, ?string $viewerHash): Builder

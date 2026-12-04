@@ -102,6 +102,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/devices/{device}/edit', [DeviceController::class, 'edit'])->name('admin.devices.edit');
     Route::put('/admin/devices/{device}', [DeviceController::class, 'update'])->name('admin.devices.update');
     Route::get('/admin/devices/{device}', [DeviceController::class, 'show'])->name('admin.devices.show');
+    Route::post('/admin/devices/{device}/pins', [DeviceController::class, 'pins'])->name('admin.devices.pins');
     Route::post('/admin/devices/{device}/ban', [DeviceController::class, 'ban'])->name('admin.devices.ban');
     Route::post('/admin/devices/{device}/unban', [DeviceController::class, 'unban'])->name('admin.devices.unban');
     Route::get('/admin/changelog', [ChangelogController::class, 'index'])->name('admin.changelog');

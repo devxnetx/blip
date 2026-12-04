@@ -32,6 +32,12 @@ Schedule::command('pins:import-kupibileti')
     ->withoutOverlapping(180)
     ->appendOutputTo(storage_path('logs/kupibileti-import.log'));
 
+Schedule::command('pins:import-bilet')
+    ->weeklyOn(2, '06:30')
+    ->timezone('Europe/Sofia')
+    ->withoutOverlapping(240)
+    ->appendOutputTo(storage_path('logs/bilet-import.log'));
+
 Schedule::command('pins:promote-started')
     ->everyMinute()
     ->withoutOverlapping();

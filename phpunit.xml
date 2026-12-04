@@ -37,6 +37,7 @@
         <env name="EVENTIBG_PAUSE_MS" value="0"/>
         <env name="EVENTIBG_DAYS" value="14"/>
         <env name="KUPIBILETI_PAUSE_MS" value="0"/>
+        <env name="BILET_PAUSE_MS" value="0"/>
         <env name="AKTUALNITENOVINI_PAUSE_MS" value="0"/>
         <env name="DISCORD_BOT_TOKEN" value=""/>
         <env name="DISCORD_GUILD_ID" value=""/>

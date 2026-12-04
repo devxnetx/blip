@@ -18,12 +18,15 @@ class PinImport extends Model
 
     public const SOURCE_FACEBOOK = 'facebook';
 
+    public const SOURCE_BILET = 'bilet';
+
     public const LABELS = [
         self::SOURCE_SPORTEN => 'Спортен календар',
         self::SOURCE_EVENTIBG => 'EventiBG',
         self::SOURCE_KUPIBILETI => 'Купи билети',
         self::SOURCE_AKTUALNITENOVINI => 'Актуалните новини',
         self::SOURCE_FACEBOOK => 'Facebook събития',
+        self::SOURCE_BILET => 'Билет',
     ];
 
     public static function facebookWideIsDue(): bool

@@ -23,6 +23,7 @@ class SettingsController extends Controller
             'sporten' => Setting::enabled('import_sporten_enabled'),
             'eventibg' => Setting::enabled('import_eventibg_enabled'),
             'kupibileti' => Setting::enabled('import_kupibileti_enabled'),
+            'bilet' => Setting::enabled('import_bilet_enabled'),
             'aktualnitenovini' => Setting::enabled('import_aktualnitenovini_enabled'),
             'facebook' => Setting::enabled('import_facebook_enabled'),
             'days' => Setting::daysAhead(),
@@ -58,6 +59,7 @@ class SettingsController extends Controller
         Setting::put('import_sporten_enabled', $request->boolean('import_sporten_enabled') ? '1' : '0');
         Setting::put('import_eventibg_enabled', $request->boolean('import_eventibg_enabled') ? '1' : '0');
         Setting::put('import_kupibileti_enabled', $request->boolean('import_kupibileti_enabled') ? '1' : '0');
+        Setting::put('import_bilet_enabled', $request->boolean('import_bilet_enabled') ? '1' : '0');
         Setting::put('import_aktualnitenovini_enabled', $request->boolean('import_aktualnitenovini_enabled') ? '1' : '0');
         Setting::put('import_facebook_enabled', $request->boolean('import_facebook_enabled') ? '1' : '0');
         Setting::put('import_days_ahead', (string) $data['import_days_ahead']);

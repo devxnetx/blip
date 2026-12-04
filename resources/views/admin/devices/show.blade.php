@@ -35,6 +35,17 @@
         @if ($device->isBanned())
             <p class="meta">Забранено на {{ $device->banned_at->format('d.m.Y H:i') }}. Скритите пинове остават изтекли, дори ако върнеш достъпа.</p>
         @endif
+        @if ($device->isImporter())
+            <form method="POST" action="{{ route('admin.devices.pins', $device) }}">
+                @csrf
+                <label class="switch compact">
+                    <input type="checkbox" name="pins_enabled" value="1" @checked($device->showsPins()) onchange="this.form.submit()" aria-label="Пинове на картата">
+                    <i aria-hidden="true"></i>
+                    <span>{{ $device->showsPins() ? 'На картата' : 'Скрити от картата' }}</span>
+                </label>
+            </form>
+            <p class="meta">Изключването маха пиновете от картата. Те остават в този списък и се връщат, като включиш доставчика.</p>
+        @endif
     </div>
 
     <div class="card wrap">
@@ -63,7 +74,9 @@
                             <td>{{ number_format($pin->latitude, 5, '.', '') }}, {{ number_format($pin->longitude, 5, '.', '') }}</td>
                             <td class="date">{{ $pin->created_at?->timezone('Europe/Sofia')->format('d.m.Y H:i') }}</td>
                             <td>
-                                @if ($pin->expires_at->isFuture())
+                                @if ($device->isImporter() && ! $device->showsPins() && $pin->expires_at->isFuture())
+                                    <span class="pill off">Спрян</span>
+                                @elseif ($pin->expires_at->isFuture())
                                     <span class="pill">Активен</span>
                                 @else
                                     <span class="pill off">Скрит</span>

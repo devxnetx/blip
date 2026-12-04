@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Support\MapCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -60,6 +61,25 @@ class DeviceController extends Controller
         return redirect()
             ->route('admin.devices.show', $device)
             ->with('status', 'Името е записано.');
+    }
+
+    public function pins(Request $request, Device $device): RedirectResponse
+    {
+        if (! $device->isImporter()) {
+            return back()->withErrors([
+                'device' => 'Само доставчик се спира оттук.',
+            ]);
+        }
+
+        $device->forceFill([
+            'pins_enabled' => $request->boolean('pins_enabled'),
+        ])->save();
+
+        MapCache::forget();
+
+        return back()->with('status', $device->showsPins()
+            ? 'Пиновете на този доставчик са на картата.'
+            : 'Пиновете на този доставчик са скрити. Включването ги връща.');
     }
 
     public function ban(Device $device): RedirectResponse

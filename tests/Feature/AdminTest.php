@@ -684,6 +684,7 @@ class AdminTest extends TestCase
             ->assertSee('Спортен календар')
             ->assertSee('EventiBG')
             ->assertSee('Купи билети')
+            ->assertSee('Билет')
             ->assertSee('Актуалните новини')
             ->assertSee('Facebook събития')
             ->assertSee('Ограничението в дни не важи тук.')
@@ -714,6 +715,7 @@ class AdminTest extends TestCase
         $this->assertFalse(Setting::enabled('import_sporten_enabled'));
         $this->assertTrue(Setting::enabled('import_eventibg_enabled'));
         $this->assertFalse(Setting::enabled('import_kupibileti_enabled'));
+        $this->assertFalse(Setting::enabled('import_bilet_enabled'));
         $this->assertFalse(Setting::enabled('import_aktualnitenovini_enabled'));
         $this->assertFalse(Setting::enabled('import_facebook_enabled'));
         $this->assertSame(7, Setting::daysAhead());
@@ -844,5 +846,95 @@ class AdminTest extends TestCase
             ->assertSee(route('admin.devices.ban', $phone), false);
 
         $this->assertSame($moved->json('id'), $pin->id);
+    }
+
+    public function test_a_provider_switch_hides_its_pins_until_it_is_turned_on(): void
+    {
+        $admin = User::query()->where('name', 'ZenSorcerer')->firstOrFail();
+        $hash = hash('sha256', 'kostaa-import:aktualnitenovini');
+        $device = Device::record($hash, 'Актуалните новини');
+        $ends = now()->addDay()->startOfSecond();
+        $pin = Pin::query()->create([
+            'device_hash' => $hash,
+            'message' => 'Концерт от новините',
+            'category' => 'event',
+            'kind' => Pin::KIND_NORMAL,
+            'source' => PinImport::SOURCE_AKTUALNITENOVINI,
+            'external_id' => 'news-1',
+            'latitude' => 42.70,
+            'longitude' => 23.32,
+            'starts_at' => now()->subHour(),
+            'duration_minutes' => 180,
+            'expires_at' => $ends,
+        ]);
+        $otherHash = hash('sha256', 'kostaa-import:kupibileti');
+        $other = Device::record($otherHash, 'Купи билети');
+        Pin::query()->create([
+            'device_hash' => $otherHash,
+            'message' => 'Друг концерт',
+            'category' => 'event',
+            'kind' => Pin::KIND_NORMAL,
+            'source' => PinImport::SOURCE_KUPIBILETI,
+            'external_id' => 'ticket-1',
+            'latitude' => 42.71,
+            'longitude' => 23.33,
+            'starts_at' => now()->subHour(),
+            'duration_minutes' => 120,
+            'expires_at' => $ends,
+        ]);
+        $phone = Device::record(hash('sha256', 'phone-news'), 'Телефон');
+
+        $this->assertTrue($device->fresh()->showsPins());
+        $this->assertTrue($pin->fresh()->isPublic());
+
+        $this->actingAs($admin)
+            ->get('/admin/devices')
+            ->assertOk()
+            ->assertSee('Карта')
+            ->assertSee(route('admin.devices.pins', $device), false)
+            ->assertSee(route('admin.devices.pins', $other), false)
+            ->assertDontSee(route('admin.devices.pins', $phone), false);
+
+        $this->actingAs($admin)
+            ->post('/admin/devices/'.$phone->id.'/pins', [])
+            ->assertRedirect()
+            ->assertSessionHasErrors('device');
+
+        $this->actingAs($admin)
+            ->post('/admin/devices/'.$device->id.'/pins', [])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $device->refresh();
+        $pin->refresh();
+        $this->assertFalse($device->showsPins());
+        $this->assertFalse($pin->isPublic());
+        $this->assertTrue($pin->expires_at->equalTo($ends));
+        $this->assertSame(1, Pin::query()->onMap()->count());
+
+        $this->getJson('/api/pins?'.http_build_query([
+            'north' => 43,
+            'south' => 42,
+            'east' => 24,
+            'west' => 23,
+        ]))->assertOk()->assertJsonCount(1, 'pins')->assertJsonPath('pins.0.message', 'Друг концерт');
+
+        $this->getJson('/api/pins/'.$pin->id)->assertNotFound();
+
+        $this->actingAs($admin)
+            ->get('/admin/devices/'.$device->id)
+            ->assertOk()
+            ->assertSee('Концерт от новините')
+            ->assertSee('Спрян')
+            ->assertSee('Скрити от картата');
+
+        $this->actingAs($admin)
+            ->post('/admin/devices/'.$device->id.'/pins', ['pins_enabled' => '1'])
+            ->assertRedirect();
+
+        $this->assertTrue($device->fresh()->showsPins());
+        $this->assertTrue($pin->fresh()->isPublic());
+        $this->assertSame(2, Pin::query()->onMap()->count());
+        $this->getJson('/api/pins/'.$pin->id)->assertOk()->assertJsonPath('pin.message', 'Концерт от новините');
     }
 }
