@@ -12,12 +12,16 @@ use RuntimeException;
 
 class ImportBilet extends Command
 {
-    protected $signature = 'pins:import-bilet';
+    protected $signature = 'pins:import-bilet {--enable : Turn the import on, then run it}';
 
     protected $description = 'Import public Bilet BG events into pins';
 
     public function handle(Importer $importer): int
     {
+        if ($this->option('enable')) {
+            Setting::put('import_bilet_enabled', '1');
+        }
+
         if (! Setting::enabled('import_bilet_enabled')) {
             $this->info('The Bilet BG import is turned off.');
 

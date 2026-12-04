@@ -260,6 +260,11 @@ class BiletImportTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(0, Pin::query()->count());
         $this->assertSame(0, PinImport::query()->count());
+
+        $this->artisan('pins:import-bilet', ['--enable' => true])->assertFailed();
+
+        $this->assertTrue(Setting::enabled('import_bilet_enabled'));
+        $this->assertSame(1, PinImport::query()->count());
     }
 
     public function test_only_public_pages_are_requested(): void
