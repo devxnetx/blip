@@ -38,6 +38,12 @@ Schedule::command('pins:import-bilet')
     ->withoutOverlapping(240)
     ->appendOutputTo(storage_path('logs/bilet-import.log'));
 
+Schedule::command('pins:collapse-duplicate-events')
+    ->dailyAt('11:00')
+    ->timezone('Europe/Sofia')
+    ->withoutOverlapping(30)
+    ->appendOutputTo(storage_path('logs/duplicate-events.log'));
+
 Schedule::command('pins:promote-started')
     ->everyMinute()
     ->withoutOverlapping();
