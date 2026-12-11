@@ -235,6 +235,7 @@ class FacebookImportTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertSame(0, Pin::query()->where('source', 'facebook')->count());
+        $this->assertFalse(Setting::enabled('import_facebook_enabled'));
     }
 
     public function test_facebook_import_is_not_scheduled(): void
@@ -266,6 +267,7 @@ class FacebookImportTest extends TestCase
     public function test_a_wide_city_import_keeps_events_past_the_day_window(): void
     {
         Storage::fake('public');
+        Setting::put('import_facebook_enabled', '0');
         Http::preventStrayRequests();
         Http::fake(function (Request $request) {
             $url = $request->url();
@@ -312,10 +314,12 @@ class FacebookImportTest extends TestCase
             ]);
         });
 
-        $this->artisan('pins:import-facebook', ['city' => 'stara-zagora', '--wide' => true])
+        $this->artisan('pins:import-facebook', ['city' => 'stara-zagora', '--wide' => true, '--enable' => true])
             ->expectsOutputToContain('EXTRACTED Стара Загора added=4 total=4')
             ->expectsOutputToContain('Upcoming 2, on the map now 0, unassigned 0, skipped 2, hidden 0.')
             ->assertSuccessful();
+
+        $this->assertFalse(Setting::enabled('import_facebook_enabled'));
 
         $this->assertNotNull(Pin::query()->where('external_id', '17201')->first());
         $this->assertNotNull(Pin::query()->where('external_id', '17202')->first());

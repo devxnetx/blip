@@ -2,6 +2,14 @@ name: Import Facebook events
 
 on:
   workflow_dispatch:
+    inputs:
+      city:
+        description: City slug
+        required: true
+        type: choice
+        options:
+          - stara-zagora
+          - plovdiv
 
 jobs:
   import:
@@ -19,4 +27,4 @@ jobs:
           script: |
             set -eu
             cd /var/www/kostaa
-            sudo -u www-data /usr/bin/php8.4 artisan pins:import-facebook
+            sudo -u www-data /usr/bin/php8.4 artisan pins:import-facebook "${{ inputs.city }}" --wide --enable
