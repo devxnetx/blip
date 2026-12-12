@@ -46,17 +46,17 @@ const CITIES = [
 
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/liberty',
+  style: 'https://tiles.openfreemap.org/styles/dark',
   center: [25.6345, 42.4258],
   zoom: 12.2,
-  pitch: 48,
-  bearing: -14,
-  maxPitch: 75,
+  pitch: 0,
+  bearing: 0,
+  maxPitch: 0,
   minZoom: 3,
   maxZoom: 19,
   attributionControl: true,
 });
-map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'bottom-left');
 let viewTouched = false;
 let placed = false;
 map.on('dragstart', () => {
@@ -769,7 +769,7 @@ function zoomForDelta(latitude, latitudeDelta) {
 function frameMap(west, south, east, north, duration, padding) {
   placed = true;
   map.fitBounds([[west, south], [east, north]], {
-    pitch: Math.max(map.getPitch(), 48),
+    pitch: 0,
     bearing: map.getBearing(),
     maxZoom: 17,
     duration: duration ?? 700,
@@ -2837,7 +2837,7 @@ function showFoundPin(pin) {
       map.easeTo({
         center: [longitude, latitude],
         zoom: zoomForDelta(latitude, LINK_DELTA),
-        pitch: Math.max(map.getPitch(), 48),
+        pitch: 0,
         duration: 700,
       });
     }
@@ -3626,7 +3626,7 @@ function placeLinkedPin(pin) {
     map.jumpTo({
       center: [longitude, latitude],
       zoom,
-      pitch: Math.max(map.getPitch(), 48),
+      pitch: 0,
       bearing: map.getBearing(),
       padding: linkedViewPadding(),
     });
@@ -3914,7 +3914,7 @@ if (relocateBox && openRelocate) {
       center: [longitude, latitude],
       zoom: 16,
       padding,
-      pitch: Math.max(map.getPitch(), 48),
+      pitch: 0,
       bearing: map.getBearing(),
       duration: 1100,
     });
