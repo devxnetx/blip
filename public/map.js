@@ -65,14 +65,68 @@ function softenGreyMap() {
     }
   };
   paint('background', 'background-color', 'rgb(222, 223, 220)');
-  paint('park', 'fill-color', 'rgb(206, 212, 206)');
+  paint('park', 'fill-color', 'rgb(176, 204, 168)');
+  paint('park', 'fill-opacity', 0.85);
   paint('water', 'fill-color', 'rgb(176, 186, 190)');
   paint('landuse_residential', 'fill-color', 'rgb(214, 214, 210)');
-  paint('landcover_wood', 'fill-color', 'rgb(198, 204, 198)');
+  paint('landcover_wood', 'fill-color', 'rgb(186, 200, 178)');
   paint('building', 'fill-color', 'rgb(208, 208, 204)');
   paint('building', 'fill-outline-color', 'rgb(190, 190, 186)');
   paint('road_area_pier', 'fill-color', 'rgb(222, 223, 220)');
   paint('road_pier', 'line-color', 'rgb(222, 223, 220)');
+
+  if (!map.getLayer('landcover_grass')) {
+    map.addLayer({
+      id: 'landcover_grass',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'grass'],
+      paint: {
+        'fill-color': 'rgb(186, 206, 174)',
+        'fill-opacity': 0.55,
+      },
+    }, map.getLayer('building') ? 'building' : undefined);
+  }
+
+  const place = {
+    'icon-image': ['match', ['get', 'subclass'], ['florist', 'furniture'], ['get', 'subclass'], ['get', 'class']],
+    'text-anchor': 'top',
+    'text-field': ['coalesce', ['get', 'name'], ['get', 'name:latin'], ['get', 'name_en']],
+    'text-font': ['Noto Sans Regular'],
+    'text-max-width': 9,
+    'text-offset': [0, 0.6],
+    'text-size': 12,
+    'icon-size': 0.85,
+  };
+  const placePaint = {
+    'text-color': '#4a4a46',
+    'text-halo-color': '#f4f4f0',
+    'text-halo-width': 1.2,
+  };
+  [
+    ['poi_r1', 14, 1, 7],
+    ['poi_r7', 15, 7, 20],
+    ['poi_r20', 16, 20, 100],
+  ].forEach(([id, zoom, from, to]) => {
+    if (map.getLayer(id)) {
+      return;
+    }
+    map.addLayer({
+      id,
+      type: 'symbol',
+      source: 'openmaptiles',
+      'source-layer': 'poi',
+      minzoom: zoom,
+      filter: ['all',
+        ['match', ['geometry-type'], ['MultiPoint', 'Point'], true, false],
+        ['>=', ['get', 'rank'], from],
+        ['<', ['get', 'rank'], to],
+      ],
+      layout: place,
+      paint: placePaint,
+    });
+  });
 }
 map.on('style.load', softenGreyMap);
 let viewTouched = false;
