@@ -46,7 +46,7 @@ const CITIES = [
 
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/dark',
+  style: 'https://tiles.openfreemap.org/styles/positron',
   center: [25.6345, 42.4258],
   zoom: 12.2,
   pitch: 0,
