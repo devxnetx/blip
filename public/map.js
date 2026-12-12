@@ -57,6 +57,24 @@ const map = new maplibregl.Map({
   attributionControl: true,
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'bottom-left');
+
+function softenGreyMap() {
+  const paint = (id, prop, value) => {
+    if (map.getLayer(id)) {
+      map.setPaintProperty(id, prop, value);
+    }
+  };
+  paint('background', 'background-color', 'rgb(222, 223, 220)');
+  paint('park', 'fill-color', 'rgb(206, 212, 206)');
+  paint('water', 'fill-color', 'rgb(176, 186, 190)');
+  paint('landuse_residential', 'fill-color', 'rgb(214, 214, 210)');
+  paint('landcover_wood', 'fill-color', 'rgb(198, 204, 198)');
+  paint('building', 'fill-color', 'rgb(208, 208, 204)');
+  paint('building', 'fill-outline-color', 'rgb(190, 190, 186)');
+  paint('road_area_pier', 'fill-color', 'rgb(222, 223, 220)');
+  paint('road_pier', 'line-color', 'rgb(222, 223, 220)');
+}
+map.on('style.load', softenGreyMap);
 let viewTouched = false;
 let placed = false;
 map.on('dragstart', () => {
