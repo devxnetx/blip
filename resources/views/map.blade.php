@@ -68,15 +68,16 @@
             align-items: flex-start;
             gap: 8px;
             max-width: 240px;
-            background: var(--ink);
-            color: var(--card);
+            background: #fff;
+            color: var(--ink);
             border-radius: 14px;
             padding: 8px;
+            box-shadow: 0 6px 16px rgba(28, 27, 25, 0.28);
         }
 
         .bubble-card.is-selected .bubble {
             position: relative;
-            box-shadow: 0 0 0 1.5px #ff8a3d, 0 0 8px 1px rgba(255, 106, 26, 0.7);
+            box-shadow: 0 6px 16px rgba(28, 27, 25, 0.28), 0 0 0 1.5px #ff8a3d, 0 0 8px 1px rgba(255, 106, 26, 0.7);
         }
 
         .pin-spark {
@@ -96,7 +97,7 @@
             border-radius: 10px;
             object-fit: cover;
             display: block;
-            background: #3a3834;
+            background: #efece6;
         }
 
         .bubble .meta {
@@ -130,7 +131,7 @@
             flex: none;
             margin: 0;
             padding: 0;
-            color: #cfcabe;
+            color: #5e5a54;
             font-size: 11px;
             font-style: normal;
             font-weight: 600;
@@ -138,7 +139,7 @@
         }
 
         .bubble small.soon,
-        .bubble small.pair i.soon { color: #ff5c5c; }
+        .bubble small.pair i.soon { color: #dc2626; }
 
         @media (min-width: 801px) {
             .bubble small.pair {
@@ -162,7 +163,7 @@
             .bubble small.pair i + i::before {
                 content: "·";
                 margin-right: 4px;
-                color: #cfcabe;
+                color: #8a847a;
             }
 
             .bubble.club-bubble small.pair i + i::before { color: var(--muted); }
@@ -179,8 +180,51 @@
             height: 0;
             border-left: 7px solid transparent;
             border-right: 7px solid transparent;
-            border-top: 8px solid var(--ink);
+            border-top: 8px solid #fff;
+            filter: drop-shadow(0 2px 1px rgba(28, 27, 25, 0.28));
         }
+
+        .fan {
+            position: relative;
+            width: 64px;
+            height: 58px;
+            cursor: pointer;
+        }
+
+        .fan .card {
+            position: absolute;
+            width: 40px;
+            height: 48px;
+            border: 2px solid #fff;
+            border-radius: 3px;
+            background: #fff;
+            box-shadow: 0 3px 8px rgba(28, 27, 25, 0.32);
+            overflow: hidden;
+        }
+
+        .fan img,
+        .fan .blank {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .fan .blank {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ink);
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .fan-1 .card { left: 12px; top: 4px; }
+        .fan-2 .card:nth-child(1) { left: 4px; top: 6px; z-index: 2; transform: rotate(-7deg); }
+        .fan-2 .card:nth-child(2) { left: 18px; top: 4px; z-index: 1; transform: rotate(6deg); }
+        .fan-3 .card:nth-child(1) { left: 0; top: 6px; z-index: 3; transform: rotate(-8deg); }
+        .fan-3 .card:nth-child(2) { left: 12px; top: 2px; z-index: 2; transform: rotate(-1deg); }
+        .fan-3 .card:nth-child(3) { left: 22px; top: 6px; z-index: 1; transform: rotate(8deg); }
 
         .count {
             height: 46px;
@@ -399,10 +443,10 @@
             gap: 4px;
             height: 40px;
             padding: 0 8px;
-            border: 2px solid var(--card);
+            border: 2px solid #fff;
             border-radius: 20px;
-            background: var(--ink);
-            color: var(--card);
+            background: #fff;
+            color: var(--ink);
             font: inherit;
             font-weight: 700;
             cursor: pointer;

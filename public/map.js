@@ -722,9 +722,26 @@ function groupPins(rows, region, openId) {
       longitude: lngs.reduce((sum, value) => sum + value, 0) / members.length,
       latitudeSpan: Math.max(...lats) - Math.min(...lats),
       longitudeSpan: Math.max(...lngs) - Math.min(...lngs),
+      pins: members,
     });
   });
   return { clusters, singles };
+}
+
+function fanHtml(pins) {
+  const rows = Array.isArray(pins) ? pins : [];
+  const photos = rows.filter((pin) => safeUrl(pin.image_url));
+  const plain = rows.filter((pin) => !safeUrl(pin.image_url));
+  const chosen = [...photos, ...plain].slice(0, 3);
+  const cards = chosen.map((pin) => {
+    const url = safeUrl(pin.image_url);
+    if (url) {
+      return `<span class="card"><img src="${url}" alt=""></span>`;
+    }
+    const letter = escapeHtml(Array.from(String(pin.message || pin.name || '').trim())[0] || '·');
+    return `<span class="card"><span class="blank">${letter}</span></span>`;
+  }).join('');
+  return `<div class="fan fan-${Math.max(1, Math.min(chosen.length, 3))}">${cards}</div>`;
 }
 
 function zoomRegion(region, cluster) {
@@ -1010,14 +1027,14 @@ function drawMarkers() {
   const items = groupPins(shownPins(), currentRegion());
 
   items.clusters.forEach((cluster) => {
-    const width = Math.max(46, 16 + String(cluster.count).length * 12);
     const element = markerElement(
-      `<div class="count" style="width:${width}px">(${cluster.count})</div>`,
+      fanHtml(cluster.pins),
       () => showBounds(zoomRegion(currentRegion(), cluster)),
     );
     const marker = new maplibregl.Marker({ element, anchor: 'center' })
       .setLngLat([cluster.longitude, cluster.latitude])
       .addTo(map);
+    marker.getElement().style.zIndex = '700';
     markers.push(marker);
   });
 
