@@ -192,6 +192,10 @@
             cursor: pointer;
         }
 
+        .fan-stack.is-arriving {
+            opacity: 0;
+        }
+
         .fan {
             position: relative;
             width: 64px;

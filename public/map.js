@@ -161,6 +161,9 @@ const replyText = document.getElementById('reply-text');
 
 let pins = [];
 let markers = [];
+let pinSpot = new Map();
+let slideGen = 0;
+const SLIDE_MS = 220;
 let selected = null;
 const phoneLayout = window.matchMedia('(max-width: 800px)').matches;
 // Clubs stay off until the Клубове buttons are back. The saved choice was:
@@ -804,7 +807,7 @@ function fanTitle(pin) {
   return String(pin.message || pin.name || '').trim() || '·';
 }
 
-function fanHtml(pins) {
+function fanHtml(pins, arriving) {
   const rows = Array.isArray(pins) ? pins : [];
   const photos = rows.filter((pin) => safeUrl(pin.image_url));
   const plain = rows.filter((pin) => !safeUrl(pin.image_url));
@@ -821,7 +824,87 @@ function fanHtml(pins) {
   const hidden = rows.length - chosen.length;
   const more = hidden > 0 ? `<small class="fan-more">покажи още ${hidden}</small>` : '';
   const count = Math.max(1, Math.min(chosen.length, 3));
-  return `<div class="fan-stack"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div></div>`;
+  const arrive = arriving ? ' is-arriving' : '';
+  return `<div class="fan-stack${arrive}"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div></div>`;
+}
+
+function pinBubbleHtml(pin) {
+  const kind = categoryLabel(pin.category);
+  const when = bubbleWhen(pin);
+  const image = safeUrl(pin.image_url)
+    ? `<img src="${safeUrl(pin.image_url)}" alt="">`
+    : '';
+  const kindHtml = kind ? `<i class="kind">${escapeHtml(kind)}</i>` : '';
+  const whenHtml = when ? `<i class="when${timeHot(pin) ? ' soon' : ''}">${escapeHtml(when)}</i>` : '';
+  const tailClass = pin.tail === 'right' || pin.tail === 'left' ? ` tail-${pin.tail}` : '';
+  const selectedClass = selected && selected.id === pin.id ? ' is-selected' : '';
+  return `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${kindHtml || whenHtml ? `<small class="pair">${kindHtml}${whenHtml}</small>` : ''}</div></div><div class="tail"></div></div></div>`;
+}
+
+function rememberPinSpots(items) {
+  const next = new Map();
+  items.singles.forEach((pin) => {
+    next.set(pin.id, [pin.longitude, pin.latitude]);
+  });
+  items.clusters.forEach((cluster) => {
+    const spot = [cluster.longitude, cluster.latitude];
+    cluster.pins.forEach((pin) => next.set(pin.id, spot));
+  });
+  return next;
+}
+
+function spotMoved(from, to) {
+  return Math.abs(from[0] - to[0]) > 0.00002 || Math.abs(from[1] - to[1]) > 0.00002;
+}
+
+function spotNear(from, to) {
+  const region = currentRegion();
+  const limit = Math.max(region && region.latitudeDelta ? region.latitudeDelta : 0, region && region.longitudeDelta ? region.longitudeDelta : 0, 0.02);
+  return Math.abs(from[0] - to[0]) < limit && Math.abs(from[1] - to[1]) < limit;
+}
+
+function runSlides(gen, jobs) {
+  const start = performance.now();
+  const step = (now) => {
+    if (gen !== slideGen) {
+      return;
+    }
+    const t = Math.min(1, (now - start) / SLIDE_MS);
+    const eased = 1 - (1 - t) ** 3;
+    jobs.forEach((job) => {
+      const element = job.marker.getElement();
+      if (!element || !element.isConnected) {
+        return;
+      }
+      job.marker.setLngLat([
+        job.from[0] + (job.to[0] - job.from[0]) * eased,
+        job.from[1] + (job.to[1] - job.from[1]) * eased,
+      ]);
+    });
+    if (t < 1) {
+      requestAnimationFrame(step);
+      return;
+    }
+    const fans = new Set();
+    jobs.forEach((job) => {
+      if (!job.ghost) {
+        return;
+      }
+      job.marker.remove();
+      markers = markers.filter((marker) => marker !== job.marker);
+      if (job.fan) {
+        fans.add(job.fan);
+      }
+    });
+    fans.forEach((fan) => {
+      const stack = fan.querySelector('.is-arriving');
+      if (stack) {
+        stack.classList.remove('is-arriving');
+      }
+      fan.style.pointerEvents = '';
+    });
+  };
+  requestAnimationFrame(step);
 }
 
 function zoomRegion(region, cluster) {
@@ -1102,34 +1185,59 @@ function startPinSpark(bubble) {
 
 function drawMarkers() {
   stopPinSpark();
+  slideGen += 1;
+  const gen = slideGen;
   markers.forEach((marker) => marker.remove());
   markers = [];
+  const previous = pinSpot;
   const items = groupPins(shownPins(), currentRegion());
+  const canSlide = previous.size > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const jobs = [];
 
   items.clusters.forEach((cluster) => {
+    const center = [cluster.longitude, cluster.latitude];
+    const incoming = canSlide && cluster.pins.some((pin) => {
+      const from = previous.get(pin.id);
+      return from && spotMoved(from, center) && spotNear(from, center);
+    });
     const element = markerElement(
-      fanHtml(cluster.pins),
+      fanHtml(cluster.pins, incoming),
       () => showBounds(zoomRegion(currentRegion(), cluster)),
     );
+    if (incoming) {
+      element.style.pointerEvents = 'none';
+    }
     const marker = new maplibregl.Marker({ element, anchor: 'center' })
-      .setLngLat([cluster.longitude, cluster.latitude])
+      .setLngLat(center)
       .addTo(map);
     marker.getElement().style.zIndex = '700';
     markers.push(marker);
+    if (!incoming) {
+      return;
+    }
+    cluster.pins.forEach((pin) => {
+      const from = previous.get(pin.id);
+      if (!from || !spotMoved(from, center) || !spotNear(from, center)) {
+        return;
+      }
+      const ghost = markerElement(pinBubbleHtml(pin), () => {});
+      ghost.style.pointerEvents = 'none';
+      const ghostMarker = new maplibregl.Marker({ element: ghost, anchor: 'bottom' })
+        .setLngLat(from)
+        .addTo(map);
+      ghostMarker.getElement().style.zIndex = '900';
+      fitBubblePhoto(ghost);
+      markers.push(ghostMarker);
+      jobs.push({ marker: ghostMarker, from, to: center, ghost: true, fan: element });
+    });
   });
 
   items.singles.forEach((pin) => {
-    const kind = categoryLabel(pin.category);
-    const when = bubbleWhen(pin);
-    const image = safeUrl(pin.image_url)
-      ? `<img src="${safeUrl(pin.image_url)}" alt="">`
-      : '';
-    const kindHtml = kind ? `<i class="kind">${escapeHtml(kind)}</i>` : '';
-    const whenHtml = when ? `<i class="when${timeHot(pin) ? ' soon' : ''}">${escapeHtml(when)}</i>` : '';
-    const tailClass = pin.tail === 'right' || pin.tail === 'left' ? ` tail-${pin.tail}` : '';
-    const selectedClass = selected && selected.id === pin.id ? ' is-selected' : '';
+    const to = [pin.longitude, pin.latitude];
+    const from = previous.get(pin.id);
+    const slide = canSlide && from && spotMoved(from, to) && spotNear(from, to);
     const element = markerElement(
-      `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${kindHtml || whenHtml ? `<small class="pair">${kindHtml}${whenHtml}</small>` : ''}</div></div><div class="tail"></div></div></div>`,
+      pinBubbleHtml(pin),
       () => {
         const region = currentRegion();
         const close = region && region.latitudeDelta <= REVEAL_DELTA;
@@ -1144,7 +1252,7 @@ function drawMarkers() {
       anchor: 'bottom',
       offset: [pin.stackX || 0, -(pin.stackY || 0)],
     })
-      .setLngLat([pin.longitude, pin.latitude])
+      .setLngLat(slide ? from : to)
       .addTo(map);
     fitBubblePhoto(element);
     const sparked = selected && selected.id === pin.id;
@@ -1153,7 +1261,14 @@ function drawMarkers() {
       startPinSpark(element.querySelector('.bubble'));
     }
     markers.push(marker);
+    if (slide) {
+      jobs.push({ marker, from, to, ghost: false });
+    }
   });
+  pinSpot = rememberPinSpots(items);
+  if (jobs.length) {
+    runSlides(gen, jobs);
+  }
   drawEdges();
   syncTour();
 }
