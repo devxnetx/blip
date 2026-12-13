@@ -800,6 +800,10 @@ function groupPins(rows, region, openId) {
   return { clusters, singles };
 }
 
+function fanTitle(pin) {
+  return String(pin.message || pin.name || '').trim() || '·';
+}
+
 function fanHtml(pins) {
   const rows = Array.isArray(pins) ? pins : [];
   const photos = rows.filter((pin) => safeUrl(pin.image_url));
@@ -810,10 +814,14 @@ function fanHtml(pins) {
     if (url) {
       return `<span class="card"><img src="${url}" alt=""></span>`;
     }
-    const letter = escapeHtml(Array.from(String(pin.message || pin.name || '').trim())[0] || '·');
+    const letter = escapeHtml(Array.from(fanTitle(pin))[0] || '·');
     return `<span class="card"><span class="blank">${letter}</span></span>`;
   }).join('');
-  return `<div class="fan fan-${Math.max(1, Math.min(chosen.length, 3))}">${cards}</div>`;
+  const names = chosen.slice(0, 2).map((pin) => `<span class="fan-name">${escapeHtml(fanTitle(pin))}</span>`).join('');
+  const hidden = rows.length - chosen.length;
+  const more = hidden > 0 ? `<small class="fan-more">покажи още ${hidden}</small>` : '';
+  const count = Math.max(1, Math.min(chosen.length, 3));
+  return `<div class="fan-stack"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div></div>`;
 }
 
 function zoomRegion(region, cluster) {

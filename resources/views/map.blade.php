@@ -171,7 +171,8 @@
 
         .maplibregl-map,
         .bubble,
-        .count {
+        .count,
+        .fan-stack {
             font-family: "Sofia Sans", sans-serif;
         }
 
@@ -184,11 +185,61 @@
             filter: drop-shadow(0 2px 1px rgba(28, 27, 25, 0.28));
         }
 
-        .fan {
+        .fan-stack {
             position: relative;
             width: 64px;
             height: 58px;
             cursor: pointer;
+        }
+
+        .fan {
+            position: relative;
+            width: 64px;
+            height: 58px;
+        }
+
+        .fan-caption {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 50%;
+            width: 156px;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            padding: 4px 6px;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 3px 8px rgba(28, 27, 25, 0.28);
+        }
+
+        .fan-names {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .fan-name {
+            display: block;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            color: #1c1b19;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 14px;
+            text-align: center;
+        }
+
+        .fan-more {
+            display: block;
+            margin: 0;
+            color: #5e5a54;
+            font-size: 10px;
+            font-style: normal;
+            font-weight: 600;
+            line-height: 13px;
+            text-align: center;
         }
 
         .fan .card {
