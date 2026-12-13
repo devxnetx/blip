@@ -48,10 +48,6 @@ class PinPageController extends Controller
             abort(404);
         }
 
-        if ($redirect = $this->phoneRedirect($request, $found)) {
-            return $redirect;
-        }
-
         $current = '/'.$request->path();
 
         if ($current !== $path) {
@@ -95,13 +91,13 @@ class PinPageController extends Controller
         return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
-    private function phoneRedirect(Request $request, ?Pin $pin = null): ?RedirectResponse
+    private function phoneRedirect(Request $request): ?RedirectResponse
     {
         if (! Phone::is($request->userAgent())) {
             return null;
         }
 
-        return redirect()->route('map', $pin ? ['pin' => $pin->id] : []);
+        return redirect()->route('map');
     }
 
     /**

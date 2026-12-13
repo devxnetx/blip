@@ -117,7 +117,7 @@
             background: var(--ink);
             color: #f6f4ef;
             border-radius: 14px;
-            padding: 8px;
+            padding: 4px;
         }
 
         .bubble img {

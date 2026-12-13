@@ -149,7 +149,7 @@ class PinPageTest extends TestCase
             ->assertDontSee('"@type": "Event"', false);
     }
 
-    public function test_a_phone_is_sent_to_the_map_and_does_not_see_the_pins_button(): void
+    public function test_a_phone_keeps_the_event_page_and_skips_the_pin_board(): void
     {
         $here = $this->pin('Концерт на площада', 42.4258, 25.6345);
         $path = PinPage::path($here);
@@ -159,7 +159,14 @@ class PinPageTest extends TestCase
 
         $this->get('/pins', ['User-Agent' => $iphone])->assertRedirect(route('map'));
         $this->get('/pins/stara-zagora', ['User-Agent' => $iphone])->assertRedirect(route('map'));
-        $this->get($path, ['User-Agent' => $android])->assertRedirect(route('map', ['pin' => $here->id]));
+        $this->get($path, ['User-Agent' => $android])
+            ->assertOk()
+            ->assertSee('Концерт на площада')
+            ->assertSee('Отвори в картата')
+            ->assertSee('id="nav-burger"', false)
+            ->assertSee('id="site-menu"', false)
+            ->assertSee('position: sticky', false)
+            ->assertDontSee('href="'.route('pins').'"', false);
         $this->get($path, ['User-Agent' => $googlebot])->assertOk();
 
         $this->get('/', ['User-Agent' => $iphone])

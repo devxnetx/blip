@@ -71,7 +71,7 @@
             background: #fff;
             color: var(--ink);
             border-radius: 14px;
-            padding: 8px;
+            padding: 4px;
             box-shadow: 0 6px 16px rgba(28, 27, 25, 0.28);
         }
 

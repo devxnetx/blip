@@ -61,15 +61,19 @@
         }
 
         .site-nav {
-            display: flex;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
             align-items: center;
-            justify-content: space-between;
-            gap: 16px;
+            column-gap: 16px;
             min-height: 64px;
             padding: 10px 22px;
             border-bottom: 1px solid var(--line);
             background: var(--card);
         }
+
+        .nav-menu { display: contents; }
+
+        .nav-tools { display: none; }
 
         .brand-side {
             display: flex;
@@ -104,7 +108,9 @@
 
         .links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
-        .links-place { margin-left: 4px; }
+        .links-place { grid-column: 2; justify-self: start; }
+
+        .nav-menu > .links:last-child { grid-column: 3; justify-self: end; }
 
         .links a {
             display: inline-flex;
@@ -133,6 +139,55 @@
         }
 
         .links-place a.discord-link:hover { background: rgba(88, 101, 242, 0.24); }
+
+        .nav-tools .map-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            color: var(--pin);
+            background: rgba(194, 65, 12, 0.14);
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .nav-tools .map-link:hover { background: rgba(194, 65, 12, 0.24); }
+
+        .nav-tools .map-link.is-on { background: var(--ink); color: var(--card); }
+
+        .nav-burger {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 0;
+            border-radius: 12px;
+            background: transparent;
+            color: var(--ink);
+            cursor: pointer;
+        }
+
+        .nav-burger span,
+        .nav-burger span::before,
+        .nav-burger span::after {
+            content: "";
+            position: absolute;
+            left: 11px;
+            width: 18px;
+            height: 2px;
+            border-radius: 1px;
+            background: currentColor;
+        }
+
+        .nav-burger span { top: 19px; }
+        .nav-burger span::before { top: -6px; }
+        .nav-burger span::after { top: 6px; }
+
+        .site-nav.is-open .nav-burger span { background: transparent; }
+        .site-nav.is-open .nav-burger span::before { top: 0; transform: rotate(45deg); }
+        .site-nav.is-open .nav-burger span::after { top: 0; transform: rotate(-45deg); }
 
         .theme-switch {
             display: inline-flex;
@@ -305,9 +360,6 @@
         }
 
         @media (max-width: 800px) {
-            .site-nav { align-items: flex-start; flex-wrap: wrap; padding: 12px 14px; }
-            .brand-side, .links { width: 100%; }
-            .links-place { margin-left: 0; }
             main { width: min(760px, calc(100% - 28px)); padding-top: 32px; }
         }
 
@@ -325,6 +377,71 @@
             flex: 1;
             min-height: 0;
             overflow: auto;
+        }
+
+        @media (max-width: 800px) {
+            .site-nav {
+                position: sticky;
+                top: 0;
+                z-index: 30;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 8px 10px;
+                padding: 8px 12px;
+            }
+
+            .brand-side { gap: 10px; }
+
+            .brand span {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
+
+            .nav-tools {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                margin-left: auto;
+            }
+
+            .nav-menu {
+                display: none;
+                flex-basis: 100%;
+                flex-direction: column;
+                gap: 2px;
+                margin: 4px 0 0;
+                padding: 8px 0 2px;
+                border-top: 1px solid var(--line);
+            }
+
+            .site-nav.is-open .nav-menu { display: flex; }
+
+            .nav-menu .links {
+                width: 100%;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 2px;
+            }
+
+            .nav-menu .map-link { display: none; }
+
+            .nav-menu .links a { border-radius: 12px; }
+
+            body.is-wide {
+                height: auto;
+                display: block;
+                overflow: visible;
+            }
+
+            main.is-wide { overflow: visible; }
         }
 
         .admin-scrim {
@@ -491,6 +608,29 @@
                 paint(dark);
                 try { localStorage.setItem('kostaa-theme', dark ? 'dark' : 'light'); } catch (e) {}
             });
+            var nav = document.getElementById('site-nav');
+            var burger = document.getElementById('nav-burger');
+            var menu = document.getElementById('site-menu');
+            if (nav && burger && menu) {
+                function setNav(open) {
+                    nav.classList.toggle('is-open', open);
+                    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    burger.setAttribute('aria-label', open ? 'Затвори' : 'Меню');
+                }
+                burger.addEventListener('click', function () {
+                    setNav(!nav.classList.contains('is-open'));
+                });
+                document.addEventListener('click', function (event) {
+                    if (!nav.classList.contains('is-open') || nav.contains(event.target)) return;
+                    setNav(false);
+                });
+                document.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape') setNav(false);
+                });
+                menu.addEventListener('click', function (event) {
+                    if (event.target.closest('a')) setNav(false);
+                });
+            }
         })();
     </script>
 </body>

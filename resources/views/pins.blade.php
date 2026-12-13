@@ -212,7 +212,7 @@
             background: #1c1b19;
             color: #f6f4ef;
             border-radius: 14px;
-            padding: 8px;
+            padding: 4px;
             box-shadow: 0 8px 18px rgba(28, 27, 25, 0.28);
         }
         .bubble img {
@@ -262,6 +262,29 @@
             border-left: 7px solid transparent;
             border-right: 7px solid transparent;
             border-top: 8px solid #1c1b19;
+        }
+
+        @media (max-width: 800px) {
+            .board {
+                display: block;
+                width: 100%;
+                height: auto;
+                min-width: 0;
+            }
+
+            .board > .col:nth-child(1),
+            .board > .col:nth-child(2),
+            .board > .map-col { display: none; }
+
+            .board > .col:nth-child(3) {
+                display: block;
+                height: auto;
+                overflow: visible;
+                border-right: 0;
+            }
+
+            .pin-open { display: block; overflow: visible; }
+            .pin-body { overflow: visible; }
         }
     </style>
     @if ($jsonLd)
@@ -561,7 +584,7 @@
         }
 
         const spot = document.getElementById('pin-map');
-        if (spot) {
+        if (spot && !window.matchMedia('(max-width: 800px)').matches) {
         const latitude = Number(spot.dataset.lat);
         const longitude = Number(spot.dataset.lng);
         const marked = spot.dataset.marked === '1';
