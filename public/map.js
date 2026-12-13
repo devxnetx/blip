@@ -736,6 +736,112 @@ function sameSpot(a, b) {
     && Math.abs(a.longitude - b.longitude) < 0.00015;
 }
 
+const BUBBLE_W = 240;
+const OVERLAP_PAD = 8;
+
+function screenPoint(pin, region) {
+  const ready = map && typeof map.project === 'function' && (!map.isStyleLoaded || map.isStyleLoaded());
+  if (ready) {
+    const point = map.project([pin.longitude, pin.latitude]);
+    if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
+      return point;
+    }
+  }
+  const canvas = map && map.getCanvas ? map.getCanvas() : null;
+  const width = canvas ? canvas.clientWidth : 800;
+  const height = canvas ? canvas.clientHeight : 600;
+  const lngDelta = region.longitudeDelta || region.latitudeDelta;
+  return {
+    x: ((pin.longitude - region.longitude) / lngDelta) * width,
+    y: ((region.latitude - pin.latitude) / region.latitudeDelta) * height,
+  };
+}
+
+function bubbleRect(pin, point) {
+  const height = Math.max(pinStackHeight(pin), 64);
+  return {
+    left: point.x - BUBBLE_W / 2,
+    right: point.x + BUBBLE_W / 2,
+    top: point.y - height,
+    bottom: point.y,
+  };
+}
+
+function rectsOverlap(left, right) {
+  return left.left - OVERLAP_PAD < right.right
+    && left.right + OVERLAP_PAD > right.left
+    && left.top - OVERLAP_PAD < right.bottom
+    && left.bottom + OVERLAP_PAD > right.top;
+}
+
+function overlapGroups(entries) {
+  const cell = 240;
+  const buckets = new Map();
+  entries.forEach((entry, index) => {
+    const key = `${Math.floor(entry.rect.left / cell)}:${Math.floor(entry.rect.top / cell)}`;
+    const list = buckets.get(key);
+    if (list) {
+      list.push(index);
+    } else {
+      buckets.set(key, [index]);
+    }
+  });
+
+  const parent = entries.map((_, index) => index);
+  const find = (index) => {
+    let root = index;
+    while (parent[root] !== root) {
+      root = parent[root];
+    }
+    while (parent[index] !== root) {
+      const next = parent[index];
+      parent[index] = root;
+      index = next;
+    }
+    return root;
+  };
+  const unite = (left, right) => {
+    const a = find(left);
+    const b = find(right);
+    if (a !== b) {
+      parent[b] = a;
+    }
+  };
+
+  entries.forEach((entry, index) => {
+    const cx = Math.floor(entry.rect.left / cell);
+    const cy = Math.floor(entry.rect.top / cell);
+    for (let x = cx - 1; x <= cx + 1; x += 1) {
+      for (let y = cy - 1; y <= cy + 1; y += 1) {
+        const list = buckets.get(`${x}:${y}`);
+        if (!list) {
+          continue;
+        }
+        list.forEach((other) => {
+          if (other <= index) {
+            return;
+          }
+          if (rectsOverlap(entry.rect, entries[other].rect)) {
+            unite(index, other);
+          }
+        });
+      }
+    }
+  });
+
+  const groups = new Map();
+  entries.forEach((entry, index) => {
+    const root = find(index);
+    const group = groups.get(root);
+    if (group) {
+      group.push(entry.pin);
+    } else {
+      groups.set(root, [entry.pin]);
+    }
+  });
+  return [...groups.values()];
+}
+
 function groupPins(rows, region, openId) {
   if (!rows.length || !region || !region.latitudeDelta) {
     return { clusters: [], singles: [] };
@@ -757,22 +863,15 @@ function groupPins(rows, region, openId) {
     return { clusters: [], singles: groups.flatMap((group) => placeGroup(group.pins)) };
   }
 
-  const latCell = region.latitudeDelta / 7;
-  const lngCell = (region.longitudeDelta || region.latitudeDelta) / 7;
-  const cells = new Map();
-  rows.forEach((pin) => {
-    const key = `${Math.floor(pin.latitude / latCell)}:${Math.floor(pin.longitude / lngCell)}`;
-    const group = cells.get(key);
-    if (group) {
-      group.push(pin);
-    } else {
-      cells.set(key, [pin]);
-    }
-  });
-
+  // Screen overlap depends on zoom, not on where the map was dragged.
+  // Panning shifts every card by the same pixels, so the groups stay put.
+  const groups = overlapGroups(rows.map((pin) => ({
+    pin,
+    rect: bubbleRect(pin, screenPoint(pin, region)),
+  })));
   const clusters = [];
   const singles = [];
-  cells.forEach((group, key) => {
+  groups.forEach((group) => {
     let members = group;
     if (openId) {
       const open = group.find((pin) => pin.id === openId);
@@ -791,7 +890,7 @@ function groupPins(rows, region, openId) {
     const lats = members.map((pin) => pin.latitude);
     const lngs = members.map((pin) => pin.longitude);
     clusters.push({
-      id: key,
+      id: members.map((pin) => pin.id).sort((a, b) => a - b).join('-'),
       count: members.length,
       latitude: lats.reduce((sum, value) => sum + value, 0) / members.length,
       longitude: lngs.reduce((sum, value) => sum + value, 0) / members.length,
