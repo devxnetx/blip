@@ -27,6 +27,7 @@ class PartnerApiTest extends TestCase
             ->assertSee('sofiia')
             ->assertSee('Търся')
             ->assertSee('>API</a>', false)
+            ->assertSeeInOrder(['>API</a>', '>Embeds</a>'], false)
             ->assertDontSee('>Начало</a>', false);
     }
 

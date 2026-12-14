@@ -1,0 +1,295 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Throwable;
+
+class EmbedFeed
+{
+    public const MAX_BYTES = 8_000_000;
+
+    public const MAX_ITEMS = 5000;
+
+    public const TTL_SECONDS = 600;
+
+    /**
+     * @return array<string, array{name: string, source: string, transformer: string}>
+     */
+    public static function partners(): array
+    {
+        return [
+            'makaroon' => [
+                'name' => 'Makaroon',
+                'source' => 'https://makaroon.bg/admin/google-map.kzl.php?langid=2',
+                'transformer' => 'makaroon',
+            ],
+        ];
+    }
+
+    /**
+     * @return array{name: string, source: string, transformer: string}|null
+     */
+    public static function partner(string $slug): ?array
+    {
+        return self::partners()[$slug] ?? null;
+    }
+
+    /**
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     */
+    public static function forPartner(string $slug): array
+    {
+        $partner = self::partner($slug);
+        if ($partner === null) {
+            throw new EmbedException('Няма такъв партньор.');
+        }
+
+        return self::cached('embed:partner:'.$slug, fn (): array => self::pull($partner['source'], $partner['transformer']));
+    }
+
+    /**
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     */
+    public static function forUrl(string $url): array
+    {
+        $url = EmbedUrl::publicHttps($url);
+
+        return self::cached('embed:url:'.hash('sha256', $url), fn (): array => self::pull($url, 'standard'));
+    }
+
+    /**
+     * @param  callable(): list<array<string, mixed>>  $load
+     * @return list<array<string, mixed>>
+     */
+    private static function cached(string $key, callable $load): array
+    {
+        $hit = Cache::get($key);
+        if (is_array($hit)) {
+            return $hit;
+        }
+
+        $items = $load();
+        Cache::put($key, $items, self::TTL_SECONDS);
+
+        return $items;
+    }
+
+    /**
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     */
+    public static function pull(string $url, string $transformer): array
+    {
+        $url = EmbedUrl::publicHttps($url);
+
+        try {
+            $response = Http::withOptions([
+                'allow_redirects' => false,
+                'timeout' => 20,
+                'connect_timeout' => 8,
+                'on_headers' => function ($incoming): void {
+                    $length = $incoming->getHeaderLine('Content-Length');
+                    if ($length !== '' && (int) $length > self::MAX_BYTES) {
+                        throw new EmbedException('Файлът е твърде голям.');
+                    }
+                },
+            ])->withHeaders([
+                'Accept' => 'application/json, text/plain, */*',
+                'User-Agent' => 'KostaaEmbed/1.0',
+            ])->get($url);
+        } catch (EmbedException $exception) {
+            throw $exception;
+        } catch (ConnectionException) {
+            throw new EmbedException('Адресът не се отваря.');
+        } catch (Throwable $exception) {
+            $previous = $exception->getPrevious();
+            if ($previous instanceof EmbedException) {
+                throw $previous;
+            }
+            throw new EmbedException('Адресът не се отваря.');
+        }
+
+        if ($response->redirect()) {
+            throw new EmbedException('Адресът не трябва да пренасочва.');
+        }
+
+        if (! $response->successful()) {
+            throw new EmbedException('Адресът не върна данни.');
+        }
+
+        $body = $response->body();
+        if (strlen($body) > self::MAX_BYTES) {
+            throw new EmbedException('Файлът е твърде голям.');
+        }
+
+        $payload = json_decode($body, true);
+        if (! is_array($payload)) {
+            throw new EmbedException('Файлът не е JSON.');
+        }
+
+        $items = $transformer === 'makaroon'
+            ? self::makaroon($payload)
+            : self::standard($payload);
+
+        return array_slice($items, 0, self::MAX_ITEMS);
+    }
+
+    /**
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     */
+    public static function standard(array $payload): array
+    {
+        if (array_key_exists('version', $payload) && (int) $payload['version'] !== 1) {
+            throw new EmbedException('Този JSON е от друга версия.');
+        }
+
+        $rows = array_is_list($payload) ? $payload : ($payload['items'] ?? null);
+        if (! is_array($rows)) {
+            throw new EmbedException('JSON трябва да има списък items.');
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $item = self::standardRow($row);
+            if ($item !== null) {
+                $items[] = $item;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}|null
+     */
+    private static function standardRow(array $row): ?array
+    {
+        $id = trim((string) ($row['id'] ?? ''));
+        $title = self::plain($row['title'] ?? '', 180);
+        if ($id === '' || $title === '' || strlen($id) > 80) {
+            return null;
+        }
+
+        $latitude = self::coordinate($row['latitude'] ?? null, -90, 90);
+        $longitude = self::coordinate($row['longitude'] ?? null, -180, 180);
+        if ($latitude === null || $longitude === null) {
+            return null;
+        }
+
+        $action = $row['call_to_action'] ?? null;
+        $link = null;
+        if (is_array($action)) {
+            $url = self::https($action['url'] ?? null);
+            if ($url !== null) {
+                $label = self::plain($action['label'] ?? '', 40);
+                $link = ['label' => $label !== '' ? $label : 'Отвори', 'url' => $url];
+            }
+        }
+
+        $price = $row['price'] ?? null;
+        if (is_int($price) || is_float($price)) {
+            $price = (string) $price;
+        }
+        $price = is_string($price) ? self::plain($price, 40) : '';
+
+        return [
+            'id' => $id,
+            'title' => $title,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'image' => self::https($row['image'] ?? null),
+            'summary' => self::plain($row['summary'] ?? '', 400),
+            'price' => $price !== '' ? $price : null,
+            'call_to_action' => $link,
+        ];
+    }
+
+    /**
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     */
+    public static function makaroon(array $payload): array
+    {
+        $rows = array_is_list($payload) ? $payload : [];
+        $items = [];
+
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $id = trim((string) ($row['product_id'] ?? ''));
+            $title = self::plain($row['name'] ?? '', 180);
+            $latitude = self::coordinate($row['latitude'] ?? null, -90, 90);
+            $longitude = self::coordinate($row['longitude'] ?? null, -180, 180);
+            if ($id === '' || $title === '' || $latitude === null || $longitude === null) {
+                continue;
+            }
+
+            $path = trim((string) ($row['seo_url'] ?? ''));
+            $url = null;
+            if ($path !== '') {
+                $url = str_starts_with($path, 'https://')
+                    ? self::https($path)
+                    : self::https('https://makaroon.bg/'.ltrim($path, '/'));
+            }
+
+            $price = $row['price'] ?? null;
+            $shown = null;
+            if (is_numeric($price)) {
+                $shown = number_format((float) $price, 2, '.', '').' €';
+            }
+
+            $items[] = [
+                'id' => $id,
+                'title' => $title,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'image' => self::https($row['image'] ?? null),
+                'summary' => self::plain($row['meta_description'] ?? '', 400),
+                'price' => $shown,
+                'call_to_action' => $url === null ? null : ['label' => 'Купи', 'url' => $url],
+            ];
+        }
+
+        return $items;
+    }
+
+    private static function plain(mixed $value, int $limit): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $value)) ?? '');
+        if ($text === '') {
+            return '';
+        }
+
+        return mb_substr($text, 0, $limit);
+    }
+
+    private static function coordinate(mixed $value, float $min, float $max): ?float
+    {
+        if (! is_numeric($value)) {
+            return null;
+        }
+        $number = (float) $value;
+
+        return $number >= $min && $number <= $max ? $number : null;
+    }
+
+    private static function https(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $url = trim($value);
+        $parts = parse_url($url);
+        if (! is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || ! isset($parts['host']) || isset($parts['user'])) {
+            return null;
+        }
+
+        return $url;
+    }
+}

@@ -4,6 +4,7 @@
     <symbol id="nav-media" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
     <symbol id="nav-karta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
     <symbol id="nav-api" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/><line x1="14" y1="6" x2="10" y2="18"/></symbol>
+    <symbol id="nav-embed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></symbol>
     <symbol id="nav-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
     <symbol id="nav-changelog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
     <symbol id="nav-how" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
@@ -36,6 +37,7 @@
             <a class="discord-link" href="https://discord.com/channels/1574875809603133562" target="_blank" rel="noopener noreferrer"><svg class="nav-icon" aria-hidden="true"><use href="#nav-discord"></use></svg>Discord</a>
             <a href="{{ route('changelog') }}" @class(['is-on' => request()->routeIs('changelog')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-changelog"></use></svg>Changelog</a>
             <a href="{{ route('api.docs') }}" @class(['is-on' => request()->routeIs('api.docs')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-api"></use></svg>API</a>
+            <a href="{{ route('embeds') }}" @class(['is-on' => request()->routeIs('embeds')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-embed"></use></svg>Embeds</a>
         </div>
         <div class="links">
             <a href="{{ route('how') }}" @class(['is-on' => request()->routeIs('how')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-how"></use></svg>Как работи</a>

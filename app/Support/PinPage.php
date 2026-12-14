@@ -186,6 +186,7 @@ class PinPage
             ['label' => 'Медиа', 'path' => '/media'],
             ['label' => 'Карта', 'path' => '/sitemap'],
             ['label' => 'API', 'path' => '/api'],
+            ['label' => 'Embeds', 'path' => '/embeds'],
             ['label' => 'Discord', 'path' => 'https://discord.com/channels/1574875809603133562'],
         ];
 

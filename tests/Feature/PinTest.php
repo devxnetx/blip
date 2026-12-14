@@ -157,6 +157,7 @@ class PinTest extends TestCase
             ->assertSee('class="site-nav"', false)
             ->assertSee('class="links links-place"', false)
             ->assertSeeInOrder(['Пинове', 'Картата', 'Discord', 'Changelog', 'Как работи'])
+            ->assertSeeInOrder(['>API</a>', '>Embeds</a>'], false)
             ->assertSee('class="discord-link"', false)
             ->assertSee('https://discord.com/channels/1574875809603133562', false)
             ->assertSee('nav-icon', false)
