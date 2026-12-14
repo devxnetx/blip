@@ -6,6 +6,9 @@ const citiesModal = document.getElementById('cities-modal');
 const mode = root.dataset.mode === 'clusters' ? 'clusters' : 'pins';
 const VENDOR_METERS = 40;
 const CLUSTER_REACH = 32;
+const CITY_SPAN = 0.02;
+const FAR_SPAN = 0.085;
+const FAR_CELL = 1.3;
 const REVEAL_DELTA = 0.012;
 const BUBBLE_W = 240;
 const OVERLAP_PAD = 8;
@@ -51,7 +54,7 @@ const map = new maplibregl.Map({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/positron',
   center: [startCity.longitude, startCity.latitude],
-  zoom: 13.2,
+  zoom: 14.2,
   pitch: 0,
   bearing: 0,
   maxPitch: 0,
@@ -284,6 +287,20 @@ function proximityGroups(entries, reach) {
   return [...groups.values()];
 }
 
+function farGroups(rows, region) {
+  const canvas = map.getCanvas();
+  const cell = Math.min(canvas.clientWidth, canvas.clientHeight) / FAR_CELL;
+  const groups = new Map();
+  rows.forEach((pin) => {
+    const point = screenPoint(pin, region);
+    const key = `${Math.floor(point.x / cell)}:${Math.floor(point.y / cell)}`;
+    const list = groups.get(key);
+    if (list) list.push(pin);
+    else groups.set(key, [pin]);
+  });
+  return [...groups.values()];
+}
+
 function sameSpot(a, b) {
   return Math.abs(a.latitude - b.latitude) < 0.00015
     && Math.abs(a.longitude - b.longitude) < 0.00015;
@@ -416,8 +433,11 @@ function groupPins(rows, region, openId) {
     });
     return { clusters: [], singles: groups.flatMap((group) => placeGroup(group.pins)) };
   }
+  const viewSpan = map.getBounds().getNorth() - map.getBounds().getSouth();
   const groups = mode === 'clusters'
-    ? proximityGroups(rows.map((pin) => ({ pin, point: screenPoint(pin, region) })), CLUSTER_REACH)
+    ? (viewSpan > FAR_SPAN
+      ? farGroups(rows, region)
+      : proximityGroups(rows.map((pin) => ({ pin, point: screenPoint(pin, region) })), CLUSTER_REACH))
     : overlapGroups(rows.map((pin) => ({
       pin,
       rect: bubbleRect(pin, screenPoint(pin, region)),
@@ -774,9 +794,9 @@ function frameMap(west, south, east, north, duration) {
   });
 }
 
-function showCity(latitude, longitude) {
-  const size = 0.08 / 1.5;
-  frameMap(longitude - size / 2, latitude - size / 2, longitude + size / 2, latitude + size / 2, 900);
+function showCity(latitude, longitude, duration) {
+  const size = CITY_SPAN;
+  frameMap(longitude - size / 2, latitude - size / 2, longitude + size / 2, latitude + size / 2, duration ?? 900);
 }
 
 function focusPin(pin) {
@@ -1151,5 +1171,6 @@ map.on('load', () => {
     return;
   }
   say('Зареждаме точките…');
+  showCity(startCity.latitude, startCity.longitude, 0);
   loadView();
 });

@@ -124,6 +124,7 @@ class EmbedTest extends TestCase
         $this->assertStringContainsString('BUBBLE_W = 240', $script);
         $this->assertStringContainsString('VENDOR_METERS = 40', $script);
         $this->assertStringContainsString('CLUSTER_REACH = 32', $script);
+        $this->assertStringContainsString('FAR_CELL = 1.3', $script);
         $this->assertStringContainsString('Стара Загора', $script);
         $this->assertStringContainsString('city-count', $script);
         $this->assertStringNotContainsString('circle-color', $script);
