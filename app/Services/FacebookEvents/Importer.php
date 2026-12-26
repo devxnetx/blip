@@ -362,11 +362,13 @@ class Importer
         foreach ($rows as $row) {
             $event = EventRecord::from($row);
 
-            if ($event === null || isset($seen[$event->id]) || ! $this->belongs($event, $city)) {
-                if ($event !== null && ! isset($seen[$event->id]) && ! $this->belongs($event, $city)) {
-                    $seen[$event->id] = true;
-                    $counts['skipped']++;
-                }
+            if ($event === null || isset($seen[$event->id])) {
+                continue;
+            }
+
+            if (! $this->belongs($event, $city)) {
+                // Not marked as seen. The event may come back in the list of its own city.
+                $counts['skipped']++;
 
                 continue;
             }

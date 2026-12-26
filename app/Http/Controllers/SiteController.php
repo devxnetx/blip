@@ -130,7 +130,7 @@ class SiteController extends Controller
             'starts_at' => '2026-11-27T22:00:00+00:00',
             'ends_at' => '2026-11-28T01:00:00+00:00',
             'image_url' => null,
-            'url' => url('/pins/sofia/galena-481'),
+            'url' => url('/pins/'.($sofia['slug'] ?? 'sofiia').'/galena-481'),
         ];
 
         return view('api', [

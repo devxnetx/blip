@@ -1569,6 +1569,17 @@ function mergePins(existing, incoming, box, now) {
   return [...byId.values()];
 }
 
+// A map dragged past the date line reports numbers the server refuses.
+function onEarth(box) {
+  const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
+  return {
+    north: clamp(box.north, 90),
+    south: clamp(box.south, 90),
+    east: clamp(box.east, 180),
+    west: clamp(box.west, 180),
+  };
+}
+
 async function loadPins() {
   if (!placed) {
     return;
@@ -1591,7 +1602,7 @@ async function loadPins() {
     east += lngPad;
     west -= lngPad;
   }
-  const box = { north, south, east, west };
+  const box = onEarth({ north, south, east, west });
   const params = withPeriod(new URLSearchParams({
     north: String(box.north),
     south: String(box.south),
@@ -1753,12 +1764,13 @@ async function loadVenues() {
   }
   const id = ++venueRequest;
   const bounds = map.getBounds();
-  const params = new URLSearchParams({
-    north: String(bounds.getNorth()),
-    south: String(bounds.getSouth()),
-    east: String(bounds.getEast()),
-    west: String(bounds.getWest()),
+  const asked = onEarth({
+    north: bounds.getNorth(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    west: bounds.getWest(),
   });
+  const params = new URLSearchParams(Object.entries(asked).map(([key, value]) => [key, String(value)]));
   try {
     const response = await fetch(`/api/venues?${params}`, { headers: headers() });
     if (!response.ok) {
@@ -2168,6 +2180,12 @@ function closePanel() {
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     }
   }
+}
+
+// Closes the open pin and keeps the map where it is.
+function leavePin() {
+  forgetView();
+  closePanel();
 }
 
 function dropPinFromMap(id) {
@@ -2681,11 +2699,10 @@ document.getElementById('city-filters').addEventListener('click', (event) => {
   listCity = button.dataset.city || '';
   paintCityFilter();
   drawMarkers();
-  renderNearbyList();
-  if (!listCity) {
-    return;
-  }
   const city = CITIES.find((item) => item.name === listCity);
+  // The list follows the chosen city. It used to stay around the place where it was opened.
+  listCenter = city ? { lat: city.latitude, lng: city.longitude } : map.getCenter();
+  loadNearby(Number(document.getElementById('radius').value));
   if (!city) {
     return;
   }
@@ -3134,7 +3151,7 @@ function openSearchHint(hint) {
   reloadForWindow();
 }
 
-function renderSearchHits(settled) {
+function renderSearchHits(settled, problem = '') {
   const query = pinQuery.value;
   if (!query.trim()) {
     searchHints = [];
@@ -3150,7 +3167,7 @@ function renderSearchHits(settled) {
     }
     const empty = document.createElement('p');
     empty.className = 'pin-search-empty';
-    empty.textContent = 'Няма такова събитие.';
+    empty.textContent = problem || 'Няма такова събитие.';
     pinHits.append(empty);
     pinSearch.classList.add('has-rows');
     return;
@@ -3243,7 +3260,7 @@ async function runPinSearch() {
       return;
     }
     if (!response.ok) {
-      return;
+      throw new Error(await readError(response));
     }
     const body = await response.json();
     if (token !== searchToken) {
@@ -3252,11 +3269,11 @@ async function runPinSearch() {
     searchHits = body.pins || [];
     searchHints = body.hints || [];
     renderSearchHits(true);
-  } catch {
+  } catch (error) {
     if (token === searchToken) {
       searchHits = [];
       searchHints = [];
-      renderSearchHits(true);
+      renderSearchHits(true, errorText(error, 'Търсенето не успя. Опитай пак.'));
     }
   }
 }
@@ -3704,7 +3721,13 @@ async function systemNote(body, pin) {
   if (Notification.permission !== 'granted') {
     return;
   }
-  const note = new Notification('Нов пин наблизо', { body });
+  let note;
+  try {
+    note = new Notification('Нов пин наблизо', { body });
+  } catch {
+    // Chrome on Android refuses this call. The notice on the page is already shown.
+    return;
+  }
   note.onclick = () => {
     window.focus();
     map.panTo([pin.longitude, pin.latitude]);
@@ -4540,8 +4563,7 @@ if (composer && openComposer) {
   const pinError = document.getElementById('pin-error');
 
   openComposer.addEventListener('click', () => {
-    closeRelocate();
-    panel.hidden = true;
+    leavePin();
     setPinsOpen(false);
     const cities = document.getElementById('cities-modal');
     if (cities) {
@@ -4748,8 +4770,7 @@ if (unassignedEl && openUnassigned) {
   }
 
   openUnassigned.addEventListener('click', () => {
-    closeRelocate();
-    panel.hidden = true;
+    leavePin();
     setPinsOpen(false);
     document.getElementById('cities-modal').hidden = true;
     if (composer) {

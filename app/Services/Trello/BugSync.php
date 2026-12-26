@@ -34,7 +34,13 @@ class BugSync
         }
 
         $channel = $this->discord('/channels/'.$this->bugChannelId());
-        $tags = $this->tagNames(is_array($channel) ? $channel : []);
+
+        if (! is_array($channel)) {
+            // Without the tag names every card would lose its labels.
+            return ['created' => 0, 'updated' => 0, 'failed' => 1];
+        }
+
+        $tags = $this->tagNames($channel);
         $listId = $this->listId();
 
         if ($listId === null) {
@@ -294,11 +300,17 @@ class BugSync
      */
     private function createCard(string $listId, string $title, string $description, array $names): ?string
     {
+        $labels = $this->labelIds($names);
+
+        if ($labels === null) {
+            return null;
+        }
+
         $created = $this->trello('POST', '/cards', [
             'idList' => $listId,
             'name' => mb_substr($title, 0, 200),
             'desc' => $description,
-            'idLabels' => implode(',', $this->labelIds($names)),
+            'idLabels' => implode(',', $labels),
         ]);
 
         $id = is_array($created) ? ($created['id'] ?? null) : null;
@@ -311,23 +323,36 @@ class BugSync
      */
     private function updateLabels(string $cardId, array $names): bool
     {
+        $labels = $this->labelIds($names);
+
+        if ($labels === null) {
+            return false;
+        }
+
         $updated = $this->trello('PUT', '/cards/'.$cardId, [
-            'idLabels' => implode(',', $this->labelIds($names)),
+            'idLabels' => implode(',', $labels),
         ]);
 
         return is_array($updated) && isset($updated['id']);
     }
 
     /**
+     * Null when Trello did not answer. Creating labels then would make duplicates.
+     *
      * @param  list<string>  $names
-     * @return list<string>
+     * @return list<string>|null
      */
-    private function labelIds(array $names): array
+    private function labelIds(array $names): ?array
     {
         $existing = $this->trello('GET', '/boards/'.$this->board().'/labels');
+
+        if (! is_array($existing)) {
+            return null;
+        }
+
         $byName = [];
 
-        foreach (is_array($existing) ? $existing : [] as $label) {
+        foreach ($existing as $label) {
             if (! is_array($label) || ! isset($label['id'])) {
                 continue;
             }

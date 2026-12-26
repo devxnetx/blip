@@ -59,8 +59,19 @@ class PinController extends Controller
             ->whereBetween('longitude', [$bounds['west'], $bounds['east']])
             ->when(($bounds['period'] ?? null) === 'today', function ($query): void {
                 $query->whereNull('suppressed_at')->occursToday();
-            }, function ($query): void {
-                UpcomingHorizon::apply($query);
+            }, function ($query) use ($deviceHash): void {
+                // Nothing is cut while no city is crowded.
+                if (UpcomingHorizon::crowded() === []) {
+                    return;
+                }
+
+                // A person always sees their own pin, however far ahead it is.
+                $query->where(function ($keep) use ($deviceHash): void {
+                    $keep->where(fn ($soon) => UpcomingHorizon::apply($soon));
+                    if ($deviceHash !== null) {
+                        $keep->orWhere('device_hash', $deviceHash);
+                    }
+                });
             })
             ->when(isset($bounds['ahead']), function ($query) use ($bounds): void {
                 $until = now()->addDays((int) $bounds['ahead']);

@@ -212,6 +212,137 @@ class BugFixTest extends TestCase
         EmbedUrl::$addresses = null;
     }
 
+    public function test_a_person_keeps_seeing_their_own_far_pin_in_a_crowded_city(): void
+    {
+        $device = (string) Str::uuid();
+        $mine = $this->note();
+        $mine->forceFill([
+            'device_hash' => hash('sha256', $device),
+            'message' => 'Рожден ден',
+            'kind' => Pin::KIND_UPCOMING,
+            'starts_at' => now()->addDays(60),
+            'expires_at' => now()->addDays(61),
+        ])->save();
+        $box = '/api/pins?north=43&south=42&east=24&west=23';
+
+        // A quiet city shows everything to everyone.
+        $this->getJson($box)->assertOk()->assertJsonCount(1, 'pins');
+        $this->withHeader('X-Device-Id', (string) Str::uuid())->getJson($box)->assertJsonCount(1, 'pins');
+
+        foreach (range(1, 51) as $index) {
+            $this->note()->forceFill([
+                'message' => 'Пълнеж '.$index,
+                'latitude' => 42.6977,
+                'longitude' => 23.3219,
+                'kind' => Pin::KIND_UPCOMING,
+                'starts_at' => now()->addDays(3),
+                'expires_at' => now()->addDays(4),
+            ])->save();
+        }
+        \App\Support\MapCache::forget();
+
+        $this->withHeader('X-Device-Id', $device)->getJson($box)->assertJsonFragment(['message' => 'Рожден ден']);
+        $this->withHeader('X-Device-Id', (string) Str::uuid())->getJson($box)->assertJsonMissing(['message' => 'Рожден ден']);
+    }
+
+    public function test_an_event_found_under_the_wrong_city_is_saved_under_its_own(): void
+    {
+        config(['blip.facebook_cities' => [
+            ['name' => 'София', 'url' => 'https://x', 'query' => 'Sofia', 'city_id' => '1', 'latitude' => 42.7, 'longitude' => 23.3, 'match' => ['sofia']],
+            ['name' => 'Варна', 'url' => 'https://y', 'query' => 'Varna', 'city_id' => '9', 'latitude' => 43.2, 'longitude' => 27.9, 'match' => ['varna']],
+        ]]);
+        $client = $this->mock(FacebookClient::class);
+        // Facebook answers the search for Sofia with an event in Varna, and then lists it under Varna too.
+        $client->shouldReceive('events')->twice()->andReturn([[
+            'id' => '55502', 'name' => 'Морски концерт', 'start_utc' => now()->addDays(3)->getTimestamp(), 'city_id' => '9',
+            'latitude' => 43.2, 'longitude' => 27.9,
+        ]]);
+
+        app(FacebookImporter::class)->run();
+
+        $this->assertSame(1, Pin::query()->where('external_id', '55502')->count());
+    }
+
+    public function test_a_silent_discord_does_not_strip_the_trello_labels(): void
+    {
+        config([
+            'blip.discord_bot_token' => 't', 'blip.discord_guild_id' => '1', 'blip.discord_bug_channel_id' => '2',
+            'blip.trello_key' => 'k', 'blip.trello_token' => 't', 'blip.trello_board' => 'b',
+        ]);
+        Http::fake([
+            'https://discord.com/api/v10/channels/2' => Http::response('', 500),
+            'https://discord.com/api/v10/guilds/1/threads/active' => Http::response(['threads' => [['id' => '9', 'name' => 'Бъг', 'parent_id' => '2', 'applied_tags' => ['5']]]]),
+            'https://api.trello.com/1/boards/b/lists*' => Http::response([['id' => 'l', 'name' => 'To Do']]),
+            'https://api.trello.com/1/cards/*' => Http::response(['id' => 'c']),
+            '*' => Http::response([]),
+        ]);
+        \App\Models\TrelloBugCard::query()->create(['discord_thread_id' => '9', 'trello_card_id' => 'c', 'tags' => ['сайт']]);
+
+        $this->artisan('bugs:trello')->assertFailed();
+
+        $this->assertSame(['сайт'], \App\Models\TrelloBugCard::query()->firstOrFail()->tags);
+        Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT');
+    }
+
+    public function test_a_slow_discord_does_not_get_the_same_change_twice(): void
+    {
+        config(['blip.discord_bot_token' => 't', 'blip.discord_guild_id' => '1']);
+        $entry = \App\Models\ChangelogEntry::query()->create([
+            'title' => 'Нещо', 'body' => 'Текст', 'published_at' => now(), 'discord_channel_id' => '3', 'discord_message_id' => '4',
+        ]);
+        $status = 500;
+        Http::fake(function ($request) use (&$status) {
+            return match (true) {
+                $request->method() === 'PATCH' => Http::response('', $status),
+                $request->method() === 'GET' => Http::response([['id' => '3', 'type' => 0, 'name' => 'changelog']]),
+                default => Http::response(['id' => '5']),
+            };
+        });
+        $discord = app(\App\Services\Discord\CityNotifier::class);
+
+        $this->assertFalse($discord->syncChangelog($entry));
+        Http::assertNotSent(fn ($request): bool => $request->method() === 'POST');
+
+        $status = 404;
+        $this->assertTrue($discord->syncChangelog($entry));
+        $this->assertSame('5', $entry->discord_message_id);
+    }
+
+    public function test_an_embed_skips_rows_with_a_list_where_a_text_belongs(): void
+    {
+        $items = \App\Support\EmbedFeed::standard(['items' => [
+            ['id' => ['x'], 'title' => 'А', 'latitude' => 42, 'longitude' => 23],
+            ['id' => '1', 'title' => ['Б'], 'latitude' => 42, 'longitude' => 23],
+            ['id' => '2', 'title' => 'В', 'summary' => ['г'], 'latitude' => 42, 'longitude' => 23],
+        ]]);
+
+        $this->assertCount(1, $items);
+        $this->assertSame('В', $items[0]['title']);
+        $this->assertSame('', $items[0]['summary']);
+    }
+
+    public function test_a_broken_lead_photo_is_refused_before_the_lead_is_saved(): void
+    {
+        Storage::fake('public');
+        // The header says PNG, so the upload passes the first check. The rest is not a picture.
+        $broken = UploadedFile::fake()->createWithContent('a.png', "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x10\x08\x02\0\0\0".str_repeat('x', 200));
+
+        $this->actingAs(User::factory()->create())
+            ->post('/admin/leads', ['name' => 'Клуб', 'email' => 'a@example.com', 'image' => $broken])
+            ->assertSessionHasErrors('image');
+
+        $this->assertSame(0, \App\Models\Lead::query()->count());
+    }
+
+    public function test_the_pins_page_finds_cities_typed_in_latin(): void
+    {
+        $find = array_column(\App\Support\PinPage::directory(), 'find', 'name');
+
+        foreach (['София' => 'sofia', 'Хасково' => 'haskovo', 'Шумен' => 'shumen', 'Варна' => 'varna', 'Русе' => 'ruse', 'Кърджали' => 'kardzhali'] as $city => $typed) {
+            $this->assertStringContainsString($typed, $find[$city]);
+        }
+    }
+
     private function note(): Pin
     {
         return Pin::query()->create([

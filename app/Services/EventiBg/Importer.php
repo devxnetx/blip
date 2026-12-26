@@ -108,7 +108,7 @@ class Importer
         $resolved = $existing?->placed_manually ? null : $this->resolve($event);
         $point = $resolved !== null || ($event->latitude !== null && $event->longitude !== null);
 
-        if ($existing?->placed_manually) {
+        if ($existing !== null && ($existing->placed_manually || ! $point)) {
             $point = $existing->latitude !== null && $existing->longitude !== null;
         }
 
@@ -149,6 +149,10 @@ class Importer
         } elseif ($event->latitude !== null && $event->longitude !== null) {
             $attributes['latitude'] = $event->latitude;
             $attributes['longitude'] = $event->longitude;
+        } elseif ($existing !== null && $existing->latitude !== null && $existing->longitude !== null) {
+            // A failed address lookup must not take a known place away.
+            $attributes['latitude'] = $existing->latitude;
+            $attributes['longitude'] = $existing->longitude;
         } else {
             $attributes['latitude'] = null;
             $attributes['longitude'] = null;

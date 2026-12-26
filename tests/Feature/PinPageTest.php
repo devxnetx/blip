@@ -18,7 +18,7 @@ class PinPageTest extends TestCase
     {
         $phone = ['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'];
 
-        $this->withHeaders($phone)->get('/pins/sofiia')->assertRedirect('/map');
+        $this->withHeaders($phone)->get('/pins/sofiia')->assertRedirect('/map?city=sofiia');
         $this->withHeaders($phone)->get('/pins/sofiia?list=1')
             ->assertOk()
             ->assertSee('board is-list', false);
@@ -173,7 +173,7 @@ class PinPageTest extends TestCase
         $googlebot = 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.71 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 
         $this->get('/pins', ['User-Agent' => $iphone])->assertRedirect(route('map'));
-        $this->get('/pins/stara-zagora', ['User-Agent' => $iphone])->assertRedirect(route('map'));
+        $this->get('/pins/stara-zagora', ['User-Agent' => $iphone])->assertRedirect(route('map', ['city' => 'stara-zagora']));
         $this->get($path, ['User-Agent' => $android])
             ->assertOk()
             ->assertSee('Концерт на площада')

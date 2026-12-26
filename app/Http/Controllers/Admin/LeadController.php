@@ -9,6 +9,7 @@ use App\Support\LeadPhoto;
 use App\Support\MailHtml;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
@@ -29,8 +30,10 @@ class LeadController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $lead = Lead::query()->create($this->fields($request));
-        $this->storeImage($request, $lead);
+        $fields = $this->fields($request);
+        $image = $this->newImage($request);
+        $lead = Lead::query()->create($fields);
+        $this->useImage($lead, $image);
 
         return redirect()
             ->route('admin.leads')
@@ -46,14 +49,16 @@ class LeadController extends Controller
 
     public function update(Request $request, Lead $lead): RedirectResponse
     {
-        $lead->fill($this->fields($request, $lead))->save();
+        $fields = $this->fields($request, $lead);
+        $image = $this->newImage($request);
+        $lead->fill($fields)->save();
 
         if ($request->boolean('remove_image')) {
             LeadPhoto::delete($lead->image_path);
             $lead->forceFill(['image_path' => null])->save();
         }
 
-        $this->storeImage($request, $lead);
+        $this->useImage($lead, $image);
 
         return redirect()
             ->route('admin.leads')
@@ -192,7 +197,7 @@ class LeadController extends Controller
             'website' => ['nullable', 'string', 'max:255'],
             'socials' => ['nullable', 'string', 'max:2000'],
             'info' => ['nullable', 'string', 'max:5000'],
-            'image' => ['nullable', 'image', 'max:5120'],
+            'image' => ['nullable', 'image', 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
         ], [
             'name.required' => 'Името е задължително.',
             'email.required' => 'Имейлът е задължителен.',
@@ -200,6 +205,7 @@ class LeadController extends Controller
             'email.unique' => 'Този имейл вече е в списъка.',
             'image.image' => 'Снимката не е валидна.',
             'image.max' => 'Снимката е над 5 MB.',
+            'image.dimensions' => 'Снимката е твърде голяма.',
         ]);
 
         return [
@@ -212,13 +218,26 @@ class LeadController extends Controller
         ];
     }
 
-    private function storeImage(Request $request, Lead $lead): void
+    /** The photo is read before the lead is saved, so a broken file leaves nothing half done. */
+    private function newImage(Request $request): ?string
     {
         if (! $request->hasFile('image')) {
+            return null;
+        }
+
+        try {
+            return LeadPhoto::store($request->file('image'));
+        } catch (RuntimeException) {
+            throw ValidationException::withMessages(['image' => 'Снимката не може да се прочете. Опитай с друга.']);
+        }
+    }
+
+    private function useImage(Lead $lead, ?string $path): void
+    {
+        if ($path === null) {
             return;
         }
 
-        $path = LeadPhoto::store($request->file('image'));
         LeadPhoto::delete($lead->image_path);
         $lead->forceFill(['image_path' => $path])->save();
     }

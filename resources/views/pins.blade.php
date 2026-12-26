@@ -601,7 +601,9 @@
                     if (reportedPin) reportedPin.hidden = false;
                     showPinNotice(body.deleted ? 'Докладът е изпратен. Пинът е махнат.' : 'Докладът е изпратен.');
                 } catch (error) {
-                    window.alert(error.message || 'Пинът не можа да бъде докладван.');
+                    window.alert(error instanceof TypeError
+                        ? 'Няма връзка. Провери интернета и опитай пак.'
+                        : (error.message || 'Пинът не можа да бъде докладван.'));
                 }
             });
         }
