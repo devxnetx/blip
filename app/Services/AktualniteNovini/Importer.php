@@ -221,6 +221,13 @@ class Importer
             return null;
         }
 
+        $size = @getimagesizefromstring($bytes);
+
+        // A small file can still unpack to more pixels than the server has memory for.
+        if ($size !== false && $size[0] * $size[1] > 40_000_000) {
+            return null;
+        }
+
         $image = @imagecreatefromstring($bytes);
 
         if ($image === false) {

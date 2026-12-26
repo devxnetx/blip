@@ -10,6 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
+use function Illuminate\Support\defer;
+
 class CrashController extends Controller
 {
     public function store(Request $request, ReportChannel $discord): JsonResponse
@@ -35,7 +37,7 @@ class CrashController extends Controller
             'fatal' => (bool) ($data['fatal'] ?? false),
         ]);
 
-        $discord->crash($crash->message);
+        defer(fn () => $discord->crash($crash->message));
 
         return response()->json(['stored' => true], 201);
     }

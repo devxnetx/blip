@@ -419,6 +419,14 @@ class Importer
             $joined = $existing !== null;
         }
 
+        if ($existing !== null && $existing->suppressed_at === null && $event->canceled
+            && ! $joined && $existing->external_id === $event->id && ! SameRun::wider($existing, $event)
+            && $existing->expires_at !== null && $existing->expires_at->isFuture()) {
+            $existing->forceFill(['expires_at' => now()])->save();
+
+            return 'hidden';
+        }
+
         if ($existing?->suppressed_at !== null || $event->canceled || $event->online) {
             return 'skipped';
         }
@@ -591,6 +599,13 @@ class Importer
         }
 
         if (! is_string($bytes) || strlen($bytes) < 32 || strlen($bytes) > 5_000_000) {
+            return null;
+        }
+
+        $size = @getimagesizefromstring($bytes);
+
+        // A small file can still unpack to more pixels than the server has memory for.
+        if ($size !== false && $size[0] * $size[1] > 40_000_000) {
             return null;
         }
 

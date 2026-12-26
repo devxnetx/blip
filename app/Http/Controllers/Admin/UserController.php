@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -89,6 +90,11 @@ class UserController extends Controller
         }
 
         $user->save();
+
+        // A new password signs out every other session of this admin. This one stays signed in.
+        if ($request->user()->is($user)) {
+            Auth::setUser($user);
+        }
 
         return redirect()
             ->route('admin.users.show', $user)

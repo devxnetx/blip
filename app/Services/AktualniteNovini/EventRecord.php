@@ -67,7 +67,11 @@ class EventRecord
             return null;
         }
 
-        $moment = Carbon::parse($value, 'UTC')->utc();
+        try {
+            $moment = Carbon::parse($value, 'UTC')->utc();
+        } catch (\Throwable) {
+            return null;
+        }
 
         return $moment->year > 1970 ? $moment : null;
     }

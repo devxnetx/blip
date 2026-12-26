@@ -13,6 +13,17 @@ class EmbedUrl
 
     public static function publicHttps(string $url): string
     {
+        return self::resolve($url)['url'];
+    }
+
+    /**
+     * The checked address, with the exact IP that was checked. The fetch must use that IP,
+     * because a second lookup could answer with a private one.
+     *
+     * @return array{url: string, host: string, ip: string}
+     */
+    public static function resolve(string $url): array
+    {
         $url = trim($url);
         $parts = parse_url($url);
 
@@ -42,7 +53,7 @@ class EmbedUrl
             }
         }
 
-        return $url;
+        return ['url' => $url, 'host' => $host, 'ip' => $ips[0]];
     }
 
     private static function blockedName(string $host): bool
@@ -94,6 +105,6 @@ class EmbedUrl
             $ip = substr($ip, 7);
         }
 
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE) !== false;
     }
 }

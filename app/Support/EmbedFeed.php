@@ -82,11 +82,14 @@ class EmbedFeed
      */
     public static function pull(string $url, string $transformer): array
     {
-        $url = EmbedUrl::publicHttps($url);
+        $target = EmbedUrl::resolve($url);
+        $url = $target['url'];
+        $ip = str_contains($target['ip'], ':') ? '['.$target['ip'].']' : $target['ip'];
 
         try {
             $response = Http::withOptions([
                 'allow_redirects' => false,
+                'curl' => [CURLOPT_RESOLVE => [$target['host'].':443:'.$ip]],
                 'timeout' => 20,
                 'connect_timeout' => 8,
                 'on_headers' => function ($incoming): void {

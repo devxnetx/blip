@@ -508,6 +508,8 @@ class CityNotifier
     {
         $response = $this->request('POST', '/channels/'.$channelId.'/messages', [
             'content' => $content,
+            // The text comes from strangers. It must not ping the whole server.
+            'allowed_mentions' => ['parse' => []],
         ]);
 
         return is_array($response) && isset($response['id']);
