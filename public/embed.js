@@ -50,7 +50,18 @@ const CITIES = [
 ];
 
 const startCity = CITIES.find((city) => city.name === 'Стара Загора');
-const map = new maplibregl.Map({
+function createMap(options) {
+  try {
+    return new maplibregl.Map(options);
+  } catch (error) {
+    const box = document.getElementById('map');
+    box.textContent = 'Този браузър не може да покаже картата.';
+    box.style.cssText = 'display:grid;place-items:center;padding:24px;text-align:center';
+    throw error;
+  }
+}
+
+const map = createMap({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/positron',
   center: [startCity.longitude, startCity.latitude],

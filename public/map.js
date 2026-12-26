@@ -44,7 +44,28 @@ const CITIES = [
   { name: 'Казанлък', latitude: 42.6194, longitude: 25.393 },
 ];
 
-const map = new maplibregl.Map({
+// Without WebGL, or when the map library is missing, the page shows city links instead of a blank screen.
+function showMapFallback() {
+  const boot = document.getElementById('boot');
+  if (boot) {
+    boot.hidden = true;
+  }
+  const box = document.getElementById('map-fallback');
+  if (box) {
+    box.hidden = false;
+  }
+}
+
+function createMap(options) {
+  try {
+    return new maplibregl.Map(options);
+  } catch (error) {
+    showMapFallback();
+    throw error;
+  }
+}
+
+const map = createMap({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/positron',
   center: [25.6345, 42.4258],
@@ -2662,6 +2683,7 @@ document.getElementById('locate').addEventListener('click', () => {
   }
   navigator.geolocation.getCurrentPosition(
     (position) => {
+      geoState = 'granted';
       forgetView();
       map.panTo([position.coords.longitude, position.coords.latitude]);
     },
@@ -3660,8 +3682,28 @@ async function scanNear(point) {
   showToast(text, fresh[0]);
 }
 
-function watchNearby() {
+// Opening the map never asks for a location. The locate button asks, and a visitor
+// who has already allowed it keeps getting notices about new pins nearby.
+async function locationAllowed() {
+  if (geoState === 'granted') {
+    return true;
+  }
+  if (!navigator.permissions || !navigator.permissions.query) {
+    return false;
+  }
+  try {
+    const status = await navigator.permissions.query({ name: 'geolocation' });
+    return status.state === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+async function watchNearby() {
   if (!navigator.geolocation || geoState === 'denied' || geoState === 'asking') {
+    return;
+  }
+  if (!(await locationAllowed()) || geoState === 'asking') {
     return;
   }
   geoState = 'asking';
@@ -4031,9 +4073,19 @@ async function openOnCity() {
 }
 
 setInterval(() => {
+  // A hidden tab keeps its pins and refreshes when it is opened again.
+  if (document.hidden) {
+    return;
+  }
   loadPins();
   loadVenues();
 }, 20000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    loadPins();
+    loadVenues();
+  }
+});
 setInterval(watchNearby, 20000);
 placeFilterTools();
 renderCityFilters();
