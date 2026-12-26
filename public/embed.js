@@ -25,28 +25,28 @@ const CITIES = [
   { name: 'Бургас', find: 'burgas', latitude: 42.5048, longitude: 27.4626 },
   { name: 'Стара Загора', find: 'stara zagora', latitude: 42.4258, longitude: 25.6345 },
   { name: 'Русе', find: 'ruse', latitude: 43.8356, longitude: 25.9657 },
-  { name: 'Плевен', latitude: 43.417, longitude: 24.6067 },
-  { name: 'Сливен', latitude: 42.6816, longitude: 26.3292 },
-  { name: 'Добрич', latitude: 43.5726, longitude: 27.8273 },
-  { name: 'Шумен', latitude: 43.2712, longitude: 26.9361 },
-  { name: 'Перник', latitude: 42.6052, longitude: 23.0378 },
-  { name: 'Хасково', latitude: 41.9344, longitude: 25.5554 },
-  { name: 'Ямбол', latitude: 42.4842, longitude: 26.5035 },
-  { name: 'Пазарджик', latitude: 42.1928, longitude: 24.3336 },
-  { name: 'Благоевград', latitude: 42.0119, longitude: 23.09 },
-  { name: 'Велико Търново', latitude: 43.0757, longitude: 25.6172 },
-  { name: 'Враца', latitude: 43.2102, longitude: 23.5529 },
-  { name: 'Габрово', latitude: 42.8742, longitude: 25.3187 },
-  { name: 'Видин', latitude: 43.9916, longitude: 22.8824 },
-  { name: 'Монтана', latitude: 43.4125, longitude: 23.225 },
-  { name: 'Ловеч', latitude: 43.137, longitude: 24.7142 },
-  { name: 'Кърджали', latitude: 41.6338, longitude: 25.3777 },
-  { name: 'Кюстендил', latitude: 42.2839, longitude: 22.6911 },
-  { name: 'Разград', latitude: 43.5332, longitude: 26.5242 },
-  { name: 'Силистра', latitude: 44.1147, longitude: 27.2672 },
-  { name: 'Търговище', latitude: 43.2494, longitude: 26.5727 },
-  { name: 'Смолян', latitude: 41.5774, longitude: 24.7129 },
-  { name: 'Казанлък', latitude: 42.6194, longitude: 25.393 },
+  { name: 'Плевен', find: 'pleven', latitude: 43.417, longitude: 24.6067 },
+  { name: 'Сливен', find: 'sliven', latitude: 42.6816, longitude: 26.3292 },
+  { name: 'Добрич', find: 'dobrich dobric', latitude: 43.5726, longitude: 27.8273 },
+  { name: 'Шумен', find: 'shumen sumen', latitude: 43.2712, longitude: 26.9361 },
+  { name: 'Перник', find: 'pernik', latitude: 42.6052, longitude: 23.0378 },
+  { name: 'Хасково', find: 'haskovo', latitude: 41.9344, longitude: 25.5554 },
+  { name: 'Ямбол', find: 'yambol iambol jambol', latitude: 42.4842, longitude: 26.5035 },
+  { name: 'Пазарджик', find: 'pazardzhik pazardjik', latitude: 42.1928, longitude: 24.3336 },
+  { name: 'Благоевград', find: 'blagoevgrad', latitude: 42.0119, longitude: 23.09 },
+  { name: 'Велико Търново', find: 'veliko tarnovo turnovo', latitude: 43.0757, longitude: 25.6172 },
+  { name: 'Враца', find: 'vratsa vraca', latitude: 43.2102, longitude: 23.5529 },
+  { name: 'Габрово', find: 'gabrovo', latitude: 42.8742, longitude: 25.3187 },
+  { name: 'Видин', find: 'vidin', latitude: 43.9916, longitude: 22.8824 },
+  { name: 'Монтана', find: 'montana', latitude: 43.4125, longitude: 23.225 },
+  { name: 'Ловеч', find: 'lovech', latitude: 43.137, longitude: 24.7142 },
+  { name: 'Кърджали', find: 'kardzhali kurdzhali kardjali', latitude: 41.6338, longitude: 25.3777 },
+  { name: 'Кюстендил', find: 'kyustendil kustendil', latitude: 42.2839, longitude: 22.6911 },
+  { name: 'Разград', find: 'razgrad', latitude: 43.5332, longitude: 26.5242 },
+  { name: 'Силистра', find: 'silistra', latitude: 44.1147, longitude: 27.2672 },
+  { name: 'Търговище', find: 'targovishte turgovishte', latitude: 43.2494, longitude: 26.5727 },
+  { name: 'Смолян', find: 'smolyan', latitude: 41.5774, longitude: 24.7129 },
+  { name: 'Казанлък', find: 'kazanlak kazanluk', latitude: 42.6194, longitude: 25.393 },
 ];
 
 const startCity = CITIES.find((city) => city.name === 'Стара Загора');
@@ -1164,7 +1164,7 @@ function loadView(box) {
       drawMarkers();
     })
     .catch((error) => {
-      if (gen === loadGen) say(error.message || 'Точките не се заредиха.');
+      if (gen === loadGen) say((!(error instanceof TypeError) && error.message) || 'Точките не се заредиха.');
     });
 }
 

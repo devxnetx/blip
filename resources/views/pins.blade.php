@@ -571,10 +571,15 @@
                 if (!choice) return;
                 reportModal.hidden = true;
                 const key = 'kostaa-device-id';
-                let device = localStorage.getItem(key) || localStorage.getItem('blip-device-id');
+                let device = '';
+                try {
+                    device = localStorage.getItem(key) || localStorage.getItem('blip-device-id') || '';
+                } catch {
+                    // A browser that blocks storage gets an id for this page only.
+                }
                 if (!device) {
                     device = crypto.randomUUID();
-                    localStorage.setItem(key, device);
+                    try { localStorage.setItem(key, device); } catch {}
                 }
                 try {
                     const response = await fetch('/api/pins/' + reportPin.dataset.pin + '/report', {
