@@ -409,6 +409,7 @@ class AdminTest extends TestCase
 
     public function test_an_admin_keeps_an_event_off_the_map_until_it_has_a_place(): void
     {
+        $this->travelTo('2026-11-25 10:00:00');
         $admin = User::query()->where('name', 'ZenSorcerer')->firstOrFail();
         $bounds = [
             'north' => 42.6,
@@ -584,6 +585,7 @@ class AdminTest extends TestCase
 
     public function test_an_admin_upcoming_pin_can_span_two_datetimes(): void
     {
+        $this->travelTo('2026-11-25 10:00:00');
         $admin = User::query()->where('name', 'ZenSorcerer')->firstOrFail();
 
         $created = $this->actingAs($admin)->postJson('/admin/pins', [
