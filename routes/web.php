@@ -95,7 +95,6 @@ Route::get('/map', function (Request $request) {
 
     return $response;
 })->name('map');
-Route::view('/testmap', 'testmap');
 
 Route::middleware('guest')->group(function () {
     Route::get('/admin/login', [SessionController::class, 'create'])->name('admin.login');
