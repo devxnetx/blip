@@ -25,12 +25,12 @@ class PinTest extends TestCase
             ->assertOk()
             ->assertSee('Остави бележка там, където стоиш.')
             ->assertSee('„Пин тук“ ползва местоположението ти.', false)
-            ->assertSee('App Store')
-            ->assertSee('Google Play')
+            ->assertDontSee('App Store')
+            ->assertDontSee('Google Play')
             ->assertDontSee('Expo', false)
             ->assertDontSee('APK', false)
-            ->assertSee('exp://jvjzxya-devxnetx-8081.exp.direct', false)
-            ->assertSee('https://expo.dev/artifacts/eas/VqULEX8iLSXqNtbO78vAZoc_y8QMjXuBYCwaMruoIVA.apk', false)
+            ->assertDontSee('exp://', false)
+            ->assertDontSee('https://expo.dev', false)
             ->assertDontSee('exp://u.expo.dev/update/01a1e4d4-a46f-7bac-9b48-48946b24bd2e', false)
             ->assertDontSee('https://apps.apple.com', false)
             ->assertDontSee('https://play.google.com/store', false)
@@ -40,7 +40,7 @@ class PinTest extends TestCase
             ->assertSee('aria-label="Discord"', false)
             ->assertDontSee('>Discord<', false)
             ->assertSee('https://discord.com/channels/1574875809603133562', false)
-            ->assertSeeInOrder(['class="stores"', 'class="discord-link"', 'class="pins-link"', 'class="view-map"', 'class="legal-links"'], false)
+            ->assertSeeInOrder(['class="discord-link"', 'class="pins-link"', 'class="view-map"', 'class="legal-links"'], false)
             ->assertSee('Поверителност')
             ->assertSee('Условия за ползване')
             ->assertSee('href="'.route('privacy').'"', false)
@@ -411,6 +411,56 @@ class PinTest extends TestCase
 
         $this->assertNull(Pin::query()->find($id));
         Storage::disk('local')->assertMissing('pin-photos/'.substr($path, strlen('notes/')));
+    }
+
+    public function test_a_store_badge_appears_once_its_listing_exists(): void
+    {
+        config(['blip.app_store_url' => 'https://apps.apple.com/bg/app/kostaa/id1']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('https://apps.apple.com/bg/app/kostaa/id1', false)
+            ->assertDontSee('Google Play');
+    }
+
+    public function test_the_map_returns_more_than_two_hundred_pins(): void
+    {
+        for ($i = 0; $i < 230; $i++) {
+            Pin::query()->create([
+                'device_hash' => hash('sha256', 'kostaa-import:bilet'),
+                'message' => 'Събитие '.$i,
+                'source' => 'bilet',
+                'external_id' => 'wide-'.$i,
+                'latitude' => 42.7,
+                'longitude' => 23.3,
+                'expires_at' => now()->addHour(),
+            ]);
+        }
+
+        $this->getJson('/api/pins?north=44&south=41&east=29&west=22')
+            ->assertOk()
+            ->assertJsonCount(230, 'pins');
+    }
+
+    public function test_a_hidden_or_expired_note_photo_is_not_public(): void
+    {
+        Storage::fake('local');
+        $created = $this->withHeader('X-Device-Id', (string) Str::uuid())->post('/api/pins', [
+            'message' => 'Снимка',
+            'latitude' => 42.7,
+            'longitude' => 23.3,
+            'duration' => '1h',
+            'image' => UploadedFile::fake()->image('note.jpg'),
+        ])->assertCreated();
+        $id = $created->json('id');
+
+        $this->get('/pin-photo/'.$id)->assertOk();
+
+        Pin::query()->whereKey($id)->update(['suppressed_at' => now()]);
+        $this->get('/pin-photo/'.$id)->assertNotFound();
+
+        Pin::query()->whereKey($id)->update(['suppressed_at' => null, 'expires_at' => now()->subMinute()]);
+        $this->get('/pin-photo/'.$id)->assertNotFound();
     }
 
     public function test_an_uploaded_photo_loses_its_location_data(): void

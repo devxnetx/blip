@@ -27,6 +27,9 @@ use Illuminate\Validation\ValidationException;
 
 class PinController extends Controller
 {
+    /** Enough for the whole country in one view. A lower limit silently drops older pins. */
+    private const MAP_LIMIT = 1000;
+
     public function index(Request $request): JsonResponse
     {
         $bounds = $request->validate([
@@ -66,7 +69,7 @@ class PinController extends Controller
             })
             ->exceptBlocked($deviceHash)
             ->latest()
-            ->limit(200)
+            ->limit(self::MAP_LIMIT)
             ->get();
 
         $repliedIds = collect();
@@ -92,7 +95,7 @@ class PinController extends Controller
             ))
             ->values();
 
-        return response()->json(['pins' => $pins])
+        return response()->json(['pins' => $pins], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             ->header('Cache-Control', 'private, no-store');
     }
 
