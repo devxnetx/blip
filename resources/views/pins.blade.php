@@ -1,14 +1,13 @@
 @extends('layouts.site')
 
 @push('head')
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.css') }}?v=5.15.0">
     <style>
         .board {
             display: grid;
-            grid-template-columns: 200px 460px 420px minmax(380px, 1fr);
+            grid-template-columns: minmax(150px, 200px) minmax(250px, 460px) minmax(280px, 420px) minmax(260px, 1fr);
             width: 100%;
             height: 100%;
-            min-width: 1460px;
         }
 
         .col {
@@ -264,12 +263,16 @@
             border-top: 8px solid #1c1b19;
         }
 
+        @media (min-width: 801px) and (max-width: 1100px) {
+            .board { grid-template-columns: minmax(140px, 180px) minmax(0, 1fr) minmax(0, 1fr); }
+            .board > .map-col { display: none; }
+        }
+
         @media (max-width: 800px) {
             .board {
                 display: block;
                 width: 100%;
                 height: auto;
-                min-width: 0;
             }
 
             .board > .col:nth-child(1),
@@ -285,6 +288,18 @@
 
             .pin-open { display: block; overflow: visible; }
             .pin-body { overflow: visible; }
+
+            /* No pin is open yet, so the list to choose from takes its place. */
+            .board.is-cities > .col:nth-child(1),
+            .board.is-list > .col:nth-child(2) {
+                display: block;
+                height: auto;
+                overflow: visible;
+                border-right: 0;
+            }
+
+            .board.is-cities > .col:nth-child(3),
+            .board.is-list > .col:nth-child(3) { display: none; }
         }
     </style>
     @if ($jsonLd)
@@ -294,7 +309,7 @@
 
 @section('content')
     @php($stay = $pin ? \App\Support\Stay22::embedUrl($pin) : null)
-    <div class="board">
+    <div @class(['board', 'is-list' => ! $pin && $city, 'is-cities' => ! $city])>
         <section class="col" aria-label="Градове">
             <div class="col-head">
                 <h2>Градове</h2>
@@ -316,6 +331,9 @@
                 <h2>{{ $city['name'] ?? 'Пинове' }}</h2>
                 @if ($city)
                     <form class="km" method="get" action="{{ $pin ? url()->current() : route('pins.city', $city['slug']) }}">
+                        @if (request()->boolean('list'))
+                            <input type="hidden" name="list" value="1">
+                        @endif
                         @if ($category)
                             <input type="hidden" name="category" value="{{ $category }}">
                         @endif
@@ -323,9 +341,9 @@
                         <input id="km" name="km" type="range" min="1" max="30" step="1" value="{{ $km }}" aria-label="Радиус в километри">
                     </form>
                     <div class="filters">
-                        <a href="{{ ($pin ? url()->current() : route('pins.city', $city['slug'])) }}?{{ http_build_query(['km' => $km]) }}" @class(['on' => $category === null])>Всички</a>
+                        <a href="{{ ($pin ? url()->current() : route('pins.city', $city['slug'])) }}?{{ http_build_query(\Illuminate\Support\Arr::except($query, 'category')) }}" @class(['on' => $category === null])>Всички</a>
                         @foreach ($listed as $slug => $name)
-                            <a href="{{ ($pin ? url()->current() : route('pins.city', $city['slug'])) }}?{{ http_build_query(['km' => $km, 'category' => $slug]) }}" @class(['on' => $category === $slug])>{{ $name }}</a>
+                            <a href="{{ ($pin ? url()->current() : route('pins.city', $city['slug'])) }}?{{ http_build_query([...$query, 'category' => $slug]) }}" @class(['on' => $category === $slug])>{{ $name }}</a>
                         @endforeach
                     </div>
                 @else
@@ -456,7 +474,7 @@
 
 @push('scripts')
     @if (! $stay)
-        <script src="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+        <script src="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.js') }}?v=5.15.0"></script>
     @endif
     <script>
         const cityFind = document.getElementById('city-find');
@@ -584,7 +602,8 @@
         }
 
         const spot = document.getElementById('pin-map');
-        if (spot && !window.matchMedia('(max-width: 800px)').matches) {
+        if (spot && spot.offsetParent !== null && window.maplibregl) {
+        try {
         const latitude = Number(spot.dataset.lat);
         const longitude = Number(spot.dataset.lng);
         const marked = spot.dataset.marked === '1';
@@ -627,6 +646,10 @@
             });
         } else {
             pageMap.on('load', () => pageMap.resize());
+        }
+        } catch {
+            spot.textContent = 'Този браузър не може да покаже картата.';
+            spot.style.cssText = 'display:grid;place-items:center;padding:24px;text-align:center';
         }
         }
     </script>

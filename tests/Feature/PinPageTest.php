@@ -14,6 +14,21 @@ class PinPageTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_a_phone_can_open_the_list_when_the_map_cannot_be_drawn(): void
+    {
+        $phone = ['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'];
+
+        $this->withHeaders($phone)->get('/pins/sofiia')->assertRedirect('/map');
+        $this->withHeaders($phone)->get('/pins/sofiia?list=1')
+            ->assertOk()
+            ->assertSee('board is-list', false);
+        $this->get('/map')
+            ->assertOk()
+            ->assertSee('id="map-fallback"', false)
+            ->assertSee('/pins/sofiia?list=1', false)
+            ->assertDontSee('unpkg.com', false);
+    }
+
     public function test_a_city_filters_the_pin_list_and_a_pin_has_its_own_page(): void
     {
         $here = $this->pin('Концерт на площада', 42.4258, 25.6345, [
@@ -115,7 +130,7 @@ class PinPageTest extends TestCase
             ->assertSee('Докладът е изпратен.')
             ->assertSee('class="pin-head"', false)
             ->assertSee('class="pin-foot"', false)
-            ->assertSee('grid-template-columns: 200px 460px 420px minmax(380px, 1fr)', false)
+            ->assertDontSee('min-width: 1460px', false)
             ->assertSee('viewmode=map', false)
             ->assertSee('hotelsapi=booking', false)
             ->assertSee('showhotels=true', false)

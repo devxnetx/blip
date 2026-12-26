@@ -93,7 +93,8 @@ class PinPageController extends Controller
 
     private function phoneRedirect(Request $request): ?RedirectResponse
     {
-        if (! Phone::is($request->userAgent())) {
+        // The map links here with ?list=1 when the browser cannot draw it.
+        if ($request->boolean('list') || ! Phone::is($request->userAgent())) {
             return null;
         }
 
@@ -189,6 +190,7 @@ class PinPageController extends Controller
             'query' => array_filter([
                 'km' => (string) $km,
                 'category' => $category,
+                'list' => $request->boolean('list') ? '1' : null,
             ], fn (?string $value): bool => $value !== null && $value !== ''),
         ]);
 
