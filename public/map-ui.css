@@ -1,3 +1,6 @@
+/* The map credit stays readable above the cards. */
+.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { z-index: 3000000; }
+
 /* Cards on the map */
 .spot {
     position: relative;

@@ -104,7 +104,8 @@ globalThis.KostaaCards = (() => {
       const label = count > 1 ? `${count} събития на това място` : node.pins[0].message;
       spot.setAttribute('aria-label', label);
       spot.title = count > 1 ? '' : node.pins[0].message;
-      entry.element.style.zIndex = String(holds ? 4000 : 1000 + Math.min(count, 500));
+      // The lower card is on top, so it can cover a foot but never a number.
+      entry.element.style.zIndex = String(holds ? 2000000 : Math.round((90 - node.latitude) * 10000));
     }
 
     function add(node) {

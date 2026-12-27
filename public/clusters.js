@@ -8,7 +8,7 @@ globalThis.KostaaClusters = (() => {
   const STEP = 2;
   const MIN_LEVEL = 4 * STEP;
   const MAX_LEVEL = 18 * STEP;
-  const RADIUS = 56;
+  const RADIUS = 60;
 
   function mercator(latitude, longitude) {
     const limited = Math.max(-85, Math.min(85, latitude));
