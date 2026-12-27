@@ -582,7 +582,16 @@
         // A phone has no room for falling texts. It gets the photo cards of the map, in lanes that never cross.
         // Each lane is one moving layer, so 40 cards cost the phone as little as 5.
         function startPhoneRain(pins) {
-            const cards = pins.filter((pin) => pin.thumb_url || pin.image_url);
+            // A tour in several cities has one poster, so it falls once.
+            const names = new Set();
+            const cards = pins.filter((pin) => {
+                const name = String(pin.message || '').toLowerCase().split(/\s[-–|]\s|,/)[0].trim();
+                if (!(pin.thumb_url || pin.image_url) || names.has(name)) {
+                    return false;
+                }
+                names.add(name);
+                return true;
+            });
             if (cards.length < 5) {
                 return;
             }

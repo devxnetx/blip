@@ -338,6 +338,8 @@
     #panel.has-photo .sheet-grip::after { background: #fff; box-shadow: 0 0 3px rgba(28, 27, 25, 0.5); }
     #panel:not(.has-photo) .pin-head { padding-top: 34px; }
     .browse-head { min-height: 48px; touch-action: none; }
+    #panel .share-row { gap: 6px; }
+    #panel .share-row button { padding: 0 13px; white-space: nowrap; }
 
     /* Cities open over the whole screen, above the bar's edge. */
     #cities-modal { left: 0; right: 0; top: 0; bottom: calc(58px + var(--safe-bottom)); z-index: 9000; width: auto; padding: max(16px, env(safe-area-inset-top)) 16px 0; border-radius: 0; background: var(--paper); }
