@@ -149,6 +149,12 @@ function softenGreyMap() {
   });
 }
 map.on('style.load', softenGreyMap);
+// Without its style the map draws no frames, so an animated move would never happen. It jumps instead.
+let styleReady = false;
+map.once('style.load', () => {
+  styleReady = true;
+});
+const travel = (ms) => (styleReady ? ms : 0);
 let viewTouched = false;
 let placed = false;
 map.on('dragstart', () => {
@@ -744,7 +750,7 @@ function frameMap(west, south, east, north, duration, padding) {
     pitch: 0,
     bearing: map.getBearing(),
     maxZoom: 17,
-    duration: duration ?? 700,
+    duration: travel(duration ?? 700),
     padding: padding || 0,
   });
 }
@@ -3106,11 +3112,8 @@ function showCity(latitude, longitude, options = {}) {
       map.once('moveend', zoomIn);
       window.setTimeout(zoomIn, 700);
     };
-    if (map.isStyleLoaded()) {
-      arm();
-    } else {
-      map.once('load', arm);
-    }
+    // The place does not wait for the background, so a slow one never shows another city.
+    arm();
     return;
   }
   introToken += 1;
@@ -3184,7 +3187,7 @@ function focusOnPhone(pin) {
     center: centerBeside(latitude, longitude, zoom, linkedViewPadding()),
     zoom,
     pitch: 0,
-    duration: 500,
+    duration: travel(500),
   });
   return true;
 }
@@ -3218,7 +3221,7 @@ function focusPin(pin, options = { padPanel: true }) {
     center: centerBeside(latitude, longitude, zoom, padding),
     zoom,
     pitch: 0,
-    duration: 800,
+    duration: travel(800),
   });
   return true;
 }
@@ -3366,11 +3369,7 @@ function placeLinkedPin(pin) {
     drawMarkers();
     drawVenueMarkers();
   };
-  if (map.isStyleLoaded()) {
-    move();
-    return;
-  }
-  map.once('load', move);
+  move();
 }
 
 async function openLinkedPin() {
