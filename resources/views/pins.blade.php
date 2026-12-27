@@ -474,7 +474,7 @@
 
 @push('scripts')
     @if (! $stay)
-        <script src="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.js') }}?v=5.15.0"></script>
+        @include('partials.map-engine')
     @endif
     <script>
         const cityFind = document.getElementById('city-find');

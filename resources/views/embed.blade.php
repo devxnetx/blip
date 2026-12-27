@@ -45,10 +45,37 @@
         }
         .maplibregl-map, .bubble, .fan-stack { font-family: "Sofia Sans", sans-serif; }
         .tail { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 8px solid #fff; filter: drop-shadow(0 2px 1px rgba(28, 27, 25, 0.28)); }
-        .fan-stack { position: relative; width: 64px; height: 58px; cursor: pointer; }
-        .fan-stack.is-arriving { opacity: 0; }
+        .fan-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 156px;
+            cursor: pointer;
+        }
+
+        /* A new pin fades in where it belongs. It never slides in from another place. */
+        .is-new > * { animation: pin-in 160ms ease-out; }
+        @keyframes pin-in { from { opacity: 0; } }
+
+        /* The exact place of a pin that is inside a group. */
+        .pin-dot {
+            display: block;
+            width: 11px;
+            height: 11px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: var(--pin);
+            box-shadow: 0 1px 3px rgba(28, 27, 25, 0.45);
+        }
+
+        .is-flat { font-size: inherit; line-height: inherit; }
+        .is-flat .leaflet-control-attribution { font-size: 11px; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .is-new > * { animation: none; }
+        }
         .fan { position: relative; width: 64px; height: 58px; }
-        .fan-caption { position: absolute; top: calc(100% + 4px); left: 50%; width: 156px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-radius: 8px; background: #fff; box-shadow: 0 3px 8px rgba(28, 27, 25, 0.28); }
+        .fan-caption { width: 156px; margin-top: 4px; display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-radius: 8px; background: #fff; box-shadow: 0 3px 8px rgba(28, 27, 25, 0.28); }
         .fan-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #1c1b19; font-size: 11px; font-weight: 600; line-height: 14px; text-align: center; }
         .fan-more { display: block; margin: 0; color: #5e5a54; font-size: 10px; font-weight: 600; line-height: 13px; text-align: center; }
         .fan .card { position: absolute; width: 40px; height: 48px; border: 2px solid #fff; border-radius: 3px; background: #fff; box-shadow: 0 3px 8px rgba(28, 27, 25, 0.32); overflow: hidden; }
@@ -111,6 +138,12 @@
         #city-list { display: flex; flex-direction: column; gap: 8px; overflow: auto; margin-top: 16px; }
         .city-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; text-align: left; box-shadow: none; background: transparent; border-bottom: 1px solid var(--line); border-radius: 0; }
         .status { position: fixed; z-index: 600; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(420px, calc(100% - 32px)); margin: 0; padding: 8px 12px; border-radius: 999px; background: #1c1b19; color: #f6f4ef; font-size: 14px; font-weight: 600; }
+        /* Bigger zoom buttons for fingers. */
+        @media (pointer: coarse) {
+            .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+            .is-flat .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+        }
+
         .phone-dock { display: contents; }
         #open-list, #open-cities-mobile { display: none; }
         @media (max-width: 800px) {
@@ -180,7 +213,8 @@
         <p class="faint" id="city-empty" hidden>Няма такъв град.</p>
         <div id="city-list"></div>
     </section>
-    <script src="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.js') }}?v=5.15.0"></script>
+    @include('partials.map-engine')
+    <script src="{{ asset('map-pins.js') }}?v={{ filemtime(public_path('map-pins.js')) }}"></script>
     <script src="{{ asset('embed.js') }}?v={{ filemtime(public_path('embed.js')) }}"></script>
 </body>
 </html>

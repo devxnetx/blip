@@ -307,6 +307,11 @@
             text-decoration: underline;
         }
 
+        @media (pointer: coarse) {
+            .legal-links { margin-top: 4px; }
+            .legal-links a { padding: 8px 0; }
+        }
+
         #boot {
             position: fixed;
             inset: 0;

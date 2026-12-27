@@ -181,10 +181,8 @@ const empty = document.getElementById('empty');
 const replyText = document.getElementById('reply-text');
 
 let pins = [];
-let markers = [];
-let pinSpot = new Map();
-let slideGen = 0;
-const SLIDE_MS = 220;
+const pinLayer = KostaaPins.createLayer(map);
+let lastItems = { clusters: [], singles: [] };
 let selected = null;
 const phoneLayout = window.matchMedia('(max-width: 800px)').matches;
 // Clubs stay off until the Клубове buttons are back. The saved choice was:
@@ -790,112 +788,6 @@ function sameSpot(a, b) {
     && Math.abs(a.longitude - b.longitude) < 0.00015;
 }
 
-const BUBBLE_W = 240;
-const OVERLAP_PAD = 8;
-
-function screenPoint(pin, region) {
-  const ready = map && typeof map.project === 'function' && (!map.isStyleLoaded || map.isStyleLoaded());
-  if (ready) {
-    const point = map.project([pin.longitude, pin.latitude]);
-    if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
-      return point;
-    }
-  }
-  const canvas = map && map.getCanvas ? map.getCanvas() : null;
-  const width = canvas ? canvas.clientWidth : 800;
-  const height = canvas ? canvas.clientHeight : 600;
-  const lngDelta = region.longitudeDelta || region.latitudeDelta;
-  return {
-    x: ((pin.longitude - region.longitude) / lngDelta) * width,
-    y: ((region.latitude - pin.latitude) / region.latitudeDelta) * height,
-  };
-}
-
-function bubbleRect(pin, point) {
-  const height = Math.max(pinStackHeight(pin), 64);
-  return {
-    left: point.x - BUBBLE_W / 2,
-    right: point.x + BUBBLE_W / 2,
-    top: point.y - height,
-    bottom: point.y,
-  };
-}
-
-function rectsOverlap(left, right) {
-  return left.left - OVERLAP_PAD < right.right
-    && left.right + OVERLAP_PAD > right.left
-    && left.top - OVERLAP_PAD < right.bottom
-    && left.bottom + OVERLAP_PAD > right.top;
-}
-
-function overlapGroups(entries) {
-  const cell = 240;
-  const buckets = new Map();
-  entries.forEach((entry, index) => {
-    const key = `${Math.floor(entry.rect.left / cell)}:${Math.floor(entry.rect.top / cell)}`;
-    const list = buckets.get(key);
-    if (list) {
-      list.push(index);
-    } else {
-      buckets.set(key, [index]);
-    }
-  });
-
-  const parent = entries.map((_, index) => index);
-  const find = (index) => {
-    let root = index;
-    while (parent[root] !== root) {
-      root = parent[root];
-    }
-    while (parent[index] !== root) {
-      const next = parent[index];
-      parent[index] = root;
-      index = next;
-    }
-    return root;
-  };
-  const unite = (left, right) => {
-    const a = find(left);
-    const b = find(right);
-    if (a !== b) {
-      parent[b] = a;
-    }
-  };
-
-  entries.forEach((entry, index) => {
-    const cx = Math.floor(entry.rect.left / cell);
-    const cy = Math.floor(entry.rect.top / cell);
-    for (let x = cx - 1; x <= cx + 1; x += 1) {
-      for (let y = cy - 1; y <= cy + 1; y += 1) {
-        const list = buckets.get(`${x}:${y}`);
-        if (!list) {
-          continue;
-        }
-        list.forEach((other) => {
-          if (other <= index) {
-            return;
-          }
-          if (rectsOverlap(entry.rect, entries[other].rect)) {
-            unite(index, other);
-          }
-        });
-      }
-    }
-  });
-
-  const groups = new Map();
-  entries.forEach((entry, index) => {
-    const root = find(index);
-    const group = groups.get(root);
-    if (group) {
-      group.push(entry.pin);
-    } else {
-      groups.set(root, [entry.pin]);
-    }
-  });
-  return [...groups.values()];
-}
-
 function groupPins(rows, region, openId) {
   if (!rows.length || !region || !region.latitudeDelta) {
     return { clusters: [], singles: [] };
@@ -919,13 +811,10 @@ function groupPins(rows, region, openId) {
 
   // Screen overlap depends on zoom, not on where the map was dragged.
   // Panning shifts every card by the same pixels, so the groups stay put.
-  const groups = overlapGroups(rows.map((pin) => ({
-    pin,
-    rect: bubbleRect(pin, screenPoint(pin, region)),
-  })));
+  const groups = KostaaPins.groupOverlapping(rows, map);
   const clusters = [];
   const singles = [];
-  groups.forEach((group) => {
+  groups.forEach(({ lead, pins: group }) => {
     let members = group;
     if (openId) {
       const open = group.find((pin) => pin.id === openId);
@@ -941,15 +830,10 @@ function groupPins(rows, region, openId) {
       singles.push({ ...members[0], stackX: 0, stackY: 0, tail: 'center' });
       return;
     }
-    const lats = members.map((pin) => pin.latitude);
-    const lngs = members.map((pin) => pin.longitude);
     clusters.push({
       id: members.map((pin) => pin.id).sort((a, b) => a - b).join('-'),
       count: members.length,
-      latitude: lats.reduce((sum, value) => sum + value, 0) / members.length,
-      longitude: lngs.reduce((sum, value) => sum + value, 0) / members.length,
-      latitudeSpan: Math.max(...lats) - Math.min(...lats),
-      longitudeSpan: Math.max(...lngs) - Math.min(...lngs),
+      ...KostaaPins.groupPlace(members, lead),
       pins: members,
     });
   });
@@ -960,7 +844,7 @@ function fanTitle(pin) {
   return String(pin.message || pin.name || '').trim() || '·';
 }
 
-function fanHtml(pins, arriving) {
+function fanHtml(pins) {
   const rows = Array.isArray(pins) ? pins : [];
   const photos = rows.filter((pin) => safeUrl(pin.image_url));
   const plain = rows.filter((pin) => !safeUrl(pin.image_url));
@@ -977,8 +861,7 @@ function fanHtml(pins, arriving) {
   const hidden = rows.length - chosen.length;
   const more = hidden > 0 ? `<small class="fan-more">покажи още ${hidden}</small>` : '';
   const count = Math.max(1, Math.min(chosen.length, 3));
-  const arrive = arriving ? ' is-arriving' : '';
-  return `<div class="fan-stack${arrive}"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div></div>`;
+  return `<div class="fan-stack"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div><div class="tail"></div></div>`;
 }
 
 function pinBubbleHtml(pin) {
@@ -992,86 +875,6 @@ function pinBubbleHtml(pin) {
   const tailClass = pin.tail === 'right' || pin.tail === 'left' ? ` tail-${pin.tail}` : '';
   const selectedClass = selected && selected.id === pin.id ? ' is-selected' : '';
   return `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${kindHtml || whenHtml ? `<small class="pair">${kindHtml}${whenHtml}</small>` : ''}</div></div><div class="tail"></div></div></div>`;
-}
-
-function rememberPinSpots(items) {
-  const next = new Map();
-  items.singles.forEach((pin) => {
-    next.set(pin.id, [pin.longitude, pin.latitude]);
-  });
-  items.clusters.forEach((cluster) => {
-    const spot = [cluster.longitude, cluster.latitude];
-    cluster.pins.forEach((pin) => next.set(pin.id, spot));
-  });
-  return next;
-}
-
-function spotMoved(from, to) {
-  return Math.abs(from[0] - to[0]) > 0.00002 || Math.abs(from[1] - to[1]) > 0.00002;
-}
-
-function spotNear(from, to) {
-  const region = currentRegion();
-  const limit = Math.max(region && region.latitudeDelta ? region.latitudeDelta : 0, region && region.longitudeDelta ? region.longitudeDelta : 0, 0.02);
-  return Math.abs(from[0] - to[0]) < limit && Math.abs(from[1] - to[1]) < limit;
-}
-
-function runSlides(gen, jobs) {
-  const start = performance.now();
-  const step = (now) => {
-    if (gen !== slideGen) {
-      return;
-    }
-    const t = Math.min(1, (now - start) / SLIDE_MS);
-    const eased = 1 - (1 - t) ** 3;
-    jobs.forEach((job) => {
-      const element = job.marker.getElement();
-      if (!element || !element.isConnected) {
-        return;
-      }
-      job.marker.setLngLat([
-        job.from[0] + (job.to[0] - job.from[0]) * eased,
-        job.from[1] + (job.to[1] - job.from[1]) * eased,
-      ]);
-    });
-    if (t < 1) {
-      requestAnimationFrame(step);
-      return;
-    }
-    const fans = new Set();
-    jobs.forEach((job) => {
-      if (!job.ghost) {
-        return;
-      }
-      job.marker.remove();
-      markers = markers.filter((marker) => marker !== job.marker);
-      if (job.fan) {
-        fans.add(job.fan);
-      }
-    });
-    fans.forEach((fan) => {
-      const stack = fan.querySelector('.is-arriving');
-      if (stack) {
-        stack.classList.remove('is-arriving');
-      }
-      fan.style.pointerEvents = '';
-    });
-  };
-  requestAnimationFrame(step);
-}
-
-function zoomRegion(region, cluster) {
-  const span = Math.max(cluster.latitudeSpan || 0, cluster.longitudeSpan || 0);
-  const latitudeDelta = Math.min(Math.max(span * 2.4, 0.004), REVEAL_DELTA - 0.001);
-  const ratio = region && region.longitudeDelta && region.latitudeDelta
-    ? region.longitudeDelta / region.latitudeDelta
-    : 1;
-  return {
-    latitude: cluster.latitude,
-    longitude: cluster.longitude,
-    latitudeDelta,
-    longitudeDelta: latitudeDelta * ratio,
-  };
 }
 
 function zoomForDelta(latitude, latitudeDelta) {
@@ -1336,91 +1139,63 @@ function startPinSpark(bubble) {
   pinSparkFrame = requestAnimationFrame(tick);
 }
 
+function blockedByPlacing() {
+  return picking || placingId || relocating;
+}
+
+function openMarkerPin(pin) {
+  const region = currentRegion();
+  const close = region && region.latitudeDelta <= REVEAL_DELTA;
+  if (!close || lastItems.singles.length < 2) {
+    focusPin(pin, { padPanel: true });
+  }
+  openPin(pin);
+}
+
+let sparkedBubble = null;
+
 function drawMarkers() {
-  stopPinSpark();
-  slideGen += 1;
-  const gen = slideGen;
-  markers.forEach((marker) => marker.remove());
-  markers = [];
-  const previous = pinSpot;
   const items = groupPins(shownPins(), currentRegion());
-  const canSlide = previous.size > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const jobs = [];
+  lastItems = items;
+  const specs = KostaaPins.groupDots(items.clusters, map);
 
-  items.clusters.forEach((cluster) => {
-    const center = [cluster.longitude, cluster.latitude];
-    const incoming = canSlide && cluster.pins.some((pin) => {
-      const from = previous.get(pin.id);
-      return from && spotMoved(from, center) && spotNear(from, center);
-    });
-    const element = markerElement(
-      fanHtml(cluster.pins, incoming),
-      () => showBounds(zoomRegion(currentRegion(), cluster)),
-    );
-    if (incoming) {
-      element.style.pointerEvents = 'none';
-    }
-    const marker = new maplibregl.Marker({ element, anchor: 'center' })
-      .setLngLat(center)
-      .addTo(map);
-    marker.getElement().style.zIndex = '700';
-    markers.push(marker);
-    if (!incoming) {
-      return;
-    }
-    cluster.pins.forEach((pin) => {
-      const from = previous.get(pin.id);
-      if (!from || !spotMoved(from, center) || !spotNear(from, center)) {
-        return;
+  items.clusters.forEach((cluster) => specs.push({
+    key: `group:${cluster.lead.id}`,
+    html: fanHtml(cluster.pins),
+    latitude: cluster.latitude,
+    longitude: cluster.longitude,
+    anchor: 'bottom',
+    zIndex: 700,
+    onClick: () => {
+      if (!blockedByPlacing()) {
+        showBounds(KostaaPins.groupView(currentRegion(), cluster));
       }
-      const ghost = markerElement(pinBubbleHtml(pin), () => {});
-      ghost.style.pointerEvents = 'none';
-      const ghostMarker = new maplibregl.Marker({ element: ghost, anchor: 'bottom' })
-        .setLngLat(from)
-        .addTo(map);
-      ghostMarker.getElement().style.zIndex = '900';
-      fitBubblePhoto(ghost);
-      markers.push(ghostMarker);
-      jobs.push({ marker: ghostMarker, from, to: center, ghost: true, fan: element });
-    });
-  });
+    },
+  }));
 
-  items.singles.forEach((pin) => {
-    const to = [pin.longitude, pin.latitude];
-    const from = previous.get(pin.id);
-    const slide = canSlide && from && spotMoved(from, to) && spotNear(from, to);
-    const element = markerElement(
-      pinBubbleHtml(pin),
-      () => {
-        const region = currentRegion();
-        const close = region && region.latitudeDelta <= REVEAL_DELTA;
-        if (!close || items.singles.length < 2) {
-          focusPin(pin, { padPanel: true });
-        }
-        openPin(pin);
-      },
-    );
-    const marker = new maplibregl.Marker({
-      element,
-      anchor: 'bottom',
-      offset: [pin.stackX || 0, -(pin.stackY || 0)],
-    })
-      .setLngLat(slide ? from : to)
-      .addTo(map);
-    fitBubblePhoto(element);
-    const sparked = selected && selected.id === pin.id;
-    marker.getElement().style.zIndex = String((sparked ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0));
-    if (sparked) {
-      startPinSpark(element.querySelector('.bubble'));
-    }
-    markers.push(marker);
-    if (slide) {
-      jobs.push({ marker, from, to, ghost: false });
-    }
-  });
-  pinSpot = rememberPinSpots(items);
-  if (jobs.length) {
-    runSlides(gen, jobs);
+  items.singles.forEach((pin) => specs.push({
+    key: `pin:${pin.id}`,
+    html: pinBubbleHtml(pin),
+    latitude: pin.latitude,
+    longitude: pin.longitude,
+    anchor: 'bottom',
+    offset: [pin.stackX || 0, -(pin.stackY || 0)],
+    zIndex: (selected && selected.id === pin.id ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0),
+    onAdd: fitBubblePhoto,
+    onClick: () => {
+      if (!blockedByPlacing()) {
+        openMarkerPin(pin);
+      }
+    },
+  }));
+
+  pinLayer.draw(specs);
+
+  const open = selected ? pinLayer.element(`pin:${selected.id}`) : null;
+  const bubble = open ? open.querySelector('.bubble') : null;
+  if (bubble !== sparkedBubble) {
+    sparkedBubble = bubble;
+    startPinSpark(bubble);
   }
   drawEdges();
   syncTour();
@@ -1470,7 +1245,7 @@ function drawEdges() {
     ? { top: 72, right: 72, bottom: 110, left: 72 }
     : { top: 64, right: 36, bottom: 190, left: 36 };
   const chips = [];
-  groupPins(pins, region).clusters.forEach((cluster) => {
+  lastItems.clusters.forEach((cluster) => {
     const point = map.project([cluster.longitude, cluster.latitude]);
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
       return;
@@ -1526,15 +1301,24 @@ function drawEdges() {
       button.append(arrow, label);
     }
     button.addEventListener('click', () => {
-      showBounds(zoomRegion(currentRegion(), chip.cluster));
+      showBounds(KostaaPins.groupView(currentRegion(), chip.cluster));
     });
     root.append(button);
   });
 }
 
+const moveEdges = KostaaPins.perFrame(drawEdges);
 map.on('move', () => {
   if (placed) {
-    drawEdges();
+    moveEdges();
+  }
+});
+
+// Groups follow the zoom while it runs, so a pin is not left in a group from the old zoom.
+const regroup = KostaaPins.throttle(drawMarkers, 140);
+map.on('zoom', () => {
+  if (placed) {
+    regroup();
   }
 });
 
@@ -1730,7 +1514,7 @@ function drawVenueMarkers() {
     const width = Math.max(46, 16 + String(cluster.count).length * 12);
     const element = markerElement(
       `<div class="count club" style="width:${width}px">(${cluster.count})</div>`,
-      () => showBounds(zoomRegion(currentRegion(), cluster)),
+      () => showBounds(KostaaPins.groupView(currentRegion(), cluster)),
     );
     const marker = new maplibregl.Marker({ element, anchor: 'center' })
       .setLngLat([cluster.longitude, cluster.latitude])
@@ -2135,9 +1919,7 @@ async function openPin(pin) {
     scroller.scrollTop = 0;
   }
   renderPanel();
-  if (map.isStyleLoaded()) {
-    drawMarkers();
-  }
+  drawMarkers();
 
   if (pin.imported) {
     return;
@@ -2170,9 +1952,7 @@ function closePanel() {
   replies = [];
   panel.hidden = true;
   syncSheetScrim();
-  if (map.isStyleLoaded()) {
-    drawMarkers();
-  }
+  drawMarkers();
   if (wasOpen) {
     if (viewBeforePin) {
       restoreView();
@@ -3414,14 +3194,10 @@ async function showTourPin() {
       padding: { top: 72, right: 16, bottom: 200, left: 16 },
       duration: 700,
     });
-    if (map.isStyleLoaded()) {
-      drawMarkers();
-    }
-  }
-  await waitForMapMove(1200);
-  if (map.isStyleLoaded()) {
     drawMarkers();
   }
+  await waitForMapMove(1200);
+  drawMarkers();
   return true;
 }
 
