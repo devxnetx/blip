@@ -52,6 +52,10 @@ Schedule::command('pins:prune-photos')
     ->everyFiveMinutes()
     ->withoutOverlapping(10);
 
+Schedule::command('pins:make-thumbs')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(30);
+
 Schedule::command('pins:discord-today')
     ->dailyAt('08:00')
     ->timezone('Europe/Sofia')

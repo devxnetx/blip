@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Pin;
 use GdImage;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -12,6 +13,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PinPhoto
 {
+    /** The small square copy that maps, lists, and the homepage show. Sharp up to 120 points on a phone. */
+    private const THUMB_PIXELS = 360;
+
+    private const THUMB_QUALITY = 74;
+
     public static function storeUpload(UploadedFile $file): string
     {
         $bytes = self::withoutMetadata((string) file_get_contents($file->getRealPath()), $file->getRealPath());
@@ -35,6 +41,8 @@ class PinPhoto
         }
 
         $old = $pin->image_path;
+        // The small public copy goes first: the row stops pointing at it once the photo has moved.
+        Storage::disk('public')->delete(self::thumbKey($old));
         $absolute = Storage::disk('public')->path($old);
         $bytes = self::withoutMetadata((string) Storage::disk('public')->get($old), $absolute);
         $name = (string) Str::uuid().'.jpg';
@@ -52,15 +60,59 @@ class PinPhoto
         }
 
         if (self::isPrivatePath($path)) {
-            Storage::disk('local')->delete(self::localKey(substr($path, strlen('notes/'))));
+            Storage::disk('local')->delete([
+                self::localKey(substr($path, strlen('notes/'))),
+                self::localKey(self::thumbKey(substr($path, strlen('notes/')))),
+            ]);
 
             return;
         }
 
-        Storage::disk('public')->delete($path);
+        Storage::disk('public')->delete([$path, self::thumbKey($path)]);
     }
 
-    public static function response(Pin $pin): Response
+    /**
+     * Saves the small copy of a photo. Does nothing when a current one is already there.
+     */
+    public static function makeThumb(?string $path): bool
+    {
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        [$disk, $source, $target] = self::places($path);
+
+        if (! $disk->exists($source)) {
+            return false;
+        }
+
+        // An import can save a new photo under the old name, so the dates are compared.
+        if ($disk->exists($target) && $disk->lastModified($target) >= $disk->lastModified($source)) {
+            return false;
+        }
+
+        $jpeg = self::square((string) $disk->get($source));
+
+        return $jpeg !== null && $disk->put($target, $jpeg);
+    }
+
+    public static function hasThumb(?string $path): bool
+    {
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        [$disk, , $target] = self::places($path);
+
+        return $disk->exists($target);
+    }
+
+    public static function thumbKey(string $path): string
+    {
+        return 'thumbs/'.$path.'.jpg';
+    }
+
+    public static function response(Pin $pin, bool $thumb = false): Response
     {
         if (! $pin->isAnonymous() || ! is_string($pin->image_path) || $pin->image_path === '') {
             abort(404);
@@ -71,7 +123,7 @@ class PinPhoto
             abort(404);
         }
 
-        $bytes = self::read($pin->image_path);
+        $bytes = ($thumb ? self::readThumb($pin->image_path) : null) ?? self::read($pin->image_path);
 
         if (! is_string($bytes) || $bytes === '') {
             abort(404);
@@ -93,6 +145,73 @@ class PinPhoto
     public static function localKey(string $name): string
     {
         return 'pin-photos/'.$name;
+    }
+
+    /**
+     * @return array{0: Filesystem, 1: string, 2: string}
+     */
+    private static function places(string $path): array
+    {
+        if (self::isPrivatePath($path)) {
+            $name = substr($path, strlen('notes/'));
+
+            return [Storage::disk('local'), self::localKey($name), self::localKey(self::thumbKey($name))];
+        }
+
+        return [Storage::disk('public'), $path, self::thumbKey($path)];
+    }
+
+    private static function readThumb(string $path): ?string
+    {
+        [$disk, , $target] = self::places($path);
+
+        return $disk->exists($target) ? $disk->get($target) : null;
+    }
+
+    /**
+     * Cuts the middle square out of a photo. A tall poster keeps its upper part, where the name is.
+     */
+    private static function square(string $bytes): ?string
+    {
+        $size = @getimagesizefromstring($bytes);
+
+        // A small file can still unpack to more pixels than the server has memory for.
+        if ($size === false || $size[0] < 1 || $size[1] < 1 || $size[0] * $size[1] > 40_000_000) {
+            return null;
+        }
+
+        $image = @imagecreatefromstring($bytes);
+
+        if ($image === false) {
+            return null;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $side = min($width, $height);
+        $pixels = min(self::THUMB_PIXELS, $side);
+        $thumb = imagecreatetruecolor($pixels, $pixels);
+
+        if ($thumb === false) {
+            imagedestroy($image);
+
+            return null;
+        }
+
+        $white = imagecolorallocate($thumb, 255, 255, 255);
+        imagefilledrectangle($thumb, 0, 0, $pixels, $pixels, $white === false ? 0 : $white);
+        $left = intdiv($width - $side, 2);
+        $top = intdiv($height - $side, 4);
+        imagecopyresampled($thumb, $image, 0, 0, $left, $top, $pixels, $pixels, $side, $side);
+        imagedestroy($image);
+        imageinterlace($thumb, true);
+
+        ob_start();
+        imagejpeg($thumb, null, self::THUMB_QUALITY);
+        $jpeg = ob_get_clean();
+        imagedestroy($thumb);
+
+        return is_string($jpeg) && $jpeg !== '' ? $jpeg : null;
     }
 
     private static function read(string $path): ?string

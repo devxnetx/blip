@@ -108,6 +108,7 @@
         .pin-head { padding: 18px 18px 12px; border-bottom: 1px solid var(--line); }
         .pin-head h1 { font-family: "Sofia Sans", sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
         .pin-head .meta { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+        .pin-head .date { margin: 6px 0 0; font-size: 17px; font-weight: 700; }
         .pin-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 18px; }
         .pin-body img { display: block; width: 100%; border-radius: 14px; background: var(--paper); }
         .pin-body .story { margin: 14px 0 0; white-space: pre-wrap; }
@@ -191,7 +192,7 @@
         #pin-report-cancel { margin-top: 8px; border: 0; background: none; color: var(--muted); }
         .share-status { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
         .detail { padding: 18px 18px 28px; }
-        .detail h1 { font-family: "Sofia Sans", sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
+        .detail h1, .detail h2 { font-family: "Sofia Sans", sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
         .open-map { display: inline-flex; margin-top: 16px; color: var(--pin); font-weight: 700; }
         .replies { margin-top: 18px; }
         .replies article { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--paper); }
@@ -268,38 +269,91 @@
             .board > .map-col { display: none; }
         }
 
+        .day {
+            margin: 0;
+            padding: 14px 14px 6px;
+            font-size: 15px;
+            letter-spacing: -0.01em;
+        }
+
+        .city-strip, .back-link { display: none; }
+
         @media (max-width: 800px) {
-            .board {
-                display: block;
-                width: 100%;
-                height: auto;
+            .board { display: block; width: 100%; height: auto; }
+            .board > .col { display: none; height: auto; overflow: visible; border-right: 0; background: var(--paper); }
+            .board.is-cities > .cities-col,
+            .board.is-list > .list-col,
+            .board.is-pin > .pin-col,
+            .board.is-pin > .list-col { display: block; }
+            /* The event first, then the others in the city. */
+            .board.is-pin { display: flex; flex-direction: column; }
+            .board.is-pin > .pin-col { order: -1; }
+            .is-pin .pin-row.on { display: none; }
+
+            .col-head { position: static; padding: 20px 16px 12px; background: none; border: 0; }
+            .col-head h1, .col-head h2 { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.035em; }
+            .km { display: none; }
+
+            /* All cities, as big targets */
+            .city-find { height: 50px; margin-top: 14px; padding: 0 16px; border: 0; border-radius: 16px; font-size: 17px; }
+            #city-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 20px; }
+            .choice { flex-direction: column; justify-content: center; gap: 2px; min-height: 74px; padding: 12px 16px; border: 0; border-radius: 18px; background: var(--field); font-size: 18px; }
+            .choice[hidden] { display: none; }
+            .choice small { font-size: 15px; font-weight: 500; }
+
+            /* The other cities stay one tap away */
+            .city-strip {
+                position: sticky;
+                z-index: 20;
+                top: 57px;
+                display: flex;
+                gap: 8px;
+                padding: 10px 16px;
+                overflow-x: auto;
+                scrollbar-width: none;
+                background: var(--paper);
             }
 
-            .board > .col:nth-child(1),
-            .board > .col:nth-child(2),
-            .board > .map-col { display: none; }
-
-            .board > .col:nth-child(3) {
-                display: block;
-                height: auto;
-                overflow: visible;
-                border-right: 0;
+            .city-strip::-webkit-scrollbar { display: none; }
+            .city-strip a, .filters a {
+                flex: none;
+                display: inline-flex;
+                align-items: center;
+                min-height: 40px;
+                padding: 0 16px;
+                border-radius: 999px;
+                background: var(--field);
+                color: var(--ink);
+                font-size: 15px;
+                font-weight: 600;
+                text-decoration: none;
             }
 
-            .pin-open { display: block; overflow: visible; }
-            .pin-body { overflow: visible; }
+            .city-strip a.on, .filters a.on { background: var(--ink); color: var(--card); }
+            .filters { flex-wrap: nowrap; gap: 8px; margin: 12px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+            .filters::-webkit-scrollbar { display: none; }
+            .is-pin .filters { display: none; }
 
-            /* No pin is open yet, so the list to choose from takes its place. */
-            .board.is-cities > .col:nth-child(1),
-            .board.is-list > .col:nth-child(2) {
-                display: block;
-                height: auto;
-                overflow: visible;
-                border-right: 0;
-            }
+            /* Events */
+            .day { padding: 16px 20px 8px; font-size: 17px; }
+            .pin-row { align-items: center; gap: 14px; margin: 0 12px 8px; padding: 10px; border: 0; border-radius: 20px; background: var(--field); }
+            .pin-row img { width: 76px; height: 76px; border-radius: 14px; }
+            .pin-row strong { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 17px; font-weight: 600; line-height: 1.22; }
+            .pin-row small { margin-top: 5px; font-size: 14px; font-weight: 500; }
 
-            .board.is-cities > .col:nth-child(3),
-            .board.is-list > .col:nth-child(3) { display: none; }
+            /* One event */
+            .back-link { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 16px 0 10px; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; }
+            .pin-open { overflow: visible; }
+            .pin-head { padding: 0 16px 14px; border: 0; background: none; }
+            .pin-head h1 { font-size: 30px; font-weight: 700; line-height: 1.1; text-wrap: balance; }
+            .pin-head .meta { font-size: 17px; }
+            .pin-body { overflow: visible; padding: 0 16px 16px; }
+            .pin-body img { border-radius: 20px; }
+            .pin-body .story { font-size: 17px; }
+            .open-map { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 16px; background: var(--pin); color: #fff; font-size: 17px; text-decoration: none; }
+            .pin-foot { padding: 0 16px 8px; border: 0; background: none; }
+            .share-row button { min-height: 44px; padding: 0 16px; border: 0; background: var(--field); color: var(--ink); }
+            .is-pin .list-col { margin-top: 12px; border-top: 1px solid var(--line); }
         }
     </style>
     @if ($jsonLd)
@@ -309,8 +363,8 @@
 
 @section('content')
     @php($stay = $pin ? \App\Support\Stay22::embedUrl($pin) : null)
-    <div @class(['board', 'is-list' => ! $pin && $city, 'is-cities' => ! $city])>
-        <section class="col" aria-label="Градове">
+    <div @class(['board', 'is-list' => ! $pin && $city, 'is-cities' => ! $city, 'is-pin' => (bool) $pin])>
+        <section class="col cities-col" aria-label="Градове">
             <div class="col-head">
                 <h2>Градове</h2>
                 <input id="city-find" class="city-find" type="search" placeholder="Търси град" autocomplete="off" aria-label="Търси град">
@@ -326,9 +380,22 @@
             <p id="city-empty" class="quiet" hidden style="padding: 12px 14px;">Няма такъв град.</p>
         </section>
 
-        <section class="col" aria-label="Пинове">
+        <section class="col list-col" aria-label="Пинове">
+            @if ($city && ! $pin)
+                <nav class="city-strip" aria-label="Други градове">
+                    @foreach (collect($cities)->sortByDesc(fn ($row) => [$row['slug'] === $city['slug'], $row['count'] > 0]) as $row)
+                        <a href="{{ route('pins.city', $row['slug']) }}" @class(['on' => $row['slug'] === $city['slug']])>{{ $row['name'] }}</a>
+                    @endforeach
+                </nav>
+            @endif
             <div class="col-head">
-                <h2>{{ $city['name'] ?? 'Пинове' }}</h2>
+                @if ($pin)
+                    <h2>Още в {{ $city['name'] }}</h2>
+                @elseif ($city)
+                    <h1>{{ $city['name'] }}</h1>
+                @else
+                    <h2>Пинове</h2>
+                @endif
                 @if ($city)
                     <form class="km" method="get" action="{{ $pin ? url()->current() : route('pins.city', $city['slug']) }}">
                         @if (request()->boolean('list'))
@@ -351,18 +418,23 @@
                 @endif
             </div>
             @if ($city)
+                @php($day = '')
                 @forelse ($pins as $row)
+                    @if (\App\Support\PinPage::dayLabel($row['pin']) !== $day)
+                        @php($day = \App\Support\PinPage::dayLabel($row['pin']))
+                        <h3 class="day">{{ $day }}</h3>
+                    @endif
                     <a class="pin-row{{ $pin && $pin->is($row['pin']) ? ' on' : '' }}" href="{{ $row['path'] }}?{{ http_build_query($query) }}"@if ($row['pin']->isAnonymous()) rel="nofollow" data-nosnippet @endif>
                         @if ($row['pin']->imageUrl())
-                            <img src="{{ $row['pin']->imageUrl() }}" alt="">
+                            <img src="{{ $row['pin']->thumbUrl() }}" alt="" width="76" height="76" loading="lazy" decoding="async">
                         @endif
                         <span class="copy">
                             <strong>{{ $row['pin']->message }}</strong>
                             <small>
-                                {{ collect([\App\Models\Category::label($row['pin']->category), \App\Support\PinPage::distanceLabel($row['meters'])])->filter(fn ($part) => $part !== '' && $part !== '—')->implode(' · ') }}
-                                @if (\App\Support\PinPage::whenLabel($row['pin']) !== '')
-                                    · <span @class(['soon' => \App\Support\PinPage::startsSoon($row['pin'])])>{{ \App\Support\PinPage::whenLabel($row['pin']) }}</span>
-                                @endif
+                                <span @class(['soon' => \App\Support\PinPage::startsSoon($row['pin'])])>{{ \App\Support\PinPage::hourLabel($row['pin']) }}</span>
+                                @foreach (array_filter([\App\Models\Category::label($row['pin']->category), \App\Support\PinPage::distanceLabel($row['meters'])], fn ($part) => $part !== '' && $part !== '—') as $part)
+                                    · {{ $part }}
+                                @endforeach
                             </small>
                         </span>
                     </a>
@@ -372,8 +444,9 @@
             @endif
         </section>
 
-        <section class="col {{ $pin ? 'pin-open' : '' }}" aria-label="Пин">
+        <section class="col pin-col {{ $pin ? 'pin-open' : '' }}" aria-label="Пин">
             @if ($pin)
+                <a class="back-link" href="{{ route('pins.city', $city['slug']) }}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>{{ $city['name'] }}</a>
                 <header class="pin-head">
                     <h1>{{ $pin->message }}</h1>
                     <p class="meta">
@@ -382,6 +455,9 @@
                             · <span @class(['soon' => \App\Support\PinPage::startsSoon($pin)])>{{ \App\Support\PinPage::whenLabel($pin) }}</span>
                         @endif
                     </p>
+                    @if ($pin->starts_at?->isFuture())
+                        <p class="date"><time datetime="{{ $pin->starts_at->toIso8601String() }}">{{ \App\Support\PinPage::dayLabel($pin) }}, {{ $pin->starts_at->copy()->timezone('Europe/Sofia')->format('H:i') }}</time></p>
+                    @endif
                 </header>
                 <div class="pin-body">
                     @if ($pin->imageUrl())
@@ -413,7 +489,11 @@
                 </footer>
             @else
                 <div class="detail">
-                    <h1>{{ $city['name'] ?? 'Пинове' }}</h1>
+                    @if ($city)
+                        <h2>{{ $city['name'] }}</h2>
+                    @else
+                        <h1>Пинове</h1>
+                    @endif
                     <p class="quiet">{{ $city ? 'Избери пин от списъка.' : 'Избери град, после пин.' }}</p>
                 </div>
             @endif

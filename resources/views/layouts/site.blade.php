@@ -11,7 +11,7 @@
         })();
     </script>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     @include('partials.social')
     @include('partials.icons')
     @include('partials.umami')
@@ -587,8 +587,11 @@
         }
     </style>
     @stack('head')
+    @isset($phoneBar)
+        <link rel="stylesheet" href="{{ asset('phone-bar.css') }}?v={{ filemtime(public_path('phone-bar.css')) }}">
+    @endisset
 </head>
-<body @class(['is-wide' => $wide ?? false])>
+<body @class(['is-wide' => $wide ?? false, 'has-phone-bar' => isset($phoneBar)])>
     @include('partials.site-nav')
     @auth
         @include('partials.admin-dock')
@@ -596,6 +599,9 @@
     <main @class(['is-wide' => $wide ?? false])>
         @yield('content')
     </main>
+    @isset($phoneBar)
+        @include('partials.phone-bar', $phoneBar)
+    @endisset
     @stack('scripts')
     <script>
         (function () {

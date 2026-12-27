@@ -8,7 +8,13 @@ The website and API behind [kostaa.space](https://kostaa.space): a map of events
 - SQLite by default. Set `DB_CONNECTION` for anything else
 - MapLibre GL 5.15, served from `public/vendor`, with OpenFreeMap tiles
 - Browsers without WebGL (Chrome with graphics acceleration off) get the same map from `public/flat-map.js`, drawn with Leaflet and protomaps-leaflet. `public/map-engine.js` picks one. Add `?map=simple` to `/map` to see it in any browser
-- Plain JavaScript in `public/map.js` and `public/embed.js`, with grouping and drawing of pins shared in `public/map-pins.js`. There is no build step for the map
+- Plain JavaScript with no build step. The map page loads these in order:
+  - `public/clusters.js` groups the pins into one fixed tree. `blip-app/src/cluster.js` is the same code, so change both together
+  - `public/map-cards.js` draws the photo cards and moves them when a stack opens
+  - `public/sheet.js` is the drawer that follows the finger on a phone
+  - `public/map-browse.js` is the event list
+  - `public/map.js` is everything else
+- `public/embed.js` is the partner widget. It still groups pins with `public/map-pins.js`
 
 ## Run it locally
 
@@ -29,7 +35,12 @@ Open `http://localhost:8002/map`. A new database has no events. Fill it with one
 php artisan test
 ```
 
-They use an in-memory database and fake every outside request. GitHub runs them on each pull request.
+They use an in-memory database and fake every outside request. The grouping has its own tests:
+
+```bash
+node --test tests/js/*.test.js
+```
+ GitHub runs them on each pull request.
 
 ## Where things are
 
@@ -45,7 +56,7 @@ They use an in-memory database and fake every outside request. GitHub runs them 
 
 ## Event imports
 
-`php artisan pins:import-sporten`, `pins:import-eventibg`, `pins:import-aktualnitenovini`, `pins:import-kupibileti`, and `pins:import-bilet` run on the schedule. The server needs the usual Laravel cron line for `php artisan schedule:run`. The schedule also deletes the photos of expired pins every five minutes (`pins:prune-photos`).
+`php artisan pins:import-sporten`, `pins:import-eventibg`, `pins:import-aktualnitenovini`, `pins:import-kupibileti`, and `pins:import-bilet` run on the schedule. The server needs the usual Laravel cron line for `php artisan schedule:run`. The schedule also deletes the photos of expired pins every five minutes (`pins:prune-photos`), and makes the small copy of any photo that has none (`pins:make-thumbs`). Lists, the map, and the homepage show the small copies.
 
 Answers to lead emails go to `RESEND_REPLY_TO`. Set it to an inbox that someone reads. Without it they go to the `RESEND_FROM` address.
 

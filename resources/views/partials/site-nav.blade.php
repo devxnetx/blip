@@ -30,9 +30,7 @@
     </div>
     <div class="nav-menu" id="site-menu">
         <div class="links links-place">
-            @unless (\App\Support\Phone::is(request()->userAgent()))
                 <a href="{{ route('pins') }}" @class(['is-on' => request()->routeIs('pins', 'pins.city', 'pins.show')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-pin"></use></svg>Пинове</a>
-            @endunless
             <a href="{{ route('map') }}" @class(['map-link', 'is-on' => request()->routeIs('map')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-map"></use></svg>Картата</a>
             <a class="discord-link" href="https://discord.com/channels/1574875809603133562" target="_blank" rel="noopener noreferrer"><svg class="nav-icon" aria-hidden="true"><use href="#nav-discord"></use></svg>Discord</a>
             <a href="{{ route('changelog') }}" @class(['is-on' => request()->routeIs('changelog')])><svg class="nav-icon" aria-hidden="true"><use href="#nav-changelog"></use></svg>Changelog</a>

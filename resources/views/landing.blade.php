@@ -109,6 +109,49 @@
             to { transform: translate3d(var(--drift, 0px), 128vh, 0); }
         }
 
+        .lane {
+            position: absolute;
+            top: 0;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            will-change: transform;
+        }
+
+        .rain.on .lane { opacity: 1; animation: lane linear infinite; }
+
+        @keyframes lane {
+            from { transform: translate3d(-50%, -50%, 0); }
+            to { transform: translate3d(-50%, 0, 0); }
+        }
+
+        .photo-pin {
+            position: relative;
+            display: block;
+            width: 62px;
+            height: 72px;
+            border: 3px solid #fff;
+            border-radius: 15px;
+            background: #e2ddd4;
+            box-shadow: 0 5px 12px rgba(28, 27, 25, 0.24);
+            transform: rotate(var(--tilt, 0deg));
+            pointer-events: auto;
+        }
+
+        .photo-pin img { display: block; width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
+
+        .photo-pin::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: -13px;
+            width: 9px;
+            height: 9px;
+            margin-left: -7px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: var(--pin);
+        }
+
         .bubble {
             position: relative;
             display: flex;
@@ -371,11 +414,12 @@
 
         @media (max-width: 700px) {
             body { overflow-x: hidden; }
-            a.drop { width: 220px; }
-            .bubble img { width: 60px; height: 60px; }
             .center { padding: 56px 14px 48px; }
             h1 { font-size: 26px; }
-            .lede { font-size: 13px; }
+            .lede { font-size: 16px; }
+            .hero-actions > a { height: 48px; border-radius: 12px; font-size: 15px; white-space: nowrap; }
+            .hero-actions .view-map { flex-grow: 1.35; }
+            .discord-link { width: 48px; }
             .street span { font-size: 10px; }
             .street .n1, .street .n3 { display: none; }
             .street.h .n2 { left: calc(57% + 30px); transform: translateY(-50%); }
@@ -390,6 +434,7 @@
                 opacity: 1;
                 top: var(--rest, 12%);
             }
+            .rain.on .lane { animation: none; transform: translate3d(-50%, 0, 0); }
             #boot { transition: none; }
         }
     </style>
@@ -440,9 +485,7 @@
             @endif
             <div class="hero-actions">
                 <a class="discord-link" href="{{ \App\Support\SiteLinks::DISCORD }}" target="_blank" rel="noopener noreferrer" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.27 5.33A17.4 17.4 0 0 0 15 4a.1.1 0 0 0-.1.05c-.18.33-.39.76-.53 1.09a16.1 16.1 0 0 0-4.74 0c-.14-.34-.36-.76-.54-1.09A.1.1 0 0 0 9 4a17.4 17.4 0 0 0-4.27 1.33.09.09 0 0 0-.04.03C2.2 9.05 1.5 12.67 1.84 16.24c0 .03.02.06.05.07 1.8 1.32 3.53 2.12 5.24 2.65a.1.1 0 0 0 .11-.04c.4-.55.76-1.13 1.07-1.74a.1.1 0 0 0-.05-.14 11.2 11.2 0 0 1-1.53-.73.1.1 0 0 1-.01-.17c.1-.08.2-.16.3-.24a.1.1 0 0 1 .1-.01c3.2 1.46 6.66 1.46 9.82 0a.1.1 0 0 1 .1.01c.1.08.2.16.3.24a.1.1 0 0 1-.01.17c-.49.28-1 .52-1.53.73a.1.1 0 0 0-.05.14c.32.61.68 1.19 1.07 1.74a.1.1 0 0 0 .11.04c1.72-.53 3.45-1.33 5.24-2.65a.1.1 0 0 0 .05-.07c.41-4.2-.69-7.79-2.9-10.88a.08.08 0 0 0-.04-.03zM8.52 14.1c-.96 0-1.75-.88-1.75-1.96s.77-1.96 1.75-1.96 1.76.88 1.75 1.96c0 1.08-.77 1.96-1.75 1.96zm6.96 0c-.96 0-1.75-.88-1.75-1.96s.78-1.96 1.75-1.96 1.75.88 1.75 1.96c.01 1.08-.78 1.96-1.75 1.96z"/></svg></a>
-                @unless (\App\Support\Phone::is(request()->userAgent()))
                     <a class="pins-link" href="{{ route('pins') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Пинове</a>
-                @endunless
                 <a class="view-map" href="{{ route('map') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>Виж картата</a>
             </div>
             <p class="legal-links">
@@ -522,7 +565,7 @@
                 const img = document.createElement('img');
                 img.alt = '';
                 img.decoding = 'async';
-                img.src = pin.image_url;
+                img.src = pin.thumb_url || pin.image_url;
                 card.appendChild(img);
             }
             const info = document.createElement('div');
@@ -536,12 +579,59 @@
             return card;
         }
 
+        // A phone has no room for falling texts. It gets the photo cards of the map, in lanes that never cross.
+        // Each lane is one moving layer, so 40 cards cost the phone as little as 5.
+        function startPhoneRain(pins) {
+            const cards = pins.filter((pin) => pin.thumb_url || pin.image_url);
+            if (cards.length < 5) {
+                return;
+            }
+            const width = window.innerWidth;
+            const count = Math.max(4, Math.round(width / 84));
+            for (let index = 0; index < count; index += 1) {
+                const own = cards.filter((_, at) => at % count === index);
+                while (own.length * 150 < window.innerHeight + 200) {
+                    own.push(...own);
+                }
+                const lane = document.createElement('div');
+                lane.className = 'lane';
+                lane.style.left = ((index + 0.5) * 100 / count) + '%';
+                const half = document.createElement('div');
+                own.slice(0, 12).forEach((pin, at) => {
+                    const card = document.createElement('a');
+                    card.className = 'photo-pin';
+                    card.href = '/map?pin=' + encodeURIComponent(pin.id);
+                    card.setAttribute('aria-label', pin.message || '');
+                    card.style.marginTop = (52 + ((index * 5 + at * 3) % 7) * 14) + 'px';
+                    card.style.setProperty('--tilt', (((index + at) % 5) - 2) * 2.5 + 'deg');
+                    const image = document.createElement('img');
+                    image.alt = '';
+                    image.decoding = 'async';
+                    image.src = pin.thumb_url || pin.image_url;
+                    card.append(image);
+                    half.append(card);
+                });
+                const copy = half.cloneNode(true);
+                copy.setAttribute('aria-hidden', 'true');
+                copy.querySelectorAll('a').forEach((link) => { link.tabIndex = -1; });
+                lane.append(half, copy);
+                rain.append(lane);
+                // The same speed on every screen: 26 to 38 pixels a second.
+                const seconds = half.offsetHeight / (26 + (index * 5) % 13);
+                lane.style.animationDuration = seconds.toFixed(1) + 's';
+                lane.style.animationDelay = (-seconds * ((index * 0.37) % 1)).toFixed(1) + 's';
+            }
+        }
+
         function startRain(pins) {
             if (!pins.length) {
                 return;
             }
-            const falling = window.matchMedia('(max-width: 700px)').matches ? pins.slice(0, 8) : pins;
-            falling.forEach((pin, index) => {
+            if (window.matchMedia('(max-width: 700px)').matches) {
+                startPhoneRain(pins);
+                return;
+            }
+            pins.forEach((pin, index) => {
                 const drop = document.createElement('a');
                 const duration = 34 + (index % 6) * 3;
                 drop.className = 'drop';
@@ -557,7 +647,7 @@
         }
 
         async function load() {
-            const response = await fetch('/api/pins/latest?limit=48', {
+            const response = await fetch('/api/pins/latest?limit=48&short=1', {
                 headers: { Accept: 'application/json' },
             });
             if (!response.ok) throw new Error('latest');

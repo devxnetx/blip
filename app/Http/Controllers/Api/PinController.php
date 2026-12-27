@@ -32,6 +32,9 @@ class PinController extends Controller
     /** Enough for the whole country in one view. A lower limit silently drops older pins. */
     private const MAP_LIMIT = 1000;
 
+    /** The short form has no long texts, so the whole country fits in one answer for longer. */
+    private const SHORT_LIMIT = 4000;
+
     public function index(Request $request): JsonResponse
     {
         $bounds = $request->validate([
@@ -41,7 +44,9 @@ class PinController extends Controller
             'west' => ['required', 'numeric', 'between:-180,180'],
             'period' => ['nullable', 'in:today'],
             'ahead' => ['nullable', 'integer', 'between:1,30'],
+            'short' => ['nullable', 'boolean'],
         ]);
+        $short = $request->boolean('short');
 
         if ($bounds['north'] < $bounds['south'] || $bounds['east'] < $bounds['west']) {
             throw ValidationException::withMessages([
@@ -80,22 +85,16 @@ class PinController extends Controller
             })
             ->exceptBlocked($deviceHash)
             ->latest()
-            ->limit(self::MAP_LIMIT)
+            ->limit($short ? self::SHORT_LIMIT : self::MAP_LIMIT)
             ->get();
 
         $repliedIds = collect();
         $reportedIds = collect();
 
         if ($deviceHash !== null && $pins->isNotEmpty()) {
-            $ids = $pins->pluck('id');
-            $repliedIds = Reply::query()
-                ->where('device_hash', $deviceHash)
-                ->whereIn('pin_id', $ids)
-                ->pluck('pin_id');
-            $reportedIds = Report::query()
-                ->where('device_hash', $deviceHash)
-                ->whereIn('pin_id', $ids)
-                ->pluck('pin_id');
+            // One device answers and reports a handful of pins, so its own rows are read, not the whole map's.
+            $repliedIds = Reply::query()->where('device_hash', $deviceHash)->pluck('pin_id');
+            $reportedIds = Report::query()->where('device_hash', $deviceHash)->pluck('pin_id');
         }
 
         $pins = $pins
@@ -103,6 +102,7 @@ class PinController extends Controller
                 $deviceHash !== null && hash_equals($pin->device_hash, $deviceHash),
                 $repliedIds->contains($pin->id),
                 $reportedIds->contains($pin->id),
+                $short,
             ))
             ->values();
 
@@ -126,7 +126,7 @@ class PinController extends Controller
             ->latest()
             ->limit($limit)
             ->get()
-            ->map(fn (Pin $pin) => $pin->toApi(false))
+            ->map(fn (Pin $pin) => $pin->toApi(false, short: $request->boolean('short')))
             ->values();
 
         return response()->json(['pins' => $pins])

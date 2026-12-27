@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('partials.social')
     @include('partials.umami')
@@ -73,21 +73,6 @@
             border-radius: 14px;
             padding: 4px;
             box-shadow: 0 6px 16px rgba(28, 27, 25, 0.28);
-        }
-
-        .bubble-card.is-selected .bubble {
-            position: relative;
-            box-shadow: 0 6px 16px rgba(28, 27, 25, 0.28), 0 0 0 1.5px #ff8a3d, 0 0 8px 1px rgba(255, 106, 26, 0.7);
-        }
-
-        .pin-spark {
-            position: absolute;
-            z-index: 2;
-            pointer-events: none;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .pin-spark { display: none; }
         }
 
         .bubble img {
@@ -171,8 +156,7 @@
 
         .maplibregl-map,
         .bubble,
-        .count,
-        .fan-stack {
+        .count {
             font-family: "Sofia Sans", sans-serif;
         }
 
@@ -185,117 +169,9 @@
             filter: drop-shadow(0 2px 1px rgba(28, 27, 25, 0.28));
         }
 
-        .fan-stack {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 156px;
-            cursor: pointer;
-        }
-
-        /* A new pin fades in where it belongs. It never slides in from another place. */
-        .is-new > * { animation: pin-in 160ms ease-out; }
-        @keyframes pin-in { from { opacity: 0; } }
-
-        /* The exact place of a pin that is inside a group. */
-        .pin-dot {
-            display: block;
-            width: 11px;
-            height: 11px;
-            border: 2px solid #fff;
-            border-radius: 50%;
-            background: var(--pin);
-            box-shadow: 0 1px 3px rgba(28, 27, 25, 0.45);
-        }
-
         .is-flat { font-size: inherit; line-height: inherit; }
         .is-flat .leaflet-control-attribution { font-size: 11px; }
 
-        @media (prefers-reduced-motion: reduce) {
-            .is-new > * { animation: none; }
-        }
-
-        .fan {
-            position: relative;
-            width: 64px;
-            height: 58px;
-        }
-
-        .fan-caption {
-            width: 156px;
-            margin-top: 4px;
-            display: flex;
-            flex-direction: column;
-            gap: 1px;
-            padding: 4px 6px;
-            border-radius: 8px;
-            background: #fff;
-            box-shadow: 0 3px 8px rgba(28, 27, 25, 0.28);
-        }
-
-        .fan-names {
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-        }
-
-        .fan-name {
-            display: block;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-            color: #1c1b19;
-            font-size: 11px;
-            font-weight: 600;
-            line-height: 14px;
-            text-align: center;
-        }
-
-        .fan-more {
-            display: block;
-            margin: 0;
-            color: #5e5a54;
-            font-size: 10px;
-            font-style: normal;
-            font-weight: 600;
-            line-height: 13px;
-            text-align: center;
-        }
-
-        .fan .card {
-            position: absolute;
-            width: 40px;
-            height: 48px;
-            border: 2px solid #fff;
-            border-radius: 3px;
-            background: #fff;
-            box-shadow: 0 3px 8px rgba(28, 27, 25, 0.32);
-            overflow: hidden;
-        }
-
-        .fan img,
-        .fan .blank {
-            width: 100%;
-            height: 100%;
-            display: block;
-            object-fit: cover;
-        }
-
-        .fan .blank {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--ink);
-            font-size: 15px;
-            font-weight: 700;
-        }
-
-        .fan-1 .card { left: 12px; top: 4px; }
-        .fan-2 .card:nth-child(1) { left: 4px; top: 6px; z-index: 2; transform: rotate(-7deg); }
-        .fan-2 .card:nth-child(2) { left: 18px; top: 4px; z-index: 1; transform: rotate(6deg); }
-        .fan-3 .card:nth-child(1) { left: 0; top: 6px; z-index: 3; transform: rotate(-8deg); }
-        .fan-3 .card:nth-child(2) { left: 12px; top: 2px; z-index: 2; transform: rotate(-1deg); }
-        .fan-3 .card:nth-child(3) { left: 22px; top: 6px; z-index: 1; transform: rotate(8deg); }
 
         .count {
             height: 46px;
@@ -336,7 +212,6 @@
             color: #fff;
         }
 
-        #clubs-toggle-phone { display: none; }
 
         .bubble.club-bubble small.open,
         .bubble.club-bubble small.pair i.open { color: #1f7a4d; }
@@ -499,39 +374,6 @@
             font-weight: 700;
         }
 
-        #edges {
-            position: fixed;
-            inset: 0;
-            z-index: 500;
-            pointer-events: none;
-        }
-
-        .edge-chip {
-            position: absolute;
-            transform: translate(-50%, -50%);
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            height: 40px;
-            padding: 0 8px;
-            border: 2px solid #fff;
-            border-radius: 20px;
-            background: #fff;
-            color: var(--ink);
-            font: inherit;
-            font-weight: 700;
-            cursor: pointer;
-            pointer-events: auto;
-            box-shadow: 0 2px 8px rgba(28, 27, 25, 0.28);
-        }
-
-        .edge-chip svg {
-            width: 18px;
-            height: 14px;
-            flex: none;
-            display: block;
-        }
-
         #panel-message { flex: 1; min-width: 0; }
 
         #nearby-list .pin-open > span { display: flex; flex-direction: column; min-width: 0; }
@@ -599,36 +441,6 @@
             box-shadow: 0 1px 2px rgba(28, 27, 25, 0.22);
         }
 
-        #open-list { display: none; }
-
-        .locate-simple {
-            display: block;
-            width: 16px;
-            height: 16px;
-            margin: 0 auto;
-            border: 2px solid var(--ink);
-            border-radius: 8px;
-        }
-
-        .locate-cross { display: none; }
-
-        .phone-time { display: none; }
-
-        .phone-dock { display: contents; }
-
-        .phone-row { display: none; }
-
-        .sheet-scrim { display: none; }
-
-        .bars { width: 18px; margin: 0 auto; }
-
-        .bars i {
-            display: block;
-            height: 2px;
-            margin: 3px 0;
-            border-radius: 1px;
-            background: var(--card);
-        }
 
         .banner, .empty {
             top: 64px;
@@ -811,7 +623,6 @@
 
         #open-search svg, #open-search-mobile svg { display: block; }
 
-        #open-search-mobile { display: none; }
 
         #pin-search {
             position: fixed;
@@ -1536,7 +1347,6 @@
 
         #open-cities { background: var(--ink); color: var(--card); }
 
-        #open-cities-mobile { display: none; }
 
         #open-pins {
             background: var(--pin);
@@ -1814,172 +1624,9 @@
             .maplibregl-ctrl-group button { width: 40px; height: 40px; }
             .is-flat .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
         }
-
-        @media (max-width: 800px) {
-            #boot { display: none !important; }
-            /* The map credit sits on the left, clear of the round buttons. */
-            .maplibregl-ctrl-bottom-right,
-            .is-flat .leaflet-bottom.leaflet-right { right: auto; left: 0; max-width: calc(100% - 150px); }
-            .map-top, .admin-dock, .admin-scrim, #map-filters, .admin-actions { display: none !important; }
-            .maplibregl-ctrl-bottom-left { display: none; }
-            .panel, .nearby, #cities-modal { left: 0; right: 0; top: 0; bottom: 0; width: auto; border-radius: 0; }
-
-            #panel,
-            #venue-panel {
-                top: 25%;
-                border-radius: 22px 22px 0 0;
-                padding-bottom: max(20px, env(safe-area-inset-bottom));
-            }
-
-            .sheet-scrim {
-                position: fixed;
-                inset: 0;
-                z-index: 9000;
-                display: block;
-                border: 0;
-                padding: 0;
-                background: rgba(28, 27, 25, 0.35);
-                cursor: pointer;
-            }
-
-            .relocate {
-                top: auto;
-                right: 12px;
-                left: 12px;
-                bottom: max(16px, env(safe-area-inset-bottom));
-                width: auto;
-                z-index: 10001;
-            }
-
-            .phone-time {
-                position: fixed;
-                z-index: 600;
-                top: max(8px, env(safe-area-inset-top));
-                left: 12px;
-                display: flex;
-                gap: 8px;
-            }
-
-            .phone-time button {
-                border: 1px solid rgba(28, 27, 25, 0.16);
-                border-radius: 999px;
-                background: #fff;
-                color: #1c1b19;
-                min-height: 36px;
-                padding: 0 14px;
-                font: inherit;
-                font-size: 14px;
-                font-weight: 700;
-                cursor: pointer;
-                box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
-            }
-
-            .phone-time button.on {
-                background: #1c1b19;
-                border-color: #1c1b19;
-                color: #fff;
-            }
-
-            .phone-row {
-                display: flex;
-                gap: 8px;
-                align-items: center;
-            }
-
-            #clubs-toggle-phone {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                min-height: 48px;
-                padding: 0 18px;
-                border: 1px solid rgba(28, 27, 25, 0.16);
-                background: #fff;
-                color: #1c1b19;
-                font-size: 16px;
-                box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
-            }
-
-            #clubs-toggle-phone.on {
-                background: #1c1b19;
-                border-color: #1c1b19;
-                color: #fff;
-            }
-
-            .phone-dock {
-                position: fixed;
-                z-index: 600;
-                right: 16px;
-                bottom: max(16px, env(safe-area-inset-bottom));
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-                gap: 8px;
-            }
-
-            body:has(#install:not([hidden])) .phone-dock { bottom: 156px; }
-
-            #locate, #open-list {
-                position: static;
-                background: #1c1b19;
-                color: #f6f4ef;
-                border: 1px solid rgba(28, 27, 25, 0.16);
-                box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
-            }
-
-            #open-list { display: grid; place-items: center; }
-
-            .locate-simple { display: none; }
-
-            .locate-cross {
-                display: block;
-                position: relative;
-                width: 22px;
-                height: 22px;
-            }
-
-            .locate-cross i {
-                position: absolute;
-                background: #f6f4ef;
-                border-radius: 1px;
-            }
-
-            .locate-cross .ring {
-                top: 3px;
-                left: 3px;
-                width: 16px;
-                height: 16px;
-                border: 2px solid #f6f4ef;
-                border-radius: 8px;
-                background: transparent;
-            }
-
-            .locate-cross .h { top: 10px; left: 0; width: 22px; height: 2px; }
-            .locate-cross .v { top: 0; left: 10px; width: 2px; height: 22px; }
-            .locate-cross .dot { top: 9px; left: 9px; width: 4px; height: 4px; border-radius: 2px; }
-
-            #open-cities-mobile {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                min-height: 48px;
-                padding: 0 18px;
-                border: 1px solid rgba(28, 27, 25, 0.16);
-                background: #1c1b19;
-                color: #f6f4ef;
-                font-size: 16px;
-                box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
-            }
-
-            #open-search-mobile {
-                display: grid;
-                place-items: center;
-                background: #1c1b19;
-                color: #f6f4ef;
-                border: 1px solid rgba(28, 27, 25, 0.16);
-                box-shadow: 0 3px 6px rgba(0, 0, 0, 0.32);
-            }
-        }
     </style>
+    <link rel="stylesheet" href="{{ asset('map-ui.css') }}?v={{ filemtime(public_path('map-ui.css')) }}">
+    <link rel="stylesheet" href="{{ asset('phone-bar.css') }}?v={{ filemtime(public_path('phone-bar.css')) }}">
 </head>
 <body @class(['admin' => auth()->check()])>
     <div id="boot">
@@ -1998,7 +1645,6 @@
             @endforeach
         </ul>
     </section>
-    <div id="edges"></div>
     <header class="map-top">
         <div class="top-left">
             <a class="home" href="{{ url('/') }}"><img src="{{ asset('brand/icon.svg') }}" alt="" width="22" height="28"><span><i>KO</i>staa</span></a>
@@ -2014,10 +1660,15 @@
             <button class="city-pill" id="open-pins" type="button">Пинове</button>
         </div>
     </header>
-    <div class="phone-time" id="phone-time" role="group" aria-label="Кога">
-        <button type="button" data-ahead="4" aria-pressed="false">Тия дни</button>
-        <button type="button" data-ahead="10" class="on" aria-pressed="true">10 дни</button>
-        <button type="button" data-ahead="all" aria-pressed="false">Всичко</button>
+    <div class="phone-top">
+        <a class="phone-home" href="{{ url('/') }}" aria-label="Kostaa, начало"><img src="{{ asset('brand/icon.svg') }}" alt="" width="20" height="26"></a>
+        {{-- Клубове се връщат, когато слоят е готов. --}}
+        <button class="city-pill" id="open-cities-mobile" type="button"><span id="city-now">Избери град</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></button>
+        <div class="phone-time is-sideways" id="phone-time" role="group" aria-label="Кога">
+            <button type="button" data-ahead="4" aria-pressed="false">Тия дни</button>
+            <button type="button" data-ahead="10" class="on" aria-pressed="true">10 дни</button>
+            <button type="button" data-ahead="all" aria-pressed="false">Всичко</button>
+        </div>
     </div>
     @auth
         @include('partials.admin-dock')
@@ -2028,17 +1679,8 @@
             <button class="city-pill" id="open-unassigned" type="button">Без място</button>
         </div>
     @endauth
-    <div class="phone-dock">
-        <button class="hud" id="locate" type="button" aria-label="Центрирай на моето място"><span class="locate-simple"></span><span class="locate-cross" aria-hidden="true"><i class="ring"></i><i class="h"></i><i class="v"></i><i class="dot"></i></span></button>
-        <button class="hud" id="open-list" type="button" aria-label="Пинове наблизо"><span class="bars"><i></i><i></i><i></i></span></button>
-        <button class="hud" id="open-search-mobile" type="button" aria-label="Търси"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
-        <div class="phone-row">
-            {{-- Клубове се връщат, когато слоят е готов.
-            <button class="city-pill" id="clubs-toggle-phone" type="button" aria-pressed="false">Клубове</button>
-            --}}
-            <button class="city-pill" id="open-cities-mobile" type="button">Градове</button>
-        </div>
-    </div>
+    <button class="hud" id="locate" type="button" aria-label="Центрирай на моето място"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12h3.5M18 12h3.5"/></svg></button>
+    @include('partials.phone-bar', ['onMap' => true, 'active' => 'map'])
     <div id="pin-search" hidden>
         <button class="pin-search-scrim" id="pin-search-scrim" type="button" aria-label="Затвори търсенето"></button>
         <div class="pin-search-box">
@@ -2135,25 +1777,35 @@
         </div>
     </div>
 
-    <aside class="panel" id="panel" hidden>
-        <div class="pin-head">
-            <div class="row">
-                <h2 id="panel-message"></h2>
-                <button id="panel-close" type="button" aria-label="Затвори">×</button>
+    <aside class="nearby" id="browse" aria-label="Събития" hidden>
+        <button class="sheet-grip" type="button" aria-label="Отвори или затвори списъка"></button>
+        <div class="browse-head">
+            <div>
+                <h2 id="browse-title">Събития</h2>
+                <p id="browse-place"></p>
             </div>
-            <p class="pin-meta">
-                <span id="panel-category" hidden></span>
-                <span id="panel-time"></span>
-            </p>
-            @auth
-                <button class="text-btn" id="open-relocate" type="button">Премести</button>
-            @endauth
+            <button class="round-btn is-wide" id="browse-zoom" type="button" hidden>Приближи</button>
+            <button class="round-btn" id="browse-close" type="button" aria-label="Затвори" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         </div>
+        <div class="chips is-sideways" id="browse-categories" hidden></div>
+        <div id="browse-list"></div>
+    </aside>
+
+    <aside class="panel" id="panel" aria-label="Събитие" hidden>
+        <button class="sheet-grip" type="button" aria-label="Отвори или затвори подробностите"></button>
+        <button class="round-btn" id="panel-close" type="button" aria-label="Затвори"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         <div class="pin-scroll">
-            <div class="pin-split">
-                <img id="panel-photo" alt="" hidden>
-                <p class="story" id="panel-description" hidden></p>
+            <img id="panel-photo" alt="" hidden>
+            <div class="pin-head">
+                <span class="tag" id="panel-category" hidden></span>
+                <h2 id="panel-message"></h2>
+                <p class="pin-fact" id="panel-when"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span><b id="panel-time"></b><small id="panel-soon"></small></span></p>
+                <p class="pin-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10.5c0 5-7 10.5-7 10.5s-7-5.5-7-10.5a7 7 0 0 1 14 0z"/><circle cx="12" cy="10.5" r="2.5"/></svg><span><b id="panel-city"></b><small><a id="panel-route" target="_blank" rel="noopener">Упътване до мястото</a></small></span></p>
+                @auth
+                    <button class="text-btn" id="open-relocate" type="button">Премести</button>
+                @endauth
             </div>
+            <p class="story" id="panel-description" hidden></p>
             @auth
                 <button class="dark" id="ban-device" type="button">Забрани устройството</button>
                 <button class="dark danger" id="delete-pin" type="button">Изтрий пина</button>
@@ -2175,8 +1827,8 @@
         </div>
         <div class="pin-foot">
             <div class="share-row">
-                <button id="copy-link" type="button">Копирай адреса</button>
                 <button id="share-link" type="button">Сподели</button>
+                <button id="copy-link" type="button">Копирай адреса</button>
                 <button id="report" type="button">Докладвай</button>
                 <span id="reported" hidden>Докладвано</span>
             </div>
@@ -2343,6 +1995,9 @@
     <script>window.KOSTAA_CITY_SLUGS = @json($citySlugs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
     @include('partials.map-engine')
     <script src="{{ asset('map-pins.js') }}?v={{ filemtime(public_path('map-pins.js')) }}"></script>
+    @foreach (['clusters.js', 'map-cards.js', 'sheet.js', 'map-browse.js'] as $script)
+        <script src="{{ asset($script) }}?v={{ filemtime(public_path($script)) }}"></script>
+    @endforeach
     <script src="{{ asset('map.js') }}?v={{ filemtime(public_path('map.js')) }}"></script>
 </body>
 </html>

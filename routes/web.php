@@ -66,8 +66,8 @@ Route::get('/pins/{city}', [PinPageController::class, 'city'])->where('city', '[
 Route::get('/pins/{city}/{pin}', [PinPageController::class, 'show'])->where(['city' => '[a-z0-9-]+', 'pin' => '[a-z0-9-]+'])->name('pins.show');
 Route::get('/sitemap.xml', [PinPageController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [PinPageController::class, 'robots'])->name('robots');
-Route::get('/pin-photo/{pin}', function (Pin $pin) {
-    return PinPhoto::response($pin);
+Route::get('/pin-photo/{pin}', function (Request $request, Pin $pin) {
+    return PinPhoto::response($pin, $request->query('size') === 'thumb');
 })->whereNumber('pin')->name('pin-photo');
 
 Route::get('/map', function (Request $request) {

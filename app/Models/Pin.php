@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 #[Fillable(['device_hash', 'message', 'description', 'category', 'kind', 'latitude', 'longitude', 'image_path', 'starts_at', 'duration_minutes', 'expires_at', 'source', 'external_id', 'source_url', 'placed_manually', 'suppressed_at'])]
 class Pin extends Model
@@ -42,6 +43,22 @@ class Pin extends Model
     protected $attributes = [
         'kind' => self::KIND_NORMAL,
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (Pin $pin): void {
+            if (! $pin->wasRecentlyCreated && ! $pin->wasChanged('image_path')) {
+                return;
+            }
+
+            try {
+                PinPhoto::makeThumb($pin->image_path);
+            } catch (Throwable $error) {
+                // The full photo is shown until pins:make-thumbs tries again.
+                report($error);
+            }
+        });
+    }
 
     public static function hasActivePinNearby(string $deviceHash, float $latitude, float $longitude): bool
     {
@@ -530,20 +547,22 @@ class Pin extends Model
     }
 
     /**
-     * @return array{id: int, message: string, category: ?string, kind: string, latitude: ?float, longitude: ?float, image_url: ?string, starts_at: ?string, duration_minutes: ?int, expires_at: string, created_at: string, mine: bool, replied: bool, reported: bool}
+     * @return array{id: int, message: string, description?: ?string, category: ?string, kind: string, latitude: ?float, longitude: ?float, image_url: ?string, thumb_url: ?string, starts_at: ?string, duration_minutes: ?int, expires_at: string, created_at: string, mine: bool, replied: bool, reported: bool}
      */
-    public function toApi(bool $mine, bool $replied = false, bool $reported = false): array
+    public function toApi(bool $mine, bool $replied = false, bool $reported = false, bool $short = false): array
     {
         return [
             'id' => $this->id,
             'message' => $this->message,
-            'description' => $this->description,
+            // A map of the whole country leaves the long texts out. Opening a pin asks for its own.
+            ...($short ? [] : ['description' => $this->description]),
             'category' => $this->category,
             'imported' => $this->isImported(),
             'kind' => $this->kind,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'image_url' => $this->imageUrl(),
+            'thumb_url' => $this->thumbUrl(),
             'starts_at' => $this->starts_at?->toIso8601String(),
             'duration_minutes' => $this->duration_minutes,
             'expires_at' => $this->expires_at->toIso8601String(),
@@ -603,6 +622,24 @@ class Pin extends Model
         }
 
         return $root.'/storage/'.$this->image_path;
+    }
+
+    /**
+     * The small copy of the photo, or the photo itself while there is no small copy.
+     */
+    public function thumbUrl(): ?string
+    {
+        $url = $this->imageUrl();
+
+        if ($url === null || ! PinPhoto::hasThumb($this->image_path)) {
+            return $url;
+        }
+
+        if ($this->isAnonymous()) {
+            return $url.'?size=thumb';
+        }
+
+        return rtrim(request()->getSchemeAndHttpHost(), '/').'/storage/'.PinPhoto::thumbKey((string) $this->image_path);
     }
 
     public function deleteImage(): void

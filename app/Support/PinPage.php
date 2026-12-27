@@ -114,6 +114,41 @@ class PinPage
         return $best;
     }
 
+    /**
+     * The heading above a day of events: „Сега“, „Днес“, „Утре“, or „Петък, 2 януари“.
+     */
+    public static function dayLabel(Pin $pin): string
+    {
+        if ($pin->starts_at === null || $pin->starts_at->isPast()) {
+            return 'Сега';
+        }
+
+        $day = $pin->starts_at->copy()->timezone('Europe/Sofia')->startOfDay();
+        $today = now('Europe/Sofia')->startOfDay();
+
+        return match ((int) round($today->diffInDays($day))) {
+            0 => 'Днес',
+            1 => 'Утре',
+            default => Str::ucfirst($day->locale('bg')->translatedFormat('l, j F')),
+        };
+    }
+
+    /**
+     * The hour of an event that has not started, or how long a running one still lasts.
+     */
+    public static function hourLabel(Pin $pin): string
+    {
+        if ($pin->starts_at === null || $pin->starts_at->isPast()) {
+            return self::whenLabel($pin);
+        }
+
+        $start = $pin->starts_at->copy()->timezone('Europe/Sofia');
+
+        return $start->isSameDay(now('Europe/Sofia'))
+            ? $start->format('H:i').', '.self::whenLabel($pin)
+            : $start->format('H:i');
+    }
+
     public static function token(Pin $pin): string
     {
         $base = trim(Str::limit(self::slug($pin->message), 70, ''), '-');
@@ -186,7 +221,10 @@ class PinPage
             ];
         }
 
-        usort($rows, fn (array $a, array $b): int => $a['meters'] <=> $b['meters']);
+        // What is on now comes first, then by date. A list of events is read by day, not by distance.
+        $now = now();
+        $time = fn (array $row): int => max($now->getTimestamp(), $row['pin']->starts_at?->getTimestamp() ?? 0);
+        usort($rows, fn (array $a, array $b): int => [$time($a), $a['meters'], $a['pin']->id] <=> [$time($b), $b['meters'], $b['pin']->id]);
 
         return $rows;
     }

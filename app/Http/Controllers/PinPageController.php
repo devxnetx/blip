@@ -6,7 +6,6 @@ use App\Models\Category;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Support\LinkPreview;
-use App\Support\Phone;
 use App\Support\PinPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,21 +13,13 @@ use Illuminate\Http\Response;
 
 class PinPageController extends Controller
 {
-    public function index(Request $request): Response|RedirectResponse
+    public function index(Request $request): Response
     {
-        if ($redirect = $this->phoneRedirect($request)) {
-            return $redirect;
-        }
-
         return $this->render($request, null, null);
     }
 
-    public function city(Request $request, string $city): Response|RedirectResponse
+    public function city(Request $request, string $city): Response
     {
-        if ($redirect = $this->phoneRedirect($request, $city)) {
-            return $redirect;
-        }
-
         return $this->render($request, $city, null);
     }
 
@@ -89,19 +80,6 @@ class PinPageController extends Controller
         $body = "User-agent: *\nAllow: /\n\nSitemap: {$root}/sitemap.xml\n";
 
         return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
-    }
-
-    private function phoneRedirect(Request $request, ?string $city = null): ?RedirectResponse
-    {
-        // The map links here with ?list=1 when the browser cannot draw it.
-        if ($request->boolean('list') || ! Phone::is($request->userAgent())) {
-            return null;
-        }
-
-        // The map opens on the city the visitor asked for.
-        $known = $city !== null && PinPage::cityBySlug(PinPage::directory(), $city) !== null;
-
-        return redirect()->route('map', $known ? ['city' => $city] : []);
     }
 
     /**
@@ -178,6 +156,7 @@ class PinPageController extends Controller
         $noindex = $pin !== null && $pin->isAnonymous();
         $response = response()->view('pins', [
             'wide' => true,
+            'phoneBar' => ['active' => $city === null ? 'cities' : 'list', 'citySlug' => $city['slug'] ?? null],
             'noindex' => $noindex,
             'preview' => $preview,
             'cities' => PinPage::withCounts($cities),

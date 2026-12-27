@@ -11,7 +11,6 @@ const CATEGORIES = (window.KOSTAA_CATEGORIES && Object.keys(window.KOSTAA_CATEGO
 function categoryLabel(id) {
   return CATEGORIES[id] || '';
 }
-const REVEAL_DELTA = 0.012;
 const LINK_DELTA = 0.005;
 const CITIES = [
   { name: 'София', find: 'sofia sofiq', latitude: 42.6977, longitude: 23.3219 },
@@ -181,8 +180,6 @@ const empty = document.getElementById('empty');
 const replyText = document.getElementById('reply-text');
 
 let pins = [];
-const pinLayer = KostaaPins.createLayer(map);
-let lastItems = { clusters: [], singles: [] };
 let selected = null;
 const phoneLayout = window.matchMedia('(max-width: 800px)').matches;
 // Clubs stay off until the Клубове buttons are back. The saved choice was:
@@ -207,7 +204,7 @@ let replies = [];
 let replyError = '';
 let listCenter = null;
 let requestId = 0;
-let nearbyRequest = 0;
+let pinsLoaded = false;
 let nearbyRows = [];
 let listCategory = '';
 let loadTimer = 0;
@@ -360,13 +357,6 @@ function matchesDesktopFilters(pin) {
   return true;
 }
 
-function phoneWindowMs() {
-  if (phoneAhead === 'all') {
-    return null;
-  }
-  return Number(phoneAhead) * 24 * 60 * 60 * 1000;
-}
-
 function pinInWindow(pin, now = Date.now()) {
   if (selected && pin.id === selected.id) {
     return true;
@@ -378,23 +368,12 @@ function pinInWindow(pin, now = Date.now()) {
     if (period === 'today') {
       return occursToday(pin);
     }
-    if (desktopAhead === 'all') {
-      return true;
-    }
-    return pin.id === selected?.id || startsWithinDays(pin, Number(desktopAhead), now);
+    return desktopAhead === 'all' || startsWithinDays(pin, Number(desktopAhead), now);
   }
   if (period === 'today') {
     return occursToday(pin);
   }
-  const limit = phoneWindowMs();
-  if (limit == null || pin.id === selected?.id || !pin.starts_at) {
-    return true;
-  }
-  const start = Date.parse(pin.starts_at);
-  if (!Number.isFinite(start) || start <= now) {
-    return true;
-  }
-  return start <= now + limit;
+  return phoneAhead === 'all' || startsWithinDays(pin, Number(phoneAhead), now);
 }
 
 function shownPins() {
@@ -405,23 +384,6 @@ function shownPins() {
 function cityBySlug(slug) {
   const table = window.KOSTAA_CITY_SLUGS || {};
   return CITIES.find((city) => table[city.name] === slug) || null;
-}
-
-function withPeriod(params) {
-  if (period === 'today') {
-    params.set('period', 'today');
-    return params;
-  }
-  if (desktopMap()) {
-    if (desktopAhead !== 'all') {
-      params.set('ahead', String(desktopAhead));
-    }
-    return params;
-  }
-  if (phoneAhead !== 'all') {
-    params.set('ahead', phoneAhead);
-  }
-  return params;
 }
 
 function placeFilterTools() {
@@ -454,12 +416,9 @@ window.matchMedia('(min-width: 801px)').addEventListener('change', () => {
     document.getElementById('map-filters').hidden = true;
     nearbyEl.classList.remove('split');
   }
-  loadPins();
+  drawMarkers();
   loadVenues();
-  const radius = document.getElementById('radius');
-  if (radius && listCenter) {
-    loadNearby(Number(radius.value));
-  }
+  renderNearby();
 });
 
 function paintPhoneAhead() {
@@ -634,10 +593,6 @@ function formatWhen(iso) {
   }).format(date);
 }
 
-function panelWhen(pin) {
-  return upcomingLabel(pin) || timeLeft(pin.expires_at);
-}
-
 function bubbleWhen(pin, now = Date.now()) {
   const upcoming = upcomingLabel(pin);
   if (upcoming) {
@@ -652,51 +607,6 @@ function bubbleWhen(pin, now = Date.now()) {
 
 function timeHot(pin, now = Date.now()) {
   return upcomingSoon(pin, now) || (eventStarted(pin, now) && bubbleWhen(pin, now) !== '');
-}
-
-function pinStackHeight(pin) {
-  const text = 34 + (categoryLabel(pin.category) ? 14 : 0) + (bubbleWhen(pin) ? 14 : 0);
-
-  return text + 28;
-}
-
-const STACK_SIDE_BY_SIDE = 4;
-const STACK_SHIFT = 124;
-const STACK_FETCH_PAD_PX = 360;
-
-function tailFor(index, count) {
-  if (count < 2) {
-    return 'center';
-  }
-  return index % 2 === 0 ? 'right' : 'left';
-}
-
-function placeGroup(group) {
-  if (group.length < STACK_SIDE_BY_SIDE) {
-    let y = 0;
-    return group.map((pin, index) => {
-      const placed = { ...pin, stackX: 0, stackY: y, tail: tailFor(index, group.length) };
-      y += pinStackHeight(pin);
-      return placed;
-    });
-  }
-
-  const placed = [];
-  let y = 0;
-  for (let index = 0; index < group.length; index += 2) {
-    const left = group[index];
-    const right = group[index + 1];
-    const rowHeight = Math.max(pinStackHeight(left), right ? pinStackHeight(right) : 0);
-    if (!right) {
-      placed.push({ ...left, stackX: 0, stackY: y, tail: tailFor(index, group.length) });
-    } else {
-      placed.push({ ...left, stackX: -STACK_SHIFT, stackY: y, tail: tailFor(index, group.length) });
-      placed.push({ ...right, stackX: STACK_SHIFT, stackY: y, tail: tailFor(index + 1, group.length) });
-    }
-    y += rowHeight;
-  }
-
-  return placed;
 }
 
 function upcomingLabel(pin) {
@@ -782,11 +692,6 @@ function boxForRadius(latitude, longitude, kilometers) {
   };
 }
 
-function sameSpot(a, b) {
-  return Math.abs(a.latitude - b.latitude) < 0.00015
-    && Math.abs(a.longitude - b.longitude) < 0.00015;
-}
-
 function groupPins(rows, region, openId) {
   if (!rows.length || !region || !region.latitudeDelta) {
     return { clusters: [], singles: [] };
@@ -794,20 +699,6 @@ function groupPins(rows, region, openId) {
   if (openId === undefined) {
     openId = selected && selected.id ? selected.id : 0;
   }
-  if (region.latitudeDelta <= REVEAL_DELTA) {
-    const sorted = [...rows].sort((a, b) => a.id - b.id);
-    const groups = [];
-    sorted.forEach((pin) => {
-      let group = groups.find((item) => sameSpot(item, pin));
-      if (!group) {
-        group = { latitude: pin.latitude, longitude: pin.longitude, pins: [] };
-        groups.push(group);
-      }
-      group.pins.push(pin);
-    });
-    return { clusters: [], singles: groups.flatMap((group) => placeGroup(group.pins)) };
-  }
-
   // Screen overlap depends on zoom, not on where the map was dragged.
   // Panning shifts every card by the same pixels, so the groups stay put.
   const groups = KostaaPins.groupOverlapping(rows, map);
@@ -818,7 +709,7 @@ function groupPins(rows, region, openId) {
     if (openId) {
       const open = group.find((pin) => pin.id === openId);
       if (open && group.length > 1) {
-        singles.push({ ...open, stackX: 0, stackY: 0, tail: 'center' });
+        singles.push(open);
         members = group.filter((pin) => pin.id !== openId);
       }
     }
@@ -826,7 +717,7 @@ function groupPins(rows, region, openId) {
       return;
     }
     if (members.length === 1) {
-      singles.push({ ...members[0], stackX: 0, stackY: 0, tail: 'center' });
+      singles.push(members[0]);
       return;
     }
     clusters.push({
@@ -837,43 +728,6 @@ function groupPins(rows, region, openId) {
     });
   });
   return { clusters, singles };
-}
-
-function fanTitle(pin) {
-  return String(pin.message || pin.name || '').trim() || '·';
-}
-
-function fanHtml(pins) {
-  const rows = Array.isArray(pins) ? pins : [];
-  const photos = rows.filter((pin) => safeUrl(pin.image_url));
-  const plain = rows.filter((pin) => !safeUrl(pin.image_url));
-  const chosen = [...photos, ...plain].slice(0, 3);
-  const cards = chosen.map((pin) => {
-    const url = safeUrl(pin.image_url);
-    if (url) {
-      return `<span class="card"><img src="${url}" alt=""></span>`;
-    }
-    const letter = escapeHtml(Array.from(fanTitle(pin))[0] || '·');
-    return `<span class="card"><span class="blank">${letter}</span></span>`;
-  }).join('');
-  const names = chosen.slice(0, 2).map((pin) => `<span class="fan-name">${escapeHtml(fanTitle(pin))}</span>`).join('');
-  const hidden = rows.length - chosen.length;
-  const more = hidden > 0 ? `<small class="fan-more">покажи още ${hidden}</small>` : '';
-  const count = Math.max(1, Math.min(chosen.length, 3));
-  return `<div class="fan-stack"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div><div class="tail"></div></div>`;
-}
-
-function pinBubbleHtml(pin) {
-  const kind = categoryLabel(pin.category);
-  const when = bubbleWhen(pin);
-  const image = safeUrl(pin.image_url)
-    ? `<img src="${safeUrl(pin.image_url)}" alt="">`
-    : '';
-  const kindHtml = kind ? `<i class="kind">${escapeHtml(kind)}</i>` : '';
-  const whenHtml = when ? `<i class="when${timeHot(pin) ? ' soon' : ''}">${escapeHtml(when)}</i>` : '';
-  const tailClass = pin.tail === 'right' || pin.tail === 'left' ? ` tail-${pin.tail}` : '';
-  const selectedClass = selected && selected.id === pin.id ? ' is-selected' : '';
-  return `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${kindHtml || whenHtml ? `<small class="pair">${kindHtml}${whenHtml}</small>` : ''}</div></div><div class="tail"></div></div></div>`;
 }
 
 function zoomForDelta(latitude, latitudeDelta) {
@@ -920,398 +774,44 @@ function markerElement(html, onClick) {
   return element;
 }
 
-let pinSparkFrame = 0;
-let pinSparkTime = 0;
-let pinSparkStamp = 0;
-
-function stopPinSpark() {
-  if (pinSparkFrame) {
-    cancelAnimationFrame(pinSparkFrame);
-    pinSparkFrame = 0;
-  }
-  pinSparkStamp = 0;
-}
-
-function pinSparkPerimeter(width, height, radius) {
-  const curve = Math.min(radius, width / 2, height / 2);
-  const straightX = Math.max(0, width - curve * 2);
-  const straightY = Math.max(0, height - curve * 2);
-  const corner = (Math.PI * curve) / 2;
-  return {
-    curve,
-    straightX,
-    straightY,
-    corner,
-    length: straightX * 2 + straightY * 2 + corner * 4,
-  };
-}
-
-function pinSparkPoint(spec, distance, originX, originY, width, height) {
-  const { curve, straightX, straightY, corner, length } = spec;
-  let rest = distance % length;
-  if (rest < 0) {
-    rest += length;
-  }
-  const right = originX + width;
-  const bottom = originY + height;
-  if (rest <= straightX) {
-    return { x: originX + curve + rest, y: originY, nx: 0, ny: -1 };
-  }
-  rest -= straightX;
-  if (rest <= corner) {
-    const angle = -Math.PI / 2 + (curve ? rest / curve : 0);
-    return {
-      x: right - curve + Math.cos(angle) * curve,
-      y: originY + curve + Math.sin(angle) * curve,
-      nx: Math.cos(angle),
-      ny: Math.sin(angle),
-    };
-  }
-  rest -= corner;
-  if (rest <= straightY) {
-    return { x: right, y: originY + curve + rest, nx: 1, ny: 0 };
-  }
-  rest -= straightY;
-  if (rest <= corner) {
-    const angle = curve ? rest / curve : 0;
-    return {
-      x: right - curve + Math.cos(angle) * curve,
-      y: bottom - curve + Math.sin(angle) * curve,
-      nx: Math.cos(angle),
-      ny: Math.sin(angle),
-    };
-  }
-  rest -= corner;
-  if (rest <= straightX) {
-    return { x: right - curve - rest, y: bottom, nx: 0, ny: 1 };
-  }
-  rest -= straightX;
-  if (rest <= corner) {
-    const angle = Math.PI / 2 + (curve ? rest / curve : 0);
-    return {
-      x: originX + curve + Math.cos(angle) * curve,
-      y: bottom - curve + Math.sin(angle) * curve,
-      nx: Math.cos(angle),
-      ny: Math.sin(angle),
-    };
-  }
-  rest -= corner;
-  if (rest <= straightY) {
-    return { x: originX, y: bottom - curve - rest, nx: -1, ny: 0 };
-  }
-  rest -= straightY;
-  const angle = Math.PI + (curve ? rest / curve : 0);
-  return {
-    x: originX + curve + Math.cos(angle) * curve,
-    y: originY + curve + Math.sin(angle) * curve,
-    nx: Math.cos(angle),
-    ny: Math.sin(angle),
-  };
-}
-
-function pinSparkWave(distance, time) {
-  const along = distance * 0.28;
-  return Math.sin(along * 2.2 + time * 3.2) * 0.5
-    + Math.sin(along * 5.4 - time * 4.6) * 0.32
-    + Math.sin(along * 11 + time * 6.4) * 0.18;
-}
-
-function pinSparkHeat(distance, time) {
-  const spot = Math.sin(distance * 0.23 + 1.4) * Math.sin(distance * 0.41 + 2.8);
-  const pulse = 0.5 + 0.5 * Math.sin(time * 6 + Math.round(distance / 28) * 2.3);
-  return Math.max(0, spot) * pulse;
-}
-
-function paintPinSpark(canvas, time) {
-  const pad = 14;
-  const bubble = canvas.parentElement;
-  if (!bubble) {
-    return;
-  }
-  const width = bubble.clientWidth;
-  const height = bubble.clientHeight;
-  if (width < 2 || height < 2) {
-    return;
-  }
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelWidth = Math.round((width + pad * 2) * ratio);
-  const pixelHeight = Math.round((height + pad * 2) * ratio);
-  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
-    canvas.style.width = `${width + pad * 2}px`;
-    canvas.style.height = `${height + pad * 2}px`;
-    canvas.style.left = `${-pad}px`;
-    canvas.style.top = `${-pad}px`;
-  }
-  const context = canvas.getContext('2d');
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.clearRect(0, 0, width + pad * 2, height + pad * 2);
-  const spec = pinSparkPerimeter(width, height, 14);
-  const steps = Math.max(72, Math.round(spec.length / 2.2));
-  const place = (distance, amount) => {
-    const point = pinSparkPoint(spec, distance, pad, pad, width, height);
-    const offset = pinSparkWave(distance, time) * amount;
-    return {
-      x: point.x + point.nx * offset,
-      y: point.y + point.ny * offset,
-    };
-  };
-  const trace = (amount, lineWidth, color, blur, hotOnly) => {
-    context.save();
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
-    context.lineWidth = lineWidth;
-    context.strokeStyle = color;
-    context.shadowColor = color;
-    context.shadowBlur = blur;
-    context.beginPath();
-    let drawing = false;
-    for (let index = 0; index <= steps; index += 1) {
-      const distance = (index / steps) * spec.length;
-      if (hotOnly && pinSparkHeat(distance, time) < 0.22) {
-        drawing = false;
-        continue;
-      }
-      const point = place(distance, amount);
-      if (!drawing) {
-        context.moveTo(point.x, point.y);
-        drawing = true;
-      } else {
-        context.lineTo(point.x, point.y);
-      }
-    }
-    if (!hotOnly) {
-      context.closePath();
-    }
-    context.stroke();
-    context.restore();
-  };
-  trace(1.05, 2.3, 'rgba(255, 106, 24, 0.95)', 6, false);
-  trace(1.35, 1.5, 'rgba(255, 186, 96, 0.95)', 3, true);
-}
-
-function startPinSpark(bubble) {
-  stopPinSpark();
-  if (!bubble || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    return;
-  }
-  const canvas = document.createElement('canvas');
-  canvas.className = 'pin-spark';
-  canvas.setAttribute('aria-hidden', 'true');
-  bubble.appendChild(canvas);
-  const tick = (now) => {
-    if (!canvas.isConnected) {
-      pinSparkFrame = 0;
-      return;
-    }
-    if (document.hidden) {
-      pinSparkStamp = now;
-      pinSparkFrame = requestAnimationFrame(tick);
-      return;
-    }
-    const elapsed = pinSparkStamp ? Math.min(0.05, (now - pinSparkStamp) / 1000) : 0.016;
-    pinSparkStamp = now;
-    pinSparkTime += elapsed;
-    paintPinSpark(canvas, pinSparkTime);
-    pinSparkFrame = requestAnimationFrame(tick);
-  };
-  pinSparkFrame = requestAnimationFrame(tick);
-}
 
 function blockedByPlacing() {
   return picking || placingId || relocating;
 }
 
-function openMarkerPin(pin) {
-  const region = currentRegion();
-  const close = region && region.latitudeDelta <= REVEAL_DELTA;
-  if (!close || lastItems.singles.length < 2) {
-    focusPin(pin, { padPanel: true });
+// A stack shows its events in the drawer. A single card opens its own event.
+function openMarker(node) {
+  if (blockedByPlacing()) {
+    return;
   }
-  openPin(pin);
+  if (node.pins.length > 1) {
+    openGroup(node);
+    return;
+  }
+  openPin(node.pins[0]);
+  focusPin(node.pins[0]);
 }
 
-// Pins from cities visited earlier stay loaded, but only those within one screen of the view are drawn.
-function nearScreen(rows) {
-  const bounds = map.getBounds();
-  const height = bounds.getNorth() - bounds.getSouth();
-  const width = bounds.getEast() - bounds.getWest();
-  const box = {
-    north: bounds.getNorth() + height,
-    south: bounds.getSouth() - height,
-    east: bounds.getEast() + width,
-    west: bounds.getWest() - width,
-  };
-  return rows.filter((pin) => covers(pin, box) || (selected && pin.id === selected.id));
-}
-
-let sparkedBubble = null;
+const cards = KostaaCards.create(map, { onPress: openMarker });
 
 function drawMarkers() {
-  const items = groupPins(nearScreen(shownPins()), currentRegion());
-  lastItems = items;
-  const specs = KostaaPins.groupDots(items.clusters, map);
-
-  items.clusters.forEach((cluster) => specs.push({
-    key: `group:${cluster.lead.id}`,
-    html: fanHtml(cluster.pins),
-    latitude: cluster.latitude,
-    longitude: cluster.longitude,
-    anchor: 'bottom',
-    zIndex: 700,
-    onClick: () => {
-      if (!blockedByPlacing()) {
-        showBounds(KostaaPins.groupView(currentRegion(), cluster));
-      }
-    },
-  }));
-
-  items.singles.forEach((pin) => specs.push({
-    key: `pin:${pin.id}`,
-    html: pinBubbleHtml(pin),
-    latitude: pin.latitude,
-    longitude: pin.longitude,
-    anchor: 'bottom',
-    offset: [pin.stackX || 0, -(pin.stackY || 0)],
-    zIndex: (selected && selected.id === pin.id ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0),
-    onClick: () => {
-      if (!blockedByPlacing()) {
-        openMarkerPin(pin);
-      }
-    },
-  }));
-
-  pinLayer.draw(specs);
-
-  const open = selected ? pinLayer.element(`pin:${selected.id}`) : null;
-  const bubble = open ? open.querySelector('.bubble') : null;
-  if (bubble !== sparkedBubble) {
-    sparkedBubble = bubble;
-    startPinSpark(bubble);
-  }
-  drawEdges();
+  cards.setPins(shownPins());
+  cards.select(selected ? selected.id : null);
+  renderBrowse();
   syncTour();
 }
 
-function spreadEdges(chips) {
-  const sorted = [...chips].sort((a, b) => a.angle - b.angle);
-  for (let pass = 0; pass < 4; pass += 1) {
-    for (let index = 1; index < sorted.length; index += 1) {
-      const prev = sorted[index - 1];
-      const item = sorted[index];
-      const dx = item.left - prev.left;
-      const dy = item.top - prev.top;
-      const dist = Math.hypot(dx, dy);
-      if (dist >= 46 || dist === 0) {
-        continue;
-      }
-      const push = (46 - dist) / 2;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      prev.left -= nx * push;
-      prev.top -= ny * push;
-      item.left += nx * push;
-      item.top += ny * push;
-    }
-  }
-  return sorted;
-}
+map.on('zoom', cards.zoom);
 
-function drawEdges() {
-  const root = document.getElementById('edges');
-  if (!root) {
+// A tap on the empty map puts the drawers away.
+map.on('click', () => {
+  if (desktopMap() || blockedByPlacing()) {
     return;
   }
-  root.replaceChildren();
-  const region = currentRegion();
-  if (!placed || !region || region.latitudeDelta <= REVEAL_DELTA || region.latitudeDelta > 0.16) {
-    return;
-  }
-  const canvas = map.getCanvas();
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  if (width < 20 || height < 20) {
-    return;
-  }
-  const pad = desktopMap()
-    ? { top: 72, right: 72, bottom: 110, left: 72 }
-    : { top: 64, right: 36, bottom: 190, left: 36 };
-  const chips = [];
-  lastItems.clusters.forEach((cluster) => {
-    const point = map.project([cluster.longitude, cluster.latitude]);
-    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
-      return;
-    }
-    const inside = point.x >= pad.left && point.x <= width - pad.right
-      && point.y >= pad.top && point.y <= height - pad.bottom;
-    if (inside) {
-      return;
-    }
-    const dx = point.x - width / 2;
-    const dy = point.y - height / 2;
-    if (Math.abs(dx) > width * 1.45 || Math.abs(dy) > height * 1.45) {
-      return;
-    }
-    const cx = width / 2;
-    const cy = height / 2;
-    const scaleX = dx === 0 ? Infinity : ((dx > 0 ? width - pad.right : pad.left) - cx) / dx;
-    const scaleY = dy === 0 ? Infinity : ((dy > 0 ? height - pad.bottom : pad.top) - cy) / dy;
-    const scale = Math.min(scaleX, scaleY);
-    if (!Number.isFinite(scale) || scale <= 0 || scale >= 1) {
-      return;
-    }
-    chips.push({
-      cluster,
-      left: cx + dx * scale,
-      top: cy + dy * scale,
-      angle: Math.atan2(dy, dx),
-    });
-  });
-  spreadEdges(chips).forEach((chip) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'edge-chip';
-    button.style.left = `${chip.left}px`;
-    button.style.top = `${chip.top}px`;
-    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    arrow.setAttribute('viewBox', '0 0 18 14');
-    arrow.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M1 7h10M7 2l7 5-7 5');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', '2');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    arrow.append(path);
-    arrow.style.transform = `rotate(${chip.angle}rad)`;
-    const label = document.createElement('span');
-    label.textContent = `(${chip.cluster.count})`;
-    if (Math.cos(chip.angle) > 0.35) {
-      button.append(label, arrow);
-    } else {
-      button.append(arrow, label);
-    }
-    button.addEventListener('click', () => {
-      showBounds(KostaaPins.groupView(currentRegion(), chip.cluster));
-    });
-    root.append(button);
-  });
-}
-
-const moveEdges = KostaaPins.perFrame(drawEdges);
-map.on('move', () => {
-  if (placed) {
-    moveEdges();
-  }
-});
-
-// Groups follow the zoom while it runs, so a pin is not left in a group from the old zoom.
-const regroup = KostaaPins.throttle(drawMarkers, 140);
-map.on('zoom', () => {
-  if (placed) {
-    regroup();
+  if (selected) {
+    closePanel();
+  } else if (browseSheet.rest() !== 'peek') {
+    showMapOnly();
   }
 });
 
@@ -1320,30 +820,6 @@ function covers(pin, box) {
     && pin.latitude >= box.south
     && pin.longitude <= box.east
     && pin.longitude >= box.west;
-}
-
-function mergePins(existing, incoming, box, now) {
-  const ids = new Set(incoming.map((pin) => pin.id));
-  const byId = new Map();
-
-  existing.forEach((pin) => {
-    if (pin.latitude == null || pin.longitude == null) {
-      return;
-    }
-    if (new Date(pin.expires_at).getTime() <= now) {
-      return;
-    }
-    if (covers(pin, box) && !ids.has(pin.id)) {
-      return;
-    }
-    byId.set(pin.id, pin);
-  });
-
-  incoming.forEach((pin) => {
-    byId.set(pin.id, { ...byId.get(pin.id), ...pin });
-  });
-
-  return [...byId.values()];
 }
 
 // A map dragged past the date line reports numbers the server refuses.
@@ -1357,79 +833,52 @@ function onEarth(box) {
   };
 }
 
-async function loadPins() {
-  if (!placed) {
-    return;
-  }
-  const id = ++requestId;
-  const bounds = map.getBounds();
-  const region = currentRegion();
-  let north = bounds.getNorth();
-  let south = bounds.getSouth();
-  let east = bounds.getEast();
-  let west = bounds.getWest();
-  if (region.latitudeDelta <= REVEAL_DELTA) {
-    const height = map.getCanvas().clientHeight || 800;
-    north += (north - south) * (STACK_FETCH_PAD_PX / height);
-  } else if (region.latitudeDelta <= 0.16) {
-    const latPad = Math.min((north - south) * 0.8, 0.045);
-    const lngPad = Math.min((east - west) * 0.8, 0.045);
-    north += latPad;
-    south -= latPad;
-    east += lngPad;
-    west -= lngPad;
-  }
-  const box = onEarth({ north, south, east, west });
-  const params = withPeriod(new URLSearchParams({
-    north: String(box.north),
-    south: String(box.south),
-    east: String(box.east),
-    west: String(box.west),
-  }));
+// The whole country comes in one short answer, so moving the map never waits for the server.
+const EVERYWHERE = new URLSearchParams({ north: '90', south: '-90', east: '180', west: '-180', short: '1' });
+let lastAnswer = '';
 
+async function loadPins() {
+  const id = ++requestId;
   try {
-    const response = await fetch(`/api/pins?${params}`, { headers: headers() });
+    const response = await fetch(`/api/pins?${EVERYWHERE}`, { headers: headers() });
     if (!response.ok) {
       throw new Error(await readError(response));
     }
-    const body = await response.json();
+    const answer = await response.text();
     if (id !== requestId) {
       return;
     }
-    const now = Date.now();
-    const incoming = (body.pins || []).filter((pin) => (
-      pin.latitude != null
-      && pin.longitude != null
-      && pin.kind !== 'unassigned'
-      && new Date(pin.expires_at).getTime() > now
-    ));
-    pins = mergePins(pins, incoming, box, now);
-    if (
-      selected
-      && new Date(selected.expires_at).getTime() > now
-      && covers(selected, box)
-      && !pins.some((pin) => pin.id === selected.id)
-    ) {
-      pins.push(selected);
-    }
     banner.hidden = true;
-    const view = {
-      north: bounds.getNorth(),
-      south: bounds.getSouth(),
-      east: bounds.getEast(),
-      west: bounds.getWest(),
-    };
-    empty.hidden = viewHasPlaces(view);
+    pinsLoaded = true;
+    if (answer === lastAnswer) {
+      paintEmpty();
+      return;
+    }
+    lastAnswer = answer;
+    const now = Date.now();
+    const known = new Map(pins.map((pin) => [pin.id, pin]));
+    pins = (JSON.parse(answer).pins || [])
+      .filter((pin) => (
+        pin.latitude != null
+        && pin.longitude != null
+        && pin.kind !== 'unassigned'
+        && new Date(pin.expires_at).getTime() > now
+      ))
+      .map((pin) => ({ ...known.get(pin.id), ...pin }));
     if (selected) {
       const fresh = pins.find((pin) => pin.id === selected.id);
       if (fresh) {
         selected = { ...selected, ...fresh };
         renderPanel();
-      } else if (covers(selected, box)) {
+      } else if (new Date(selected.expires_at).getTime() > now) {
+        pins.push(selected);
+      } else {
         closePanel();
       }
     }
     drawMarkers();
+    paintEmpty();
+    renderNearby();
     scheduleTour();
   } catch {
     if (id === requestId) {
@@ -1439,19 +888,24 @@ async function loadPins() {
   }
 }
 
-function scheduleLoad() {
-  clearTimeout(loadTimer);
-  loadTimer = setTimeout(() => {
-    loadPins();
-    loadVenues();
-  }, 400);
+function viewBox() {
+  const bounds = map.getBounds();
+  return {
+    north: bounds.getNorth(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    west: bounds.getWest(),
+  };
 }
 
-function viewHasPlaces(view) {
-  if (shownPins().some((pin) => covers(pin, view))) {
-    return true;
+// The phone has the number of events in its drawer, so only the wide screen says that a view is empty.
+function paintEmpty() {
+  if (!pinsLoaded || !banner.hidden || !desktopMap()) {
+    empty.hidden = true;
+    return;
   }
-  return clubsOn && venues.some((venue) => covers(venue, view));
+  const view = viewBox();
+  empty.hidden = shownPins().some((pin) => covers(pin, view)) || (clubsOn && venues.some((venue) => covers(venue, view)));
 }
 
 function paintClubsToggle() {
@@ -1467,7 +921,7 @@ function syncSheetScrim() {
     return;
   }
   const venuePanel = document.getElementById('venue-panel');
-  scrim.hidden = panel.hidden && (!venuePanel || venuePanel.hidden);
+  scrim.hidden = !venuePanel || venuePanel.hidden;
 }
 
 function setClubs(on) {
@@ -1482,15 +936,7 @@ function setClubs(on) {
     venues = [];
     closeVenue();
     drawVenueMarkers();
-    if (banner.hidden && placed) {
-      const bounds = map.getBounds();
-      empty.hidden = viewHasPlaces({
-        north: bounds.getNorth(),
-        south: bounds.getSouth(),
-        east: bounds.getEast(),
-        west: bounds.getWest(),
-      });
-    }
+    paintEmpty();
     return;
   }
   loadVenues();
@@ -1574,10 +1020,7 @@ async function loadVenues() {
       closeVenue();
     }
     drawVenueMarkers();
-    const view = box;
-    if (banner.hidden) {
-      empty.hidden = viewHasPlaces(view);
-    }
+    paintEmpty();
   } catch {
     // Keep the clubs already on the map.
   }
@@ -1798,13 +1241,21 @@ function renderPanel() {
   category.hidden = !label;
   category.textContent = label;
   const when = document.getElementById('panel-time');
-  const whenText = panelWhen(selected);
-  when.hidden = !whenText;
-  when.textContent = whenText;
-  when.classList.toggle('soon', timeHot(selected));
+  when.textContent = fullWhen(selected);
+  document.getElementById('panel-soon').textContent = upcomingLabel(selected);
+  document.getElementById('panel-when').classList.toggle('is-hot', timeHot(selected));
+  document.getElementById('panel-city').textContent = cityNameFor(selected) || 'На картата';
+  document.getElementById('panel-route').href = `https://www.google.com/maps/dir/?api=1&destination=${Number(selected.latitude)},${Number(selected.longitude)}`;
   const photo = document.getElementById('panel-photo');
   photo.hidden = !safeUrl(selected.image_url);
-  photo.src = photo.hidden ? '' : selected.image_url;
+  panel.classList.toggle('has-photo', !photo.hidden);
+  if (photo.hidden) {
+    photo.removeAttribute('src');
+  } else if (photo.getAttribute('src') !== selected.image_url) {
+    // The small photo is already here from the map, so it stands in while the big one loads.
+    photo.style.backgroundImage = safeUrl(selected.thumb_url) ? `url("${encodeURI(selected.thumb_url)}")` : '';
+    photo.src = selected.image_url;
+  }
   const story = document.getElementById('panel-description');
   story.hidden = !selected.description;
   story.textContent = selected.description || '';
@@ -1890,9 +1341,41 @@ function clearPinFromUrl() {
   });
 }
 
+let panelInHistory = false;
+
+window.addEventListener('popstate', () => {
+  if (panelInHistory) {
+    panelInHistory = false;
+    closePanel();
+  }
+});
+
+// The map's answer has no long texts, so the open event asks for its own.
+async function loadStory(id) {
+  try {
+    const response = await fetch(`/api/pins/${id}`, { headers: headers() });
+    if (!response.ok) {
+      return;
+    }
+    const { pin } = await response.json();
+    pins = pins.map((item) => (item.id === id ? { ...item, ...pin } : item));
+    if (selected && selected.id === id) {
+      selected = { ...selected, ...pin };
+      renderPanel();
+    }
+  } catch {
+    // The title, the time, and the place are already on screen.
+  }
+}
+
 async function openPin(pin) {
   closeVenue();
   closeRelocate();
+  // The back button of the phone closes the event instead of leaving the map.
+  if (!desktopMap() && !panelInHistory && placed) {
+    history.pushState({ kostaa: 'pin' }, '', window.location.href);
+    panelInHistory = true;
+  }
   selected = pin;
   showPinInUrl(pin);
   replies = [];
@@ -1903,14 +1386,20 @@ async function openPin(pin) {
   document.getElementById('reply-form-error').hidden = true;
   document.getElementById('copy-status').hidden = true;
   setPinsOpen(false);
-  panel.hidden = false;
-  syncSheetScrim();
+  if (!browseEl.hidden) {
+    hideBrowse();
+  }
+  document.getElementById('cities-modal').hidden = true;
+  panelSheet.show('half');
   const scroller = panel.querySelector('.pin-scroll');
   if (scroller) {
     scroller.scrollTop = 0;
   }
   renderPanel();
   drawMarkers();
+  if (pin.description === undefined) {
+    loadStory(pin.id);
+  }
 
   if (pin.imported) {
     return;
@@ -1937,14 +1426,21 @@ async function openPin(pin) {
 
 function closePanel() {
   closeRelocate();
-  const wasOpen = !panel.hidden;
+  const wasOpen = !panel.hidden && selected !== null;
   selected = null;
-  clearPinFromUrl();
+  if (panelInHistory) {
+    panelInHistory = false;
+    history.back();
+  } else {
+    clearPinFromUrl();
+  }
   replies = [];
-  panel.hidden = true;
-  syncSheetScrim();
-  drawMarkers();
+  panelSheet.hide();
   if (wasOpen) {
+    showBrowse(browseBefore);
+  }
+  drawMarkers();
+  if (wasOpen && desktopMap()) {
     if (viewBeforePin) {
       restoreView();
     } else {
@@ -1961,7 +1457,7 @@ function leavePin() {
 
 function dropPinFromMap(id) {
   pins = pins.filter((pin) => pin.id !== id);
-  empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0);
+  paintEmpty();
   if (!selected || selected.id === id) {
     closePanel();
   }
@@ -2200,45 +1696,21 @@ document.getElementById('remove').addEventListener('click', async () => {
   }
 });
 
-async function loadNearby(kilometers) {
+// The list is cut from the pins that are already here.
+function loadNearby(kilometers) {
   if (!listCenter) {
     return;
   }
-  const id = ++nearbyRequest;
-  const status = document.getElementById('nearby-status');
-  const list = document.getElementById('nearby-list');
-  status.textContent = 'Зарежда се...';
-  const region = boxForRadius(listCenter.lat, listCenter.lng, kilometers);
-  const params = withPeriod(new URLSearchParams({
-    north: String(region.latitude + region.latitudeDelta / 2),
-    south: String(region.latitude - region.latitudeDelta / 2),
-    east: String(region.longitude + region.longitudeDelta / 2),
-    west: String(region.longitude - region.longitudeDelta / 2),
-  }));
+  nearbyRows = pins
+    .map((pin) => ({ ...pin, km: kmBetween(listCenter.lat, listCenter.lng, pin.latitude, pin.longitude) }))
+    .filter((pin) => pin.km <= kilometers + 0.05)
+    .sort((a, b) => a.km - b.km);
+  renderNearbyList();
+}
 
-  try {
-    const response = await fetch(`/api/pins?${params}`, { headers: headers() });
-    if (!response.ok) {
-      throw new Error(await readError(response));
-    }
-    const body = await response.json();
-    if (id !== nearbyRequest) {
-      return;
-    }
-    nearbyRows = (body.pins || [])
-      .map((pin) => ({
-        ...pin,
-        km: kmBetween(listCenter.lat, listCenter.lng, pin.latitude, pin.longitude),
-      }))
-      .filter((pin) => pin.km <= kilometers + 0.05)
-      .sort((a, b) => a.km - b.km);
-    renderNearbyList();
-  } catch (err) {
-    if (id === nearbyRequest) {
-      nearbyRows = [];
-      list.replaceChildren();
-      status.textContent = errorText(err, 'Списъкът не се зареди.');
-    }
+function renderNearby() {
+  if (!nearbyEl.hidden) {
+    loadNearby(Number(document.getElementById('radius').value));
   }
 }
 
@@ -2287,8 +1759,9 @@ function renderNearbyList() {
       button.className = 'pin-open';
       if (safeUrl(pin.image_url)) {
         const image = document.createElement('img');
-        image.src = pin.image_url;
+        image.src = pin.thumb_url || pin.image_url;
         image.alt = '';
+        image.loading = 'lazy';
         button.append(image);
       }
       const copy = document.createElement('span');
@@ -2390,11 +1863,9 @@ document.getElementById('category-filters').addEventListener('click', (event) =>
 });
 
 function reloadForWindow() {
-  pins = [];
-  loadPins();
-  if (!nearbyEl.hidden && listCenter) {
-    loadNearby(Number(document.getElementById('radius').value));
-  }
+  drawMarkers();
+  paintEmpty();
+  renderNearby();
 }
 
 function paintDesktopTime() {
@@ -2490,7 +1961,31 @@ document.getElementById('phone-time').addEventListener('click', (event) => {
   reloadForWindow();
 });
 
+function showList() {
+  document.getElementById('cities-modal').hidden = true;
+  closePinSearch();
+  if (selected) {
+    closePanel();
+  }
+  closeGroup();
+  browseSheet.show(browseSheet.rest() === 'half' ? 'full' : 'half');
+}
+
+function showMapOnly() {
+  document.getElementById('cities-modal').hidden = true;
+  closePinSearch();
+  if (selected) {
+    closePanel();
+  }
+  closeGroup();
+  browseSheet.show('peek');
+}
+
 function openNearby() {
+  if (!desktopMap()) {
+    showList();
+    return;
+  }
   listCenter = map.getCenter();
   setAdminMenu(false);
   closePanel();
@@ -2586,6 +2081,10 @@ document.addEventListener('keydown', (event) => {
     }
     closeListMenu();
     setAdminMenu(false);
+    if (browseGroup && !selected) {
+      closeGroup();
+      showBrowse('peek');
+    }
     if (isOpen('venue-panel')) {
       closeVenue();
     }
@@ -2607,7 +2106,8 @@ function paintCityButton(button, city) {
   if (cityCounts.has(city.name)) {
     const badge = document.createElement('span');
     badge.className = 'city-count';
-    badge.textContent = `(${cityCounts.get(city.name)})`;
+    const count = cityCounts.get(city.name);
+    badge.textContent = desktopMap() ? `(${count})` : (count ? eventCount(count) : 'няма събития');
     button.append(badge);
   }
 }
@@ -2630,7 +2130,9 @@ function renderCityChoices() {
     }
     return city.name.toLowerCase().includes(needle) || (city.find || '').includes(needle);
   });
-  list.replaceChildren(...rows.map((city) => cityButton(city, 'city-choice')));
+  // Cities where nothing happens go last.
+  const some = (city) => Number(cityCounts.get(city.name) !== 0);
+  list.replaceChildren(...rows.sort((a, b) => some(b) - some(a)).map((city) => cityButton(city, 'city-choice')));
   document.getElementById('city-empty').hidden = rows.length > 0;
 }
 
@@ -2672,7 +2174,10 @@ function openCities() {
   document.getElementById('city-search').value = '';
   renderCityChoices();
   document.getElementById('cities-modal').hidden = false;
-  document.getElementById('city-search').focus();
+  // On a phone the keyboard would cover the list before it is seen.
+  if (desktopMap()) {
+    document.getElementById('city-search').focus();
+  }
   loadCityCounts();
 }
 
@@ -2680,6 +2185,8 @@ loadCityCounts();
 
 document.getElementById('open-cities').addEventListener('click', openCities);
 document.getElementById('open-cities-mobile').addEventListener('click', openCities);
+document.getElementById('open-cities-tab').addEventListener('click', openCities);
+document.getElementById('open-map-tab').addEventListener('click', showMapOnly);
 
 document.getElementById('city-search').addEventListener('input', renderCityChoices);
 
@@ -2824,10 +2331,7 @@ function searchSnippet(text, query) {
 
 let searchHints = [];
 
-function currentCityName() {
-  if (!map || typeof map.getCenter !== 'function') {
-    return 'Стара Загора';
-  }
+function currentCityName(fallback = 'Стара Загора') {
   const center = map.getCenter();
   let best = '';
   let bestKm = CITY_RADIUS_KM;
@@ -2838,7 +2342,11 @@ function currentCityName() {
       best = city.name;
     }
   });
-  return best || 'Стара Загора';
+  return best || fallback;
+}
+
+function paintCityName() {
+  document.getElementById('city-now').textContent = currentCityName('') || 'Избери град';
 }
 
 function eventCount(count) {
@@ -2927,7 +2435,7 @@ function openSearchHint(hint) {
   history.replaceState(null, '', url);
   paintDesktopTime();
   paintPhoneAhead();
-  showCity(Number(hint.latitude), Number(hint.longitude), { span: hint.kind === 'today' ? 0.12 : 0.08 });
+  showCity(Number(hint.latitude), Number(hint.longitude), hint.kind === 'today' ? { span: 0.12 } : {});
   reloadForWindow();
 }
 
@@ -3005,22 +2513,7 @@ function showFoundPin(pin) {
   closeUnassigned();
   pins = [pin, ...pins.filter((item) => item.id !== pin.id)];
   openPin(pin);
-  if (!focusPin(pin, { padPanel: true })) {
-    const latitude = Number(pin.latitude);
-    const longitude = Number(pin.longitude);
-    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-      viewTouched = true;
-      forgetView();
-      placed = true;
-      const zoom = zoomForDelta(latitude, LINK_DELTA);
-      map.easeTo({
-        center: centerBeside(latitude, longitude, zoom, linkedViewPadding()),
-        zoom,
-        pitch: 0,
-        duration: 700,
-      });
-    }
-  }
+  focusPin(pin);
 }
 
 async function runPinSearch() {
@@ -3122,7 +2615,7 @@ function tourTargets() {
       id: 'pin',
       title: 'Пин',
       text: 'Натисни пин и се отваря изглед с подробности за събитието.',
-      target: () => document.querySelector('.bubble-card.is-selected')
+      target: () => document.querySelector('.spot.is-selected')
         || document.getElementById('panel'),
       prepare: () => showTourPin(),
     },
@@ -3179,24 +2672,8 @@ async function showTourPin() {
   if (!pin) {
     return false;
   }
-  if (desktopMap()) {
-    openPin(pin);
-    focusPin(pin, { padPanel: true });
-  } else {
-    selected = pin;
-    panel.hidden = true;
-    const latitude = Number(pin.latitude);
-    const longitude = Number(pin.longitude);
-    placed = true;
-    viewTouched = true;
-    map.easeTo({
-      center: [longitude, latitude],
-      zoom: zoomForDelta(latitude, 0.008),
-      padding: { top: 72, right: 16, bottom: 200, left: 16 },
-      duration: 700,
-    });
-    drawMarkers();
-  }
+  openPin(pin);
+  focusPin(pin);
   await waitForMapMove(1200);
   drawMarkers();
   return true;
@@ -3240,7 +2717,7 @@ function tourTargetElement() {
   if (step.id !== 'pin') {
     return step.target();
   }
-  const bubble = document.querySelector('.bubble-card.is-selected');
+  const bubble = document.querySelector('.spot.is-selected');
   if (bubble) {
     const rect = bubble.getBoundingClientRect();
     if (rect.width > 2 && rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth) {
@@ -3294,12 +2771,6 @@ function endTour() {
   tour.hidden = true;
   setTourBlocked(false);
   rememberTour();
-  // On a phone the tour marks a pin without opening it, and moves the map up to make room for its card.
-  if (panel.hidden) {
-    selected = null;
-    map.easeTo({ padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: 300 });
-    drawMarkers();
-  }
 }
 
 async function goTour(index) {
@@ -3343,7 +2814,7 @@ async function goTour(index) {
 }
 
 function startTour() {
-  if (tourStarted || tourSeen() || holdLink) {
+  if (tourStarted || tourSeen() || holdLink || !desktopMap()) {
     return;
   }
   if (!placed || map.isMoving()) {
@@ -3362,7 +2833,7 @@ function startTour() {
 }
 
 function scheduleTour() {
-  if (tourStarted || tourSeen() || holdLink) {
+  if (tourStarted || tourSeen() || holdLink || !desktopMap()) {
     return;
   }
   window.clearTimeout(tourTimer);
@@ -3379,9 +2850,6 @@ tourNext.addEventListener('click', () => {
 window.addEventListener('resize', syncTour);
 
 document.getElementById('sheet-scrim').addEventListener('click', () => {
-  if (!panel.hidden) {
-    closePanel();
-  }
   const venuePanel = document.getElementById('venue-panel');
   if (venuePanel && !venuePanel.hidden) {
     closeVenue();
@@ -3437,9 +2905,12 @@ if ('serviceWorker' in navigator) {
 }
 
 map.on('moveend', () => {
-  drawMarkers();
+  cards.settle();
   drawVenueMarkers();
-  scheduleLoad();
+  loadVenues();
+  paintEmpty();
+  renderBrowse();
+  paintCityName();
 });
 
 function dropExpired() {
@@ -3451,15 +2922,7 @@ function dropExpired() {
   if (selected && new Date(selected.expires_at).getTime() <= now) {
     closePanel();
   }
-  if (placed) {
-    const bounds = map.getBounds();
-    empty.hidden = !banner.hidden || viewHasPlaces({
-      north: bounds.getNorth(),
-      south: bounds.getSouth(),
-      east: bounds.getEast(),
-      west: bounds.getWest(),
-    });
-  }
+  paintEmpty();
   drawMarkers();
   if (selected) {
     renderPanel();
@@ -3531,21 +2994,10 @@ toast.addEventListener('click', () => {
 });
 
 async function scanNear(point) {
-  const region = boxForRadius(point.lat, point.lng, NEAR_KM);
-  const params = withPeriod(new URLSearchParams({
-    north: String(region.latitude + region.latitudeDelta / 2),
-    south: String(region.latitude - region.latitudeDelta / 2),
-    east: String(region.longitude + region.longitudeDelta / 2),
-    west: String(region.longitude - region.longitudeDelta / 2),
-  }));
-  const response = await fetch(`/api/pins?${params}`, { headers: headers() });
-  if (!response.ok) {
+  if (!pinsLoaded) {
     return;
   }
-  const body = await response.json();
-  const rows = (body.pins || []).filter((pin) => (
-    kmBetween(point.lat, point.lng, pin.latitude, pin.longitude) <= NEAR_KM + 0.05
-  ));
+  const rows = pins.filter((pin) => kmBetween(point.lat, point.lng, pin.latitude, pin.longitude) <= NEAR_KM + 0.05);
   if (!watchArmed) {
     rows.forEach((pin) => seenIds.add(pin.id));
     watchArmed = true;
@@ -3628,13 +3080,15 @@ function hideBoot() {
 }
 
 function showCity(latitude, longitude, options = {}) {
-  const span = options.span || 0.08;
+  // A phone shows the middle of the city, where the events are, and not one stack for all of it.
+  const span = options.span || (desktopMap() ? 0.06 : 0.028);
   const frame = (size, duration) => frameMap(
     longitude - size / 2,
     latitude - size / 2,
     longitude + size / 2,
     latitude + size / 2,
     duration,
+    desktopMap() ? 0 : { top: 120, right: 8, bottom: 150, left: 8 },
   );
   if (desktopBoot && !introPlayed) {
     introPlayed = true;
@@ -3715,9 +3169,29 @@ function centerBeside(latitude, longitude, zoom, padding) {
   ];
 }
 
-function focusPin(pin, options = {}) {
-  if (!desktopMap()) {
+// Keeps the zoom when it is close enough, and lifts the pin above the drawer.
+function focusOnPhone(pin) {
+  const latitude = Number(pin.latitude);
+  const longitude = Number(pin.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     return false;
+  }
+  viewTouched = true;
+  placed = true;
+  introToken += 1;
+  const zoom = Math.max(map.getZoom(), 14);
+  map.easeTo({
+    center: centerBeside(latitude, longitude, zoom, linkedViewPadding()),
+    zoom,
+    pitch: 0,
+    duration: 500,
+  });
+  return true;
+}
+
+function focusPin(pin, options = { padPanel: true }) {
+  if (!desktopMap()) {
+    return focusOnPhone(pin);
   }
   const latitude = Number(pin.latitude);
   const longitude = Number(pin.longitude);
@@ -3749,6 +3223,17 @@ function focusPin(pin, options = {}) {
   return true;
 }
 
+const CITY_KEY = 'kostaa-city';
+
+function rememberedCity() {
+  try {
+    const name = localStorage.getItem(CITY_KEY);
+    return CITIES.find((city) => city.name === name) || null;
+  } catch {
+    return null;
+  }
+}
+
 function goToCity(city) {
   viewTouched = true;
   if (listCity !== city.name) {
@@ -3760,6 +3245,13 @@ function goToCity(city) {
   closePanel();
   closeVenue();
   closeUnassigned();
+  closeGroup();
+  showBrowse('peek');
+  try {
+    localStorage.setItem(CITY_KEY, city.name);
+  } catch {
+    // The next visit starts at the usual city.
+  }
   showCity(city.latitude, city.longitude);
 }
 
@@ -3854,9 +3346,7 @@ function linkedViewPadding() {
     return { top: 0, right: 0, bottom: 0, left: 0 };
   }
   const height = Math.max(map.getContainer().clientHeight, window.innerHeight, 1);
-  const sheet = Math.round(height * 0.75);
-  const top = Math.min(56, Math.max(0, height - sheet - 80));
-  return { top, right: 16, bottom: sheet, left: 16 };
+  return { top: 104, right: 16, bottom: Math.round(height * 0.64) - 60, left: 16 };
 }
 
 function placeLinkedPin(pin) {
@@ -3868,11 +3358,10 @@ function placeLinkedPin(pin) {
   introToken += 1;
   const move = () => {
     map.jumpTo({
-      center: [longitude, latitude],
+      center: centerBeside(latitude, longitude, zoom, linkedViewPadding()),
       zoom,
       pitch: 0,
       bearing: map.getBearing(),
-      padding: linkedViewPadding(),
     });
     drawMarkers();
     drawVenueMarkers();
@@ -3914,6 +3403,10 @@ async function openLinkedPin() {
 }
 
 function openTodayList(city) {
+  if (!desktopMap()) {
+    browseSheet.show('half');
+    return;
+  }
   listCenter = { lat: city.latitude, lng: city.longitude };
   const radius = document.getElementById('radius');
   radius.value = '18';
@@ -3973,15 +3466,29 @@ async function openOnCity() {
   const linked = cityBySlug(pageParams.get('city') || '');
   if (linked) {
     viewTouched = true;
-    showCity(linked.latitude, linked.longitude, { span: period === 'today' ? 0.32 : 0.08 });
+    showCity(linked.latitude, linked.longitude, period === 'today' ? { span: 0.32 } : {});
     if (period === 'today') {
       openTodayList(linked);
     }
+    openAskedView();
     return;
   }
 
-  const staraZagora = CITIES.find((city) => city.name === 'Стара Загора');
-  showCity(staraZagora.latitude, staraZagora.longitude, { span: 0.022 });
+  const home = rememberedCity() || CITIES.find((city) => city.name === 'Стара Загора');
+  showCity(home.latitude, home.longitude);
+  openAskedView();
+}
+
+// The bar on the other pages links here with the part of the map that it names.
+function openAskedView() {
+  const view = pageParams.get('view');
+  if (view === 'list') {
+    openNearby();
+  } else if (view === 'search') {
+    openPinSearch();
+  } else if (view === 'cities') {
+    openCities();
+  }
 }
 
 setInterval(() => {
@@ -3991,7 +3498,7 @@ setInterval(() => {
   }
   loadPins();
   loadVenues();
-}, 20000);
+}, 30000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     dropExpired();
@@ -4002,6 +3509,8 @@ document.addEventListener('visibilitychange', () => {
 setInterval(watchNearby, 20000);
 placeFilterTools();
 renderCityFilters();
+showBrowse('peek');
+loadPins();
 openOnCity();
 watchNearby();
 
@@ -4075,7 +3584,7 @@ if (deleteVenueButton) {
       }
       venues = venues.filter((venue) => venue.id !== id);
       closeVenue();
-      empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0) || !banner.hidden;
+      paintEmpty();
     } catch (err) {
       window.alert(err.message || 'Клубът не можа да бъде изтрит.');
     } finally {
@@ -4105,7 +3614,7 @@ if (banButton) {
       const body = await response.json();
       const hidden = new Set(body.hidden_pin_ids || []);
       pins = pins.filter((pin) => !hidden.has(pin.id));
-      empty.hidden = pins.length !== 0;
+      paintEmpty();
       closePanel();
       drawMarkers();
     } catch (err) {
@@ -4212,7 +3721,7 @@ if (relocateBox && openRelocate) {
       } else {
         pins = [moved, ...pins.filter((pin) => pin.id !== moved.id)];
         selected = moved;
-        empty.hidden = pins.length !== 0;
+        paintEmpty();
         drawMarkers();
       }
       if (body.address != null) {
@@ -4618,7 +4127,7 @@ if (unassignedEl && openUnassigned) {
       const placed = await response.json();
       unassignedRows = unassignedRows.filter((pin) => pin.id !== id);
       pins = [placed, ...pins.filter((item) => item.id !== placed.id)];
-      empty.hidden = pins.length !== 0;
+      paintEmpty();
       placingId = null;
       map.getCanvas().style.cursor = '';
       unassignedError.hidden = true;
