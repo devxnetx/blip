@@ -48,6 +48,10 @@ Schedule::command('pins:promote-started')
     ->everyMinute()
     ->withoutOverlapping(5);
 
+Schedule::command('pins:prune-photos')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10);
+
 Schedule::command('pins:discord-today')
     ->dailyAt('08:00')
     ->timezone('Europe/Sofia')

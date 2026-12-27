@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -214,7 +215,7 @@ class Venue extends Model
         return $days > 0;
     }
 
-    public function openLabel(?\Carbon\CarbonInterface $now = null): ?string
+    public function openLabel(?CarbonInterface $now = null): ?string
     {
         $slots = $this->slotsByDay();
         if ($slots === []) {
@@ -370,7 +371,8 @@ class Venue extends Model
     {
         $index = array_search($today, $days, true);
 
-        for ($add = 0; $add < 7; $add++) {
+        // Day 7 is today again, for a place that opens once a week.
+        for ($add = 0; $add <= 7; $add++) {
             $day = $days[($index + $add) % 7];
 
             foreach ($slots[$day] ?? [] as [$start]) {

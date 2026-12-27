@@ -237,6 +237,11 @@
       );
       const bounds = L.latLngBounds(point(southWest), point(northEast));
       const zoom = Math.min(this.map.getBoundsZoom(bounds, false, room), (options.maxZoom ?? 22) + 1);
+      // No room is left between the paddings. MapLibre stays where it is in that case, and so does this map.
+      const size = this.map.getSize();
+      if (!Number.isFinite(zoom) || room.x >= size.x || room.y >= size.y) {
+        return this;
+      }
       const middle = this.map.project(bounds.getSouthWest(), zoom)
         .add(this.map.project(bounds.getNorthEast(), zoom))
         .divideBy(2)

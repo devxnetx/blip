@@ -309,7 +309,7 @@ class PinTest extends TestCase
             ->assertSee('Kostaa — бележка, която изчезва', false);
     }
 
-    public function test_an_expired_pin_keeps_its_note_and_drops_the_photo_when_the_map_loads(): void
+    public function test_an_expired_pin_keeps_its_note_and_drops_the_photo_on_the_schedule(): void
     {
         Storage::fake('public');
         Storage::disk('public')->put('pins/old.jpg', 'photo');
@@ -332,6 +332,8 @@ class PinTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'pins');
 
+        Storage::disk('public')->assertExists('pins/old.jpg');
+        $this->artisan('pins:prune-photos')->assertSuccessful();
         Storage::disk('public')->assertMissing('pins/old.jpg');
         $this->assertSame(1, Pin::query()->count());
         $this->assertNull(Pin::query()->first()->image_path);

@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use App\Support\PinPhoto;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Support\PinPhoto;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +20,8 @@ class Pin extends Model
         '1h' => 60,
         '24h' => 60 * 24,
     ];
+
+    private const STAFF_HASHES = 'pins.staff-hashes';
 
     public const KIND_NORMAL = 'normal';
 
@@ -396,6 +398,10 @@ class Pin extends Model
 
     public function isPublic(): bool
     {
+        if ($this->suppressed_at !== null) {
+            return false;
+        }
+
         return $this->kind !== self::KIND_UNASSIGNED
             && $this->latitude !== null
             && $this->longitude !== null
@@ -439,6 +445,7 @@ class Pin extends Model
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->where('expires_at', '>', now())
+            ->whereNull('suppressed_at')
             ->whereNotExists(function ($disabled): void {
                 $disabled->selectRaw('1')
                     ->from('devices')
@@ -565,12 +572,18 @@ class Pin extends Model
         return in_array($this->device_hash, self::staffHashes(), true);
     }
 
+    public static function forgetStaff(): void
+    {
+        Cache::memo()->forget(self::STAFF_HASHES);
+    }
+
     /**
      * @return list<string>
      */
     private static function staffHashes(): array
     {
-        return Cache::remember('pins.staff-hashes', 300, function (): array {
+        // memo() keeps the answer for the whole request, so a map of 1000 pins reads the cache once.
+        return Cache::memo()->remember(self::STAFF_HASHES, 300, function (): array {
             return User::query()->pluck('id')
                 ->map(fn (mixed $id): string => Device::hashForAdmin((int) $id))
                 ->all();
@@ -597,23 +610,27 @@ class Pin extends Model
         PinPhoto::delete($this->image_path);
     }
 
+    /**
+     * Deletes the photos of expired pins. Runs on the schedule, never while a visitor waits.
+     */
     public static function pruneExpired(): int
     {
-        if (! Cache::add('pins.prune', 1, 30)) {
-            return 0;
-        }
+        $count = 0;
 
-        $pins = static::query()
+        static::query()
             ->where('expires_at', '<=', now())
             ->whereNotNull('image_path')
-            ->limit(100)
-            ->get();
+            ->select(['id', 'image_path'])
+            ->chunkById(200, function ($pins) use (&$count): void {
+                foreach ($pins as $pin) {
+                    $pin->deleteImage();
+                }
 
-        foreach ($pins as $pin) {
-            $pin->deleteImage();
-            $pin->forceFill(['image_path' => null])->save();
-        }
+                // One query, and no model events: these pins left the map when they expired.
+                static::query()->whereKey($pins->modelKeys())->toBase()->update(['image_path' => null]);
+                $count += $pins->count();
+            });
 
-        return $pins->count();
+        return $count;
     }
 }

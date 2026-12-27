@@ -26,6 +26,7 @@ class VenueController extends Controller
         }
 
         $venues = Venue::query()
+            ->select(['id', 'name', 'latitude', 'longitude', 'categories', 'photos', 'hours', 'operational_status'])
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->whereBetween('latitude', [$bounds['south'], $bounds['north']])

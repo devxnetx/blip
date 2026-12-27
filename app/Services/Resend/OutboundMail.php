@@ -8,6 +8,28 @@ use RuntimeException;
 class OutboundMail
 {
     /**
+     * A real inbox for answers. Admin logins use made-up @admins.kostaa addresses that receive nothing.
+     */
+    public static function replyAddress(?string $adminEmail): string
+    {
+        $adminEmail = trim((string) $adminEmail);
+
+        if (filter_var($adminEmail, FILTER_VALIDATE_EMAIL) && ! str_ends_with(strtolower($adminEmail), '.kostaa')) {
+            return $adminEmail;
+        }
+
+        $configured = trim((string) config('services.resend.reply_to'));
+
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        $from = (string) config('services.resend.from');
+
+        return preg_match('/<([^<>]+)>/', $from, $match) === 1 ? trim($match[1]) : trim($from);
+    }
+
+    /**
      * @param  list<string>  $to
      * @param  list<string>  $cc
      * @param  list<string>  $bcc

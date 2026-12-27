@@ -35,14 +35,14 @@ class NominatimGeocoder
             ];
         }
 
-        $answered = false;
+        $answered = true;
         $point = null;
 
         foreach ($attempts as $params) {
             $point = $this->search($params);
 
-            if ($this->answered) {
-                $answered = true;
+            if (! $this->answered) {
+                $answered = false;
             }
 
             if ($point !== null) {
@@ -50,7 +50,8 @@ class NominatimGeocoder
             }
         }
 
-        if ($answered) {
+        // "Not found" is only remembered when every lookup got an answer. A timeout may hide the right one.
+        if ($point !== null || $answered) {
             Cache::put($key, $point ?? 'miss', now()->addDays($point === null ? 3 : 30));
         }
 
@@ -347,7 +348,7 @@ class NominatimGeocoder
         $address = str_replace(['„', '“', '”', '"', '«', '»'], ' ', $address);
         $address = trim((string) preg_replace('/\s+/u', ' ', $address));
 
-        return trim($address, " ,");
+        return trim($address, ' ,');
     }
 
     private static function cityName(string $address): ?string
@@ -357,7 +358,7 @@ class NominatimGeocoder
                 continue;
             }
 
-            $part = trim((string) preg_replace('/^(?:гр\.|град|с\.|село)\s+/ui', '', $part), " .");
+            $part = trim((string) preg_replace('/^(?:гр\.|град|с\.|село)\s+/ui', '', $part), ' .');
 
             if ($part !== '') {
                 return $part;

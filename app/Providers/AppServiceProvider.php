@@ -4,13 +4,17 @@ namespace App\Providers;
 
 use App\Models\Category;
 use App\Models\ContactMessage;
-use App\Support\MapCache;
-use App\Support\PinPage;
 use App\Models\Device;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Models\Report;
+use App\Models\User;
+use App\Support\MapCache;
+use App\Support\PinPage;
+use App\Support\SqliteLike;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -44,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
         };
         Pin::saved($forgetMap);
         Pin::deleted($forgetMap);
+        User::saved(fn () => Pin::forgetStaff());
+        User::deleted(fn () => Pin::forgetStaff());
+        $this->readCyrillicOnSqlite();
         ContactMessage::saved(fn () => Cache::forget('admin.unread-contacts'));
         ContactMessage::deleted(fn () => Cache::forget('admin.unread-contacts'));
 
@@ -75,6 +82,31 @@ class AppServiceProvider extends ServiceProvider
                 )->all(),
                 'unreadContacts' => auth()->check() ? $unreadContacts() : 0,
             ]);
+        });
+    }
+
+    /**
+     * SQLite only ignores case for a-z, so "концерт" missed "Концерт". The live database already ignores it.
+     */
+    private function readCyrillicOnSqlite(): void
+    {
+        Event::listen(function (ConnectionEstablished $event): void {
+            if ($event->connection->getDriverName() !== 'sqlite') {
+                return;
+            }
+
+            $pdo = $event->connection->getPdo();
+            $lower = fn (mixed $value): ?string => $value === null ? null : mb_strtolower((string) $value);
+            $pdo->sqliteCreateFunction('lower', $lower, 1);
+
+            // SQLite runs its LIKE operator through this function: like(pattern, value, escape).
+            $pdo->sqliteCreateFunction('like', function (mixed $pattern, mixed $value, string $escape = '') use ($lower): ?int {
+                if ($pattern === null || $value === null) {
+                    return null;
+                }
+
+                return SqliteLike::matches($lower($pattern), $lower($value), $escape) ? 1 : 0;
+            }, -1);
         });
     }
 }

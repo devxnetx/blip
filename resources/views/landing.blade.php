@@ -521,6 +521,7 @@
             if (pin.image_url) {
                 const img = document.createElement('img');
                 img.alt = '';
+                img.decoding = 'async';
                 img.src = pin.image_url;
                 card.appendChild(img);
             }
@@ -556,25 +557,23 @@
         }
 
         async function load() {
-            const response = await fetch('/api/pins/latest?limit=48', { headers: { Accept: 'application/json' } });
+            const response = await fetch('/api/pins/latest?limit=48', {
+                headers: { Accept: 'application/json' },
+            });
             if (!response.ok) throw new Error('latest');
             const data = await response.json();
             return Array.isArray(data.pins) ? data.pins : [];
         }
 
-        const opened = performance.now();
-        load().then((pins) => {
-            const wait = Math.max(0, 1100 - (performance.now() - opened));
-            setTimeout(() => {
-                startRain(pins);
-                rain.classList.add('on');
-                boot.classList.add('is-done');
-                setTimeout(() => { boot.hidden = true; }, 480);
-            }, wait);
-        }).catch(() => {
+        // The opening screen never waits for the pins. They start to fall when they arrive.
+        setTimeout(() => {
             boot.classList.add('is-done');
             setTimeout(() => { boot.hidden = true; }, 480);
-        });
+        }, 1100);
+        load().then((pins) => {
+            startRain(pins);
+            rain.classList.add('on');
+        }).catch(() => {});
     </script>
 </body>
 </html>

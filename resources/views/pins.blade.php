@@ -578,7 +578,11 @@
                     // A browser that blocks storage gets an id for this page only.
                 }
                 if (!device) {
-                    device = crypto.randomUUID();
+                    // Older browsers and pages without https have no randomUUID.
+                    device = crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(
+                        /[018]/g,
+                        (digit) => (digit ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (digit / 4)))).toString(16),
+                    );
                     try { localStorage.setItem(key, device); } catch {}
                 }
                 try {

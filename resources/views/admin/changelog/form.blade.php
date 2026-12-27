@@ -50,7 +50,7 @@
         margin-top: 8px;
         border: 0;
         border-radius: 14px;
-        background: #fff;
+        background: var(--field);
         padding: 12px 14px;
         font: inherit;
         color: var(--ink);
@@ -62,7 +62,7 @@
     .editor-bar button {
         border: 0;
         border-radius: 999px;
-        background: #fff;
+        background: var(--field);
         color: var(--ink);
         font: inherit;
         font-size: 13px;
@@ -83,7 +83,7 @@
         margin: 6px 0 0;
         padding: 12px 14px;
         border-radius: 14px;
-        background: #fff;
+        background: var(--field);
         white-space: normal;
     }
 
