@@ -182,8 +182,8 @@
         }
 
         .nav-burger span { top: 19px; }
-        .nav-burger span::before { top: -6px; }
-        .nav-burger span::after { top: 6px; }
+        .nav-burger span::before { left: 0; top: -6px; }
+        .nav-burger span::after { left: 0; top: 6px; }
 
         .site-nav.is-open .nav-burger span { background: transparent; }
         .site-nav.is-open .nav-burger span::before { top: 0; transform: rotate(45deg); }
@@ -379,7 +379,16 @@
             overflow: auto;
         }
 
-        @media (max-width: 800px) {
+        /* Both groups of links need about 1400px. Below that they lose the extra icons, then fold into the menu. */
+        @media (min-width: 1181px) and (max-width: 1420px) {
+            .site-nav { column-gap: 10px; padding: 10px 16px; }
+            .links { flex-wrap: nowrap; gap: 4px; }
+            .links a { padding: 8px 10px; white-space: nowrap; }
+            .nav-menu > .links:last-child .nav-icon { display: none; }
+            .nav-menu > .links:last-child a { padding: 8px 7px; }
+        }
+
+        @media (max-width: 1180px) {
             .site-nav {
                 position: sticky;
                 top: 0;
@@ -392,18 +401,6 @@
             }
 
             .brand-side { gap: 10px; }
-
-            .brand span {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
 
             .nav-tools {
                 display: flex;
@@ -433,8 +430,35 @@
 
             .nav-menu .map-link { display: none; }
 
-            .nav-menu .links a { border-radius: 12px; }
+            .nav-menu .links a { min-height: 40px; border-radius: 12px; }
 
+            /* On a short screen the open menu scrolls, so the last links stay in reach. */
+            .site-nav.is-open .nav-menu { max-height: calc(100vh - 64px); overflow-y: auto; flex-wrap: nowrap; }
+        }
+
+        @media (min-width: 600px) and (max-width: 1180px) {
+            .site-nav.is-open .nav-menu { flex-direction: row; align-items: flex-start; gap: 12px; }
+        }
+
+        @media (max-width: 480px) {
+            .brand span {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
+        }
+
+        /* A finger needs more room than a mouse. The switch keeps its size and only its tap area grows. */
+        .theme-switch { position: relative; }
+        .theme-switch::before { content: ""; position: absolute; inset: -11px -6px; }
+
+        @media (max-width: 800px) {
             body.is-wide {
                 height: auto;
                 display: block;

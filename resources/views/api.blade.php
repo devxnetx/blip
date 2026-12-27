@@ -6,6 +6,7 @@
         .api-doc { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 28px; margin-top: 22px; align-items: start; }
         .api-nav { position: sticky; top: 16px; display: grid; gap: 8px; }
         .api-nav a { color: var(--ink); font-weight: 700; text-decoration: none; font-size: 14px; }
+        @media (pointer: coarse) { .api-nav a { padding: 6px 0; } }
         .endpoint { margin: 0 0 28px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
         .verb { display: inline-block; background: #15803d; color: #fff; border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
         .endpoint h2 { margin: 10px 0 6px; font-size: 22px; }
