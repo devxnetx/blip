@@ -251,7 +251,7 @@ class PinController extends Controller
             'kind' => ['nullable', 'in:'.Pin::KIND_NORMAL.','.Pin::KIND_UPCOMING],
             'starts_at' => ['nullable', 'string', 'max:40'],
             'category' => ['nullable', 'string', 'max:40', Rule::exists('categories', 'slug')],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096'],
+            'image' => ['bail', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096'],
         ], [
             'message.required' => 'Напиши кратко съобщение.',
             'message.max' => 'Съобщението може да е до 80 знака.',

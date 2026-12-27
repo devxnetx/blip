@@ -1,0 +1,4 @@
+{
+    "(and :count more error)": "(и още :count грешка)",
+    "(and :count more errors)": "(и още :count грешки)"
+}

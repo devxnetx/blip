@@ -197,7 +197,7 @@ class LeadController extends Controller
             'website' => ['nullable', 'string', 'max:255'],
             'socials' => ['nullable', 'string', 'max:2000'],
             'info' => ['nullable', 'string', 'max:5000'],
-            'image' => ['nullable', 'image', 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
+            'image' => ['bail', 'nullable', 'image', 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
         ], [
             'name.required' => 'Името е задължително.',
             'email.required' => 'Имейлът е задължителен.',
