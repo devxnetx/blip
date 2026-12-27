@@ -121,7 +121,7 @@ class EmbedTest extends TestCase
             ->assertSee('data-mode="pins"', false);
 
         $script = file_get_contents(public_path('embed.js'));
-        $this->assertStringContainsString('BUBBLE_W = 240', $script);
+        $this->assertStringContainsString('KostaaPins.groupOverlapping', $script);
         $this->assertStringContainsString('VENDOR_METERS = 40', $script);
         $this->assertStringContainsString('CLUSTER_REACH = 32', $script);
         $this->assertStringContainsString('FAR_CELL = 1.3', $script);

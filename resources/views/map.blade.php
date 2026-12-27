@@ -186,14 +186,33 @@
         }
 
         .fan-stack {
-            position: relative;
-            width: 64px;
-            height: 58px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 156px;
             cursor: pointer;
         }
 
-        .fan-stack.is-arriving {
-            opacity: 0;
+        /* A new pin fades in where it belongs. It never slides in from another place. */
+        .is-new > * { animation: pin-in 160ms ease-out; }
+        @keyframes pin-in { from { opacity: 0; } }
+
+        /* The exact place of a pin that is inside a group. */
+        .pin-dot {
+            display: block;
+            width: 11px;
+            height: 11px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: var(--pin);
+            box-shadow: 0 1px 3px rgba(28, 27, 25, 0.45);
+        }
+
+        .is-flat { font-size: inherit; line-height: inherit; }
+        .is-flat .leaflet-control-attribution { font-size: 11px; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .is-new > * { animation: none; }
         }
 
         .fan {
@@ -203,11 +222,8 @@
         }
 
         .fan-caption {
-            position: absolute;
-            top: calc(100% + 4px);
-            left: 50%;
             width: 156px;
-            transform: translateX(-50%);
+            margin-top: 4px;
             display: flex;
             flex-direction: column;
             gap: 1px;
@@ -1793,8 +1809,17 @@
             font-weight: 700;
         }
 
+        /* Bigger zoom buttons for fingers. */
+        @media (pointer: coarse) {
+            .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+            .is-flat .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+        }
+
         @media (max-width: 800px) {
             #boot { display: none !important; }
+            /* The map credit sits on the left, clear of the round buttons. */
+            .maplibregl-ctrl-bottom-right,
+            .is-flat .leaflet-bottom.leaflet-right { right: auto; left: 0; max-width: calc(100% - 150px); }
             .map-top, .admin-dock, .admin-scrim, #map-filters, .admin-actions { display: none !important; }
             .maplibregl-ctrl-bottom-left { display: none; }
             .panel, .nearby, #cities-modal { left: 0; right: 0; top: 0; bottom: 0; width: auto; border-radius: 0; }
@@ -2316,7 +2341,8 @@
 
     <script>window.KOSTAA_CATEGORIES = @json($categories, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
     <script>window.KOSTAA_CITY_SLUGS = @json($citySlugs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
-    <script src="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.js') }}?v=5.15.0"></script>
+    @include('partials.map-engine')
+    <script src="{{ asset('map-pins.js') }}?v={{ filemtime(public_path('map-pins.js')) }}"></script>
     <script src="{{ asset('map.js') }}?v={{ filemtime(public_path('map.js')) }}"></script>
 </body>
 </html>

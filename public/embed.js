@@ -10,9 +10,6 @@ const CITY_SPAN = 0.02;
 const FAR_SPAN = 0.085;
 const FAR_CELL = 1.3;
 const REVEAL_DELTA = 0.012;
-const BUBBLE_W = 240;
-const OVERLAP_PAD = 8;
-const SLIDE_MS = 220;
 const STACK_SIDE_BY_SIDE = 4;
 const STACK_SHIFT = 124;
 const STACK_FETCH_PAD_PX = 360;
@@ -102,9 +99,7 @@ function soften() {
 }
 
 let pins = [];
-let markers = [];
-let pinSpot = new Map();
-let slideGen = 0;
+const pinLayer = KostaaPins.createLayer(map);
 let selected = null;
 let placed = false;
 let framed = false;
@@ -166,90 +161,12 @@ function currentRegion() {
   };
 }
 
-function screenPoint(pin, region) {
-  const ready = map && typeof map.project === 'function' && (!map.isStyleLoaded || map.isStyleLoaded());
-  if (ready) {
-    const point = map.project([pin.longitude, pin.latitude]);
-    if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) return point;
-  }
-  const canvas = map.getCanvas();
-  const width = canvas ? canvas.clientWidth : 800;
-  const height = canvas ? canvas.clientHeight : 600;
-  const lngDelta = region.longitudeDelta || region.latitudeDelta;
-  return {
-    x: ((pin.longitude - region.longitude) / lngDelta) * width,
-    y: ((region.latitude - pin.latitude) / region.latitudeDelta) * height,
-  };
+function screenPoint(pin) {
+  return map.project([pin.longitude, pin.latitude]);
 }
 
 function pinStackHeight(pin) {
   return 34 + (pin.price ? 14 : 0) + 28;
-}
-
-function bubbleRect(pin, point) {
-  const height = Math.max(pinStackHeight(pin), 64);
-  return {
-    left: point.x - BUBBLE_W / 2,
-    right: point.x + BUBBLE_W / 2,
-    top: point.y - height,
-    bottom: point.y,
-  };
-}
-
-function rectsOverlap(left, right) {
-  return left.left - OVERLAP_PAD < right.right
-    && left.right + OVERLAP_PAD > right.left
-    && left.top - OVERLAP_PAD < right.bottom
-    && left.bottom + OVERLAP_PAD > right.top;
-}
-
-function overlapGroups(entries) {
-  const cell = 240;
-  const buckets = new Map();
-  entries.forEach((entry, index) => {
-    const key = `${Math.floor(entry.rect.left / cell)}:${Math.floor(entry.rect.top / cell)}`;
-    const list = buckets.get(key);
-    if (list) list.push(index);
-    else buckets.set(key, [index]);
-  });
-  const parent = entries.map((_, index) => index);
-  const find = (index) => {
-    let root = index;
-    while (parent[root] !== root) root = parent[root];
-    while (parent[index] !== root) {
-      const next = parent[index];
-      parent[index] = root;
-      index = next;
-    }
-    return root;
-  };
-  const unite = (left, right) => {
-    const a = find(left);
-    const b = find(right);
-    if (a !== b) parent[b] = a;
-  };
-  entries.forEach((entry, index) => {
-    const cx = Math.floor(entry.rect.left / cell);
-    const cy = Math.floor(entry.rect.top / cell);
-    for (let x = cx - 1; x <= cx + 1; x += 1) {
-      for (let y = cy - 1; y <= cy + 1; y += 1) {
-        const list = buckets.get(`${x}:${y}`);
-        if (!list) continue;
-        list.forEach((other) => {
-          if (other <= index) return;
-          if (rectsOverlap(entry.rect, entries[other].rect)) unite(index, other);
-        });
-      }
-    }
-  });
-  const groups = new Map();
-  entries.forEach((entry, index) => {
-    const root = find(index);
-    const group = groups.get(root);
-    if (group) group.push(entry.pin);
-    else groups.set(root, [entry.pin]);
-  });
-  return [...groups.values()];
 }
 
 function proximityGroups(entries, reach) {
@@ -303,7 +220,7 @@ function farGroups(rows, region) {
   const cell = Math.min(canvas.clientWidth, canvas.clientHeight) / FAR_CELL;
   const groups = new Map();
   rows.forEach((pin) => {
-    const point = screenPoint(pin, region);
+    const point = screenPoint(pin);
     const key = `${Math.floor(point.x / cell)}:${Math.floor(point.y / cell)}`;
     const list = groups.get(key);
     if (list) list.push(pin);
@@ -406,16 +323,11 @@ function sameVendor(rows) {
   return rows.length > 1 && vendorGroups(rows).length === 1;
 }
 
-function clusterFrom(members, final) {
-  const lats = members.map((pin) => pin.latitude);
-  const lngs = members.map((pin) => pin.longitude);
+function clusterFrom(members, final, lead) {
   return {
     id: members.map((pin) => pin.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join('-'),
     count: members.length,
-    latitude: lats.reduce((sum, value) => sum + value, 0) / members.length,
-    longitude: lngs.reduce((sum, value) => sum + value, 0) / members.length,
-    latitudeSpan: Math.max(...lats) - Math.min(...lats),
-    longitudeSpan: Math.max(...lngs) - Math.min(...lngs),
+    ...KostaaPins.groupPlace(members, lead),
     pins: members,
     final,
   };
@@ -448,14 +360,12 @@ function groupPins(rows, region, openId) {
   const groups = mode === 'clusters'
     ? (viewSpan > FAR_SPAN
       ? farGroups(rows, region)
-      : proximityGroups(rows.map((pin) => ({ pin, point: screenPoint(pin, region) })), CLUSTER_REACH))
-    : overlapGroups(rows.map((pin) => ({
-      pin,
-      rect: bubbleRect(pin, screenPoint(pin, region)),
-    })));
+      : proximityGroups(rows.map((pin) => ({ pin, point: screenPoint(pin) })), CLUSTER_REACH))
+    : KostaaPins.groupOverlapping(rows, map);
   const clusters = [];
   const singles = [];
-  groups.forEach((group) => {
+  groups.forEach((found) => {
+    const group = found.pins || found;
     let members = group;
     if (openId) {
       const open = group.find((pin) => pin.id === openId);
@@ -469,7 +379,7 @@ function groupPins(rows, region, openId) {
       singles.push({ ...members[0], stackX: 0, stackY: 0, tail: 'center' });
       return;
     }
-    clusters.push(clusterFrom(members, mode === 'clusters' && sameVendor(members)));
+    clusters.push(clusterFrom(members, mode === 'clusters' && sameVendor(members), found.lead));
   });
   return { clusters, singles };
 }
@@ -505,7 +415,7 @@ function fanTitle(pin) {
   return String(pin.message || '').trim() || '·';
 }
 
-function fanHtml(rows, arriving) {
+function fanHtml(rows) {
   const photos = rows.filter((pin) => safeUrl(pin.image_url));
   const plain = rows.filter((pin) => !safeUrl(pin.image_url));
   const chosen = [...photos, ...plain].slice(0, 3);
@@ -519,7 +429,7 @@ function fanHtml(rows, arriving) {
   const hidden = rows.length - chosen.length;
   const more = hidden > 0 ? `<small class="fan-more">покажи още ${hidden}</small>` : '';
   const count = Math.max(1, Math.min(chosen.length, 3));
-  return `<div class="fan-stack${arriving ? ' is-arriving' : ''}"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div></div>`;
+  return `<div class="fan-stack"><div class="fan fan-${count}">${cards}</div><div class="fan-caption"><div class="fan-names">${names}</div>${more}</div><div class="tail"></div></div>`;
 }
 
 function pinBubbleHtml(pin) {
@@ -528,74 +438,6 @@ function pinBubbleHtml(pin) {
   const tailClass = pin.tail === 'right' || pin.tail === 'left' ? ` tail-${pin.tail}` : '';
   const selectedClass = selected && selected.id === pin.id ? ' is-selected' : '';
   return `<div class="bubble-wrap"><div class="bubble-card${tailClass}${selectedClass}"><div class="bubble">${image}<div class="meta"><span>${escapeHtml(pin.message)}</span>${price}</div></div><div class="tail"></div></div></div>`;
-}
-
-function rememberPinSpots(items) {
-  const next = new Map();
-  items.singles.forEach((pin) => next.set(pin.id, [pin.longitude, pin.latitude]));
-  items.clusters.forEach((cluster) => {
-    const spot = [cluster.longitude, cluster.latitude];
-    cluster.pins.forEach((pin) => next.set(pin.id, spot));
-  });
-  return next;
-}
-
-function spotMoved(from, to) {
-  return Math.abs(from[0] - to[0]) > 0.00002 || Math.abs(from[1] - to[1]) > 0.00002;
-}
-
-function spotNear(from, to) {
-  const region = currentRegion();
-  const limit = Math.max(region.latitudeDelta || 0, region.longitudeDelta || 0, 0.02);
-  return Math.abs(from[0] - to[0]) < limit && Math.abs(from[1] - to[1]) < limit;
-}
-
-function runSlides(gen, jobs) {
-  const start = performance.now();
-  const step = (now) => {
-    if (gen !== slideGen) return;
-    const t = Math.min(1, (now - start) / SLIDE_MS);
-    const eased = 1 - (1 - t) ** 3;
-    jobs.forEach((job) => {
-      const element = job.marker.getElement();
-      if (!element || !element.isConnected) return;
-      job.marker.setLngLat([
-        job.from[0] + (job.to[0] - job.from[0]) * eased,
-        job.from[1] + (job.to[1] - job.from[1]) * eased,
-      ]);
-    });
-    if (t < 1) {
-      requestAnimationFrame(step);
-      return;
-    }
-    const fans = new Set();
-    jobs.forEach((job) => {
-      if (!job.ghost) return;
-      job.marker.remove();
-      markers = markers.filter((marker) => marker !== job.marker);
-      if (job.fan) fans.add(job.fan);
-    });
-    fans.forEach((fan) => {
-      const stack = fan.querySelector('.is-arriving');
-      if (stack) stack.classList.remove('is-arriving');
-      fan.style.pointerEvents = '';
-    });
-  };
-  requestAnimationFrame(step);
-}
-
-function zoomRegion(region, cluster) {
-  const span = Math.max(cluster.latitudeSpan || 0, cluster.longitudeSpan || 0);
-  const latitudeDelta = Math.min(Math.max(span * 2.4, 0.004), REVEAL_DELTA - 0.001);
-  const ratio = region && region.longitudeDelta && region.latitudeDelta
-    ? region.longitudeDelta / region.latitudeDelta
-    : 1;
-  return {
-    latitude: cluster.latitude,
-    longitude: cluster.longitude,
-    latitudeDelta,
-    longitudeDelta: latitudeDelta * ratio,
-  };
 }
 
 function zoomForDelta(latitude, latitudeDelta) {
@@ -614,17 +456,6 @@ function showBounds(region) {
     bearing: 0,
     duration: 700,
   });
-}
-
-function markerElement(html, onClick) {
-  const element = document.createElement('div');
-  element.className = 'kostaa-icon';
-  element.innerHTML = html;
-  element.addEventListener('click', (event) => {
-    event.stopPropagation();
-    onClick();
-  });
-  return element;
 }
 
 function fitBubblePhoto(element) {
@@ -652,64 +483,36 @@ function openOffer(pin) {
 let lastItems = { clusters: [], singles: [] };
 
 function drawMarkers() {
-  slideGen += 1;
-  const gen = slideGen;
-  markers.forEach((marker) => marker.remove());
-  markers = [];
-  const previous = pinSpot;
-  const region = currentRegion();
-  const items = groupPins(pinsInView(), region, selected ? selected.id : 0);
+  const items = groupPins(pinsInView(), currentRegion(), selected ? selected.id : 0);
   lastItems = items;
-  const canSlide = previous.size > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const jobs = [];
+  const specs = KostaaPins.groupDots(items.clusters, map);
 
-  items.clusters.forEach((cluster) => {
-    const center = [cluster.longitude, cluster.latitude];
-    const incoming = canSlide && cluster.pins.some((pin) => {
-      const from = previous.get(pin.id);
-      return from && spotMoved(from, center) && spotNear(from, center);
-    });
-    const element = markerElement(fanHtml(cluster.pins, incoming), () => {
+  items.clusters.forEach((cluster) => specs.push({
+    key: `group:${cluster.lead.id}`,
+    html: fanHtml(cluster.pins),
+    latitude: cluster.latitude,
+    longitude: cluster.longitude,
+    anchor: 'bottom',
+    zIndex: 700,
+    onClick: () => {
       if (cluster.final) openCluster(cluster);
-      else showBounds(zoomRegion(currentRegion(), cluster));
-    });
-    if (incoming) element.style.pointerEvents = 'none';
-    const marker = new maplibregl.Marker({ element, anchor: 'center' }).setLngLat(center).addTo(map);
-    marker.getElement().style.zIndex = '700';
-    markers.push(marker);
-    if (!incoming) return;
-    cluster.pins.forEach((pin) => {
-      const from = previous.get(pin.id);
-      if (!from || !spotMoved(from, center) || !spotNear(from, center)) return;
-      const ghost = markerElement(pinBubbleHtml(pin), () => {});
-      ghost.style.pointerEvents = 'none';
-      const ghostMarker = new maplibregl.Marker({ element: ghost, anchor: 'bottom' }).setLngLat(from).addTo(map);
-      ghostMarker.getElement().style.zIndex = '900';
-      fitBubblePhoto(ghost);
-      markers.push(ghostMarker);
-      jobs.push({ marker: ghostMarker, from, to: center, ghost: true, fan: element });
-    });
-  });
+      else showBounds(KostaaPins.groupView(currentRegion(), cluster));
+    },
+  }));
 
-  items.singles.forEach((pin) => {
-    const to = [pin.longitude, pin.latitude];
-    const from = previous.get(pin.id);
-    const slide = canSlide && from && spotMoved(from, to) && spotNear(from, to);
-    const element = markerElement(pinBubbleHtml(pin), () => openEvent(pin));
-    const marker = new maplibregl.Marker({
-      element,
-      anchor: 'bottom',
-      offset: [pin.stackX || 0, -(pin.stackY || 0)],
-    }).setLngLat(slide ? from : to).addTo(map);
-    fitBubblePhoto(element);
-    const sparked = selected && selected.id === pin.id;
-    marker.getElement().style.zIndex = String((sparked ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0));
-    markers.push(marker);
-    if (slide) jobs.push({ marker, from, to, ghost: false });
-  });
+  items.singles.forEach((pin) => specs.push({
+    key: `pin:${pin.id}`,
+    html: pinBubbleHtml(pin),
+    latitude: pin.latitude,
+    longitude: pin.longitude,
+    anchor: 'bottom',
+    offset: [pin.stackX || 0, -(pin.stackY || 0)],
+    zIndex: (selected && selected.id === pin.id ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0),
+    onAdd: fitBubblePhoto,
+    onClick: () => openEvent(pin),
+  }));
 
-  pinSpot = rememberPinSpots(items);
-  if (jobs.length) runSlides(gen, jobs);
+  pinLayer.draw(specs);
   drawEdges();
 }
 
@@ -788,7 +591,7 @@ function drawEdges() {
     else button.append(arrow, label);
     button.addEventListener('click', () => {
       if (chip.cluster.final) openCluster(chip.cluster);
-      else showBounds(zoomRegion(currentRegion(), chip.cluster));
+      else showBounds(KostaaPins.groupView(currentRegion(), chip.cluster));
     });
     edgeRoot.append(button);
   });
@@ -1169,7 +972,10 @@ function loadView(box) {
 }
 
 map.on('style.load', soften);
-map.on('move', () => { if (placed && pins.length) drawEdges(); });
+const moveEdges = KostaaPins.perFrame(drawEdges);
+map.on('move', () => { if (placed && pins.length) moveEdges(); });
+const regroup = KostaaPins.throttle(drawMarkers, 140);
+map.on('zoom', () => { if (placed && pins.length) regroup(); });
 map.on('moveend', () => { if (placed) loadView(); });
 map.on('load', () => {
   placed = true;

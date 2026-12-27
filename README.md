@@ -7,7 +7,8 @@ The website and API behind [kostaa.space](https://kostaa.space): a map of events
 - Laravel 13 on **PHP 8.4.1 or newer** (the locked Symfony packages need it), with the `gd` and `exif` extensions
 - SQLite by default. Set `DB_CONNECTION` for anything else
 - MapLibre GL 5.15, served from `public/vendor`, with OpenFreeMap tiles
-- Plain JavaScript in `public/map.js` and `public/embed.js`. There is no build step for the map
+- Browsers without WebGL (Chrome with graphics acceleration off) get the same map from `public/flat-map.js`, drawn with Leaflet and protomaps-leaflet. `public/map-engine.js` picks one. Add `?map=simple` to `/map` to see it in any browser
+- Plain JavaScript in `public/map.js` and `public/embed.js`, with grouping and drawing of pins shared in `public/map-pins.js`. There is no build step for the map
 
 ## Run it locally
 
