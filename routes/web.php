@@ -95,7 +95,6 @@ Route::get('/map', function (Request $request) {
 
     return $response;
 })->name('map');
-Route::view('/testmap', 'testmap');
 
 Route::middleware('guest')->group(function () {
     Route::get('/admin/login', [SessionController::class, 'create'])->name('admin.login');
@@ -104,7 +103,7 @@ Route::middleware('guest')->group(function () {
         ->name('admin.login.store');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/admin/logout', [SessionController::class, 'destroy'])->name('admin.logout');
     Route::redirect('/admin', '/admin/devices');
     Route::get('/admin/devices', [DeviceController::class, 'index'])->name('admin.devices');

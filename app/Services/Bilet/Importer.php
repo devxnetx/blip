@@ -86,7 +86,8 @@ class Importer
                 $outcome = $this->store($event, $hash);
                 $counts[$outcome ?? 'skipped']++;
 
-                if (is_string($lastmod) && $lastmod !== '') {
+                // An event without a place is read again next time. The address lookup may have been down.
+                if (is_string($lastmod) && $lastmod !== '' && $outcome !== 'unassigned') {
                     Cache::put($cacheKey, $lastmod, now()->addDays(120));
                 }
 
@@ -325,6 +326,13 @@ class Importer
         }
 
         if (! is_string($bytes) || strlen($bytes) < 32 || strlen($bytes) > 5_000_000) {
+            return null;
+        }
+
+        $size = @getimagesizefromstring($bytes);
+
+        // A small file can still unpack to more pixels than the server has memory for.
+        if ($size !== false && $size[0] * $size[1] > 40_000_000) {
             return null;
         }
 

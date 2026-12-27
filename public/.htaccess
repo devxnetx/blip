@@ -26,8 +26,21 @@
     # Scripts, styles, and pictures. Short on purpose while the site is changing.
     RewriteCond %{REQUEST_URI} \.(js|css|png|jpe?g|webp|gif|svg|ico|woff2)$ [NC]
     RewriteRule ^ - [E=kostaa_static:1]
+
+    # An address with ?v= changes when the file changes, so browsers can keep it.
+    RewriteCond %{QUERY_STRING} ^v=
+    RewriteCond %{REQUEST_URI} \.(js|css)$ [NC]
+    RewriteRule ^ - [E=kostaa_versioned:1]
 </IfModule>
 
 <IfModule mod_headers.c>
     Header set Cache-Control "public, max-age=600" env=kostaa_static
+    Header set Cache-Control "public, max-age=31536000, immutable" env=kostaa_versioned
+</IfModule>
+
+# Without mod_filter the line below is an error that stops the whole site.
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml application/xml
+    </IfModule>
 </IfModule>

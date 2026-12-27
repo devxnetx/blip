@@ -25,8 +25,13 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+use function Illuminate\Support\defer;
+
 class PinController extends Controller
 {
+    /** Enough for the whole country in one view. A lower limit silently drops older pins. */
+    private const MAP_LIMIT = 1000;
+
     public function index(Request $request): JsonResponse
     {
         $bounds = $request->validate([
@@ -54,8 +59,19 @@ class PinController extends Controller
             ->whereBetween('longitude', [$bounds['west'], $bounds['east']])
             ->when(($bounds['period'] ?? null) === 'today', function ($query): void {
                 $query->whereNull('suppressed_at')->occursToday();
-            }, function ($query): void {
-                UpcomingHorizon::apply($query);
+            }, function ($query) use ($deviceHash): void {
+                // Nothing is cut while no city is crowded.
+                if (UpcomingHorizon::crowded() === []) {
+                    return;
+                }
+
+                // A person always sees their own pin, however far ahead it is.
+                $query->where(function ($keep) use ($deviceHash): void {
+                    $keep->where(fn ($soon) => UpcomingHorizon::apply($soon));
+                    if ($deviceHash !== null) {
+                        $keep->orWhere('device_hash', $deviceHash);
+                    }
+                });
             })
             ->when(isset($bounds['ahead']), function ($query) use ($bounds): void {
                 $until = now()->addDays((int) $bounds['ahead']);
@@ -66,7 +82,7 @@ class PinController extends Controller
             })
             ->exceptBlocked($deviceHash)
             ->latest()
-            ->limit(200)
+            ->limit(self::MAP_LIMIT)
             ->get();
 
         $repliedIds = collect();
@@ -92,7 +108,7 @@ class PinController extends Controller
             ))
             ->values();
 
-        return response()->json(['pins' => $pins])
+        return response()->json(['pins' => $pins], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -235,7 +251,7 @@ class PinController extends Controller
             'kind' => ['nullable', 'in:'.Pin::KIND_NORMAL.','.Pin::KIND_UPCOMING],
             'starts_at' => ['nullable', 'string', 'max:40'],
             'category' => ['nullable', 'string', 'max:40', Rule::exists('categories', 'slug')],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096'],
         ], [
             'message.required' => 'Напиши кратко съобщение.',
             'message.max' => 'Съобщението може да е до 80 знака.',
@@ -245,6 +261,7 @@ class PinController extends Controller
             'image.image' => 'Файлът трябва да е снимка.',
             'image.mimes' => 'Файлът трябва да е снимка.',
             'image.max' => 'Снимката трябва да е до 5 MB.',
+            'image.dimensions' => 'Снимката е твърде голяма.',
         ]);
 
         $message = trim($data['message']);
@@ -267,6 +284,12 @@ class PinController extends Controller
             ]);
         }
 
+        $kind = $data['kind'] ?? Pin::KIND_NORMAL;
+        $startsAt = $kind === Pin::KIND_UPCOMING
+            ? Pin::parseStartsAt($data['starts_at'] ?? null)
+            : null;
+        // Checked before the photo is saved, so a wrong date does not leave a photo behind.
+        $schedule = Pin::locatedSchedule($kind, $startsAt, $data['duration']);
         $path = null;
 
         if ($request->hasFile('image')) {
@@ -279,11 +302,6 @@ class PinController extends Controller
             }
         }
 
-        $kind = $data['kind'] ?? Pin::KIND_NORMAL;
-        $startsAt = $kind === Pin::KIND_UPCOMING
-            ? Pin::parseStartsAt($data['starts_at'] ?? null)
-            : null;
-
         $pin = Pin::query()->create([
             'device_hash' => $deviceHash,
             'message' => $message,
@@ -291,10 +309,11 @@ class PinController extends Controller
             'latitude' => $data['latitude'],
             'longitude' => $data['longitude'],
             'image_path' => $path,
-            ...Pin::locatedSchedule($kind, $startsAt, $data['duration']),
+            ...$schedule,
         ]);
 
-        app(CityNotifier::class)->announcePin($pin);
+        // Discord is told after the answer is sent. A slow Discord must not hold up the person posting.
+        defer(fn () => app(CityNotifier::class)->announcePin($pin));
 
         return response()->json($pin->toApi(true), 201);
     }
@@ -333,6 +352,10 @@ class PinController extends Controller
                     }
                 });
             })
+            ->when(is_string($hash), fn ($query) => $query->whereNotIn(
+                'device_hash',
+                DeviceBlock::query()->where('blocker_hash', $hash)->select('blocked_hash'),
+            ))
             ->orderBy('id')
             ->get()
             ->map(fn (Reply $reply) => $reply->toApi(
@@ -360,6 +383,12 @@ class PinController extends Controller
             ]);
         }
 
+        if (Device::query()->where('device_hash', $deviceHash)->whereNotNull('banned_at')->exists()) {
+            throw ValidationException::withMessages([
+                'device' => 'Това устройство не може да отговаря.',
+            ]);
+        }
+
         $data = $request->validate([
             'message' => ['required', 'string', 'max:'.Reply::MAX_LENGTH],
             'author_only' => ['sometimes', 'boolean'],
@@ -373,6 +402,12 @@ class PinController extends Controller
         if ($message === '') {
             throw ValidationException::withMessages([
                 'message' => 'Напиши кратък отговор.',
+            ]);
+        }
+
+        if (Setting::flagsOffensive($message)) {
+            throw ValidationException::withMessages([
+                'message' => 'Отговорът съдържа забранена дума.',
             ]);
         }
 
@@ -437,7 +472,7 @@ class PinController extends Controller
         });
 
         if ($result['fresh']) {
-            app(ReportChannel::class)->pin($pin->id, $data['reason']);
+            defer(fn () => app(ReportChannel::class)->pin($pin->id, $data['reason']));
         }
 
         return response()->json([

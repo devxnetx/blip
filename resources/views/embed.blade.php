@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex">
     <title>{{ $title }}</title>
     @include('partials.umami')
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.css') }}?v=5.15.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -180,7 +180,7 @@
         <p class="faint" id="city-empty" hidden>Няма такъв град.</p>
         <div id="city-list"></div>
     </section>
-    <script src="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+    <script src="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.js') }}?v=5.15.0"></script>
     <script src="{{ asset('embed.js') }}?v={{ filemtime(public_path('embed.js')) }}"></script>
 </body>
 </html>

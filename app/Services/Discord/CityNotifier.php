@@ -16,6 +16,8 @@ class CityNotifier
     /** @var list<array<string, mixed>>|null */
     private ?array $channelCache = null;
 
+    private ?int $lastStatus = null;
+
     public function enabled(): bool
     {
         return $this->token() !== '' && $this->guildId() !== '';
@@ -81,6 +83,11 @@ class CityNotifier
                 }
 
                 return true;
+            }
+
+            // Only a deleted message is posted again. After a timeout or a limit the old one still exists.
+            if ($this->lastStatus !== 404) {
+                return false;
             }
         }
 
@@ -508,6 +515,8 @@ class CityNotifier
     {
         $response = $this->request('POST', '/channels/'.$channelId.'/messages', [
             'content' => $content,
+            // The text comes from strangers. It must not ping the whole server.
+            'allowed_mentions' => ['parse' => []],
         ]);
 
         return is_array($response) && isset($response['id']);
@@ -519,6 +528,8 @@ class CityNotifier
      */
     private function request(string $method, string $path, ?array $body = null): ?array
     {
+        $this->lastStatus = null;
+
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
                 $pending = Http::withHeaders([
@@ -538,6 +549,8 @@ class CityNotifier
 
                 return null;
             }
+
+            $this->lastStatus = $response->status();
 
             if ($response->status() === 429 && $attempt < 2) {
                 usleep((int) (((float) $response->json('retry_after', 1) + 0.2) * 1000000));

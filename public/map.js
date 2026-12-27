@@ -20,31 +20,52 @@ const CITIES = [
   { name: 'Бургас', find: 'burgas', latitude: 42.5048, longitude: 27.4626 },
   { name: 'Стара Загора', find: 'stara zagora', latitude: 42.4258, longitude: 25.6345 },
   { name: 'Русе', find: 'ruse', latitude: 43.8356, longitude: 25.9657 },
-  { name: 'Плевен', latitude: 43.417, longitude: 24.6067 },
-  { name: 'Сливен', latitude: 42.6816, longitude: 26.3292 },
-  { name: 'Добрич', latitude: 43.5726, longitude: 27.8273 },
-  { name: 'Шумен', latitude: 43.2712, longitude: 26.9361 },
-  { name: 'Перник', latitude: 42.6052, longitude: 23.0378 },
-  { name: 'Хасково', latitude: 41.9344, longitude: 25.5554 },
-  { name: 'Ямбол', latitude: 42.4842, longitude: 26.5035 },
-  { name: 'Пазарджик', latitude: 42.1928, longitude: 24.3336 },
-  { name: 'Благоевград', latitude: 42.0119, longitude: 23.09 },
-  { name: 'Велико Търново', latitude: 43.0757, longitude: 25.6172 },
-  { name: 'Враца', latitude: 43.2102, longitude: 23.5529 },
-  { name: 'Габрово', latitude: 42.8742, longitude: 25.3187 },
-  { name: 'Видин', latitude: 43.9916, longitude: 22.8824 },
-  { name: 'Монтана', latitude: 43.4125, longitude: 23.225 },
-  { name: 'Ловеч', latitude: 43.137, longitude: 24.7142 },
-  { name: 'Кърджали', latitude: 41.6338, longitude: 25.3777 },
-  { name: 'Кюстендил', latitude: 42.2839, longitude: 22.6911 },
-  { name: 'Разград', latitude: 43.5332, longitude: 26.5242 },
-  { name: 'Силистра', latitude: 44.1147, longitude: 27.2672 },
-  { name: 'Търговище', latitude: 43.2494, longitude: 26.5727 },
-  { name: 'Смолян', latitude: 41.5774, longitude: 24.7129 },
-  { name: 'Казанлък', latitude: 42.6194, longitude: 25.393 },
+  { name: 'Плевен', find: 'pleven', latitude: 43.417, longitude: 24.6067 },
+  { name: 'Сливен', find: 'sliven', latitude: 42.6816, longitude: 26.3292 },
+  { name: 'Добрич', find: 'dobrich dobric', latitude: 43.5726, longitude: 27.8273 },
+  { name: 'Шумен', find: 'shumen sumen', latitude: 43.2712, longitude: 26.9361 },
+  { name: 'Перник', find: 'pernik', latitude: 42.6052, longitude: 23.0378 },
+  { name: 'Хасково', find: 'haskovo', latitude: 41.9344, longitude: 25.5554 },
+  { name: 'Ямбол', find: 'yambol iambol jambol', latitude: 42.4842, longitude: 26.5035 },
+  { name: 'Пазарджик', find: 'pazardzhik pazardjik', latitude: 42.1928, longitude: 24.3336 },
+  { name: 'Благоевград', find: 'blagoevgrad', latitude: 42.0119, longitude: 23.09 },
+  { name: 'Велико Търново', find: 'veliko tarnovo turnovo', latitude: 43.0757, longitude: 25.6172 },
+  { name: 'Враца', find: 'vratsa vraca', latitude: 43.2102, longitude: 23.5529 },
+  { name: 'Габрово', find: 'gabrovo', latitude: 42.8742, longitude: 25.3187 },
+  { name: 'Видин', find: 'vidin', latitude: 43.9916, longitude: 22.8824 },
+  { name: 'Монтана', find: 'montana', latitude: 43.4125, longitude: 23.225 },
+  { name: 'Ловеч', find: 'lovech', latitude: 43.137, longitude: 24.7142 },
+  { name: 'Кърджали', find: 'kardzhali kurdzhali kardjali', latitude: 41.6338, longitude: 25.3777 },
+  { name: 'Кюстендил', find: 'kyustendil kustendil', latitude: 42.2839, longitude: 22.6911 },
+  { name: 'Разград', find: 'razgrad', latitude: 43.5332, longitude: 26.5242 },
+  { name: 'Силистра', find: 'silistra', latitude: 44.1147, longitude: 27.2672 },
+  { name: 'Търговище', find: 'targovishte turgovishte', latitude: 43.2494, longitude: 26.5727 },
+  { name: 'Смолян', find: 'smolyan', latitude: 41.5774, longitude: 24.7129 },
+  { name: 'Казанлък', find: 'kazanlak kazanluk', latitude: 42.6194, longitude: 25.393 },
 ];
 
-const map = new maplibregl.Map({
+// Without WebGL, or when the map library is missing, the page shows city links instead of a blank screen.
+function showMapFallback() {
+  const boot = document.getElementById('boot');
+  if (boot) {
+    boot.hidden = true;
+  }
+  const box = document.getElementById('map-fallback');
+  if (box) {
+    box.hidden = false;
+  }
+}
+
+function createMap(options) {
+  try {
+    return new maplibregl.Map(options);
+  } catch (error) {
+    showMapFallback();
+    throw error;
+  }
+}
+
+const map = createMap({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/positron',
   center: [25.6345, 42.4258],
@@ -200,14 +221,33 @@ let placingId = null;
 let unassignedRows = [];
 let draftMarker = null;
 
+let memoryDeviceId = '';
+
+function newDeviceId() {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function deviceId() {
   const key = 'kostaa-device-id';
-  let id = localStorage.getItem(key) || localStorage.getItem('blip-device-id');
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem(key, id);
+  try {
+    let id = localStorage.getItem(key) || localStorage.getItem('blip-device-id');
+    if (!id) {
+      id = memoryDeviceId || newDeviceId();
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    // A browser that blocks storage still gets a map. The id lasts as long as this page.
+    memoryDeviceId = memoryDeviceId || newDeviceId();
+    return memoryDeviceId;
   }
-  return id;
 }
 
 function headers() {
@@ -346,6 +386,9 @@ function pinInWindow(pin, now = Date.now()) {
     }
     return pin.id === selected?.id || startsWithinDays(pin, Number(desktopAhead), now);
   }
+  if (period === 'today') {
+    return occursToday(pin);
+  }
   const limit = phoneWindowMs();
   if (limit == null || pin.id === selected?.id || !pin.starts_at) {
     return true;
@@ -368,10 +411,12 @@ function cityBySlug(slug) {
 }
 
 function withPeriod(params) {
+  if (period === 'today') {
+    params.set('period', 'today');
+    return params;
+  }
   if (desktopMap()) {
-    if (period === 'today') {
-      params.set('period', 'today');
-    } else if (desktopAhead !== 'all') {
+    if (desktopAhead !== 'all') {
       params.set('ahead', String(desktopAhead));
     }
     return params;
@@ -422,10 +467,18 @@ window.matchMedia('(min-width: 801px)').addEventListener('change', () => {
 
 function paintPhoneAhead() {
   document.querySelectorAll('#phone-time button').forEach((button) => {
-    const on = button.dataset.ahead === phoneAhead;
+    const on = period !== 'today' && button.dataset.ahead === phoneAhead;
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+}
+
+// A lost connection arrives as an English browser message. People get the Bulgarian one.
+function errorText(error, fallback) {
+  if (error instanceof TypeError) {
+    return 'Няма връзка. Провери интернета и опитай пак.';
+  }
+  return (error && error.message) || fallback;
 }
 
 async function readError(response) {
@@ -576,6 +629,7 @@ function formatWhen(iso) {
     return '';
   }
   return new Intl.DateTimeFormat('bg-BG', {
+    timeZone: 'Europe/Sofia',
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -1515,6 +1569,17 @@ function mergePins(existing, incoming, box, now) {
   return [...byId.values()];
 }
 
+// A map dragged past the date line reports numbers the server refuses.
+function onEarth(box) {
+  const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
+  return {
+    north: clamp(box.north, 90),
+    south: clamp(box.south, 90),
+    east: clamp(box.east, 180),
+    west: clamp(box.west, 180),
+  };
+}
+
 async function loadPins() {
   if (!placed) {
     return;
@@ -1537,7 +1602,7 @@ async function loadPins() {
     east += lngPad;
     west -= lngPad;
   }
-  const box = { north, south, east, west };
+  const box = onEarth({ north, south, east, west });
   const params = withPeriod(new URLSearchParams({
     north: String(box.north),
     south: String(box.south),
@@ -1630,7 +1695,11 @@ function syncSheetScrim() {
 
 function setClubs(on) {
   clubsOn = on;
-  localStorage.setItem('kostaa-clubs', on ? '1' : '0');
+  try {
+    localStorage.setItem('kostaa-clubs', on ? '1' : '0');
+  } catch {
+    // The choice lasts as long as this page.
+  }
   paintClubsToggle();
   if (!on) {
     venues = [];
@@ -1695,12 +1764,13 @@ async function loadVenues() {
   }
   const id = ++venueRequest;
   const bounds = map.getBounds();
-  const params = new URLSearchParams({
-    north: String(bounds.getNorth()),
-    south: String(bounds.getSouth()),
-    east: String(bounds.getEast()),
-    west: String(bounds.getWest()),
+  const asked = onEarth({
+    north: bounds.getNorth(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    west: bounds.getWest(),
   });
+  const params = new URLSearchParams(Object.entries(asked).map(([key, value]) => [key, String(value)]));
   try {
     const response = await fetch(`/api/venues?${params}`, { headers: headers() });
     if (!response.ok) {
@@ -2112,10 +2182,18 @@ function closePanel() {
   }
 }
 
+// Closes the open pin and keeps the map where it is.
+function leavePin() {
+  forgetView();
+  closePanel();
+}
+
 function dropPinFromMap(id) {
   pins = pins.filter((pin) => pin.id !== id);
   empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0);
-  closePanel();
+  if (!selected || selected.id === id) {
+    closePanel();
+  }
   drawMarkers();
 }
 
@@ -2205,9 +2283,10 @@ document.getElementById('reply-form').addEventListener('submit', async (event) =
     return;
   }
   const send = document.getElementById('reply-send');
+  const pinId = selected.id;
   send.disabled = true;
   try {
-    const response = await fetch(`/api/pins/${selected.id}/replies`, {
+    const response = await fetch(`/api/pins/${pinId}/replies`, {
       method: 'POST',
       headers: { ...headers(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2219,19 +2298,35 @@ document.getElementById('reply-form').addEventListener('submit', async (event) =
       throw new Error(await readError(response));
     }
     const created = await response.json();
-    selected = { ...selected, replied: true };
+    markPin(pinId, { replied: true });
+    if (!selected || selected.id !== pinId) {
+      return;
+    }
     replies = [...replies.filter((item) => item.id !== created.id), { ...created, mine: true }];
     replyText.value = '';
     document.getElementById('reply-private').checked = false;
     error.hidden = true;
     renderPanel();
   } catch (err) {
-    error.hidden = false;
-    error.textContent = err.message || 'Отговорът не е изпратен.';
+    if (selected && selected.id === pinId) {
+      error.hidden = false;
+      error.textContent = errorText(err, 'Отговорът не е изпратен.');
+    }
   } finally {
     send.disabled = false;
   }
 });
+
+// Keeps the open pin, the map, and the list in agreement.
+function markPin(id, patch) {
+  const change = (pin) => (pin.id === id ? { ...pin, ...patch } : pin);
+  pins = pins.map(change);
+  nearbyRows = nearbyRows.map(change);
+  searchHits = searchHits.map(change);
+  if (selected && selected.id === id) {
+    selected = { ...selected, ...patch };
+  }
+}
 
 const reportReasons = {
   duplicate: 'Дубликат',
@@ -2289,14 +2384,11 @@ async function reportPin(pin, reason) {
       renderNearbyList();
       return;
     }
-    nearbyRows = nearbyRows.map((row) => (row.id === pin.id ? { ...row, reported: true } : row));
-    if (selected && selected.id === pin.id) {
-      selected = { ...selected, reported: true };
-      renderPanel();
-    }
+    markPin(pin.id, { reported: true });
+    renderPanel();
     renderNearbyList();
   } catch (err) {
-    window.alert(err.message || 'Пинът не можа да бъде докладван.');
+    window.alert(errorText(err, 'Пинът не можа да бъде докладван.'));
   }
 }
 
@@ -2325,17 +2417,20 @@ document.getElementById('remove').addEventListener('click', async () => {
   if (!selected || !window.confirm('Махаш ли този пин?')) {
     return;
   }
+  const id = selected.id;
   try {
-    const response = await fetch(`/api/pins/${selected.id}`, {
+    const response = await fetch(`/api/pins/${id}`, {
       method: 'DELETE',
       headers: headers(),
     });
     if (!response.ok) {
       throw new Error(await readError(response));
     }
-    dropPinFromMap(selected.id);
+    nearbyRows = nearbyRows.filter((row) => row.id !== id);
+    searchHits = searchHits.filter((row) => row.id !== id);
+    dropPinFromMap(id);
   } catch (err) {
-    window.alert(err.message || 'Пинът не можа да бъде махнат.');
+    window.alert(errorText(err, 'Пинът не можа да бъде махнат.'));
   }
 });
 
@@ -2376,7 +2471,7 @@ async function loadNearby(kilometers) {
     if (id === nearbyRequest) {
       nearbyRows = [];
       list.replaceChildren();
-      status.textContent = err.message || 'Списъкът не се зареди.';
+      status.textContent = errorText(err, 'Списъкът не се зареди.');
     }
   }
 }
@@ -2574,6 +2669,14 @@ function paintCityFilter() {
   });
 }
 
+// A city chosen in the filters must not keep hiding pins after the map goes somewhere else.
+function clearCityFilter() {
+  if (listCity) {
+    listCity = '';
+    paintCityFilter();
+  }
+}
+
 function renderCityFilters() {
   const root = document.getElementById('city-filters');
   const all = root.querySelector('[data-city=""]');
@@ -2596,11 +2699,10 @@ document.getElementById('city-filters').addEventListener('click', (event) => {
   listCity = button.dataset.city || '';
   paintCityFilter();
   drawMarkers();
-  renderNearbyList();
-  if (!listCity) {
-    return;
-  }
   const city = CITIES.find((item) => item.name === listCity);
+  // The list follows the chosen city. It used to stay around the place where it was opened.
+  listCenter = city ? { lat: city.latitude, lng: city.longitude } : map.getCenter();
+  loadNearby(Number(document.getElementById('radius').value));
   if (!city) {
     return;
   }
@@ -2613,6 +2715,7 @@ document.getElementById('phone-time').addEventListener('click', (event) => {
   if (!button || !document.getElementById('phone-time').contains(button)) {
     return;
   }
+  period = '';
   phoneAhead = button.dataset.ahead;
   const url = new URL(window.location.href);
   url.searchParams.delete('period');
@@ -2662,6 +2765,7 @@ document.getElementById('locate').addEventListener('click', () => {
   }
   navigator.geolocation.getCurrentPosition(
     (position) => {
+      geoState = 'granted';
       forgetView();
       map.panTo([position.coords.longitude, position.coords.latitude]);
     },
@@ -3014,10 +3118,9 @@ function openSearchHint(hint) {
   viewTouched = true;
   forgetView();
   placed = true;
-  listCity = hint.city || '';
-  paintCityFilter();
+  clearCityFilter();
   const url = new URL(window.location.href);
-  if (hint.kind === 'today' && desktopMap()) {
+  if (hint.kind === 'today') {
     period = 'today';
     url.searchParams.set('period', 'today');
     url.searchParams.delete('ahead');
@@ -3031,13 +3134,14 @@ function openSearchHint(hint) {
       phoneAhead = '4';
       url.searchParams.set('ahead', '4');
     }
-  } else if (desktopMap() && period === 'today') {
+  } else if (period === 'today') {
+    const ahead = desktopMap() ? desktopAhead : phoneAhead;
     period = '';
     url.searchParams.delete('period');
-    if (desktopAhead === '10' || desktopAhead === 'all') {
+    if (ahead === '10') {
       url.searchParams.delete('ahead');
     } else {
-      url.searchParams.set('ahead', desktopAhead);
+      url.searchParams.set('ahead', ahead);
     }
   }
   history.replaceState(null, '', url);
@@ -3047,7 +3151,7 @@ function openSearchHint(hint) {
   reloadForWindow();
 }
 
-function renderSearchHits(settled) {
+function renderSearchHits(settled, problem = '') {
   const query = pinQuery.value;
   if (!query.trim()) {
     searchHints = [];
@@ -3063,7 +3167,7 @@ function renderSearchHits(settled) {
     }
     const empty = document.createElement('p');
     empty.className = 'pin-search-empty';
-    empty.textContent = 'Няма такова събитие.';
+    empty.textContent = problem || 'Няма такова събитие.';
     pinHits.append(empty);
     pinSearch.classList.add('has-rows');
     return;
@@ -3156,7 +3260,7 @@ async function runPinSearch() {
       return;
     }
     if (!response.ok) {
-      return;
+      throw new Error(await readError(response));
     }
     const body = await response.json();
     if (token !== searchToken) {
@@ -3165,11 +3269,11 @@ async function runPinSearch() {
     searchHits = body.pins || [];
     searchHints = body.hints || [];
     renderSearchHits(true);
-  } catch {
+  } catch (error) {
     if (token === searchToken) {
       searchHits = [];
       searchHints = [];
-      renderSearchHits(true);
+      renderSearchHits(true, errorText(error, 'Търсенето не успя. Опитай пак.'));
     }
   }
 }
@@ -3180,7 +3284,12 @@ document.getElementById('pin-search-scrim').addEventListener('click', closePinSe
 document.getElementById('pin-search-form').addEventListener('submit', (event) => {
   event.preventDefault();
 });
-pinQuery.addEventListener('input', runPinSearch);
+let searchTimer = 0;
+pinQuery.addEventListener('input', () => {
+  // One request when the typing pauses, not one for every letter.
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(runPinSearch, pinQuery.value.trim() ? 180 : 0);
+});
 
 const tour = document.getElementById('tour');
 const tourHole = document.getElementById('tour-hole');
@@ -3556,7 +3665,15 @@ setInterval(() => {
   if (selected && new Date(selected.expires_at).getTime() <= now) {
     closePanel();
   }
-  empty.hidden = pins.length !== 0 || (clubsOn && venues.length !== 0) || !banner.hidden;
+  if (placed) {
+    const bounds = map.getBounds();
+    empty.hidden = !banner.hidden || viewHasPlaces({
+      north: bounds.getNorth(),
+      south: bounds.getSouth(),
+      east: bounds.getEast(),
+      west: bounds.getWest(),
+    });
+  }
   drawMarkers();
   if (selected) {
     renderPanel();
@@ -3604,7 +3721,13 @@ async function systemNote(body, pin) {
   if (Notification.permission !== 'granted') {
     return;
   }
-  const note = new Notification('Нов пин наблизо', { body });
+  let note;
+  try {
+    note = new Notification('Нов пин наблизо', { body });
+  } catch {
+    // Chrome on Android refuses this call. The notice on the page is already shown.
+    return;
+  }
   note.onclick = () => {
     window.focus();
     map.panTo([pin.longitude, pin.latitude]);
@@ -3660,8 +3783,28 @@ async function scanNear(point) {
   showToast(text, fresh[0]);
 }
 
-function watchNearby() {
+// Opening the map never asks for a location. The locate button asks, and a visitor
+// who has already allowed it keeps getting notices about new pins nearby.
+async function locationAllowed() {
+  if (geoState === 'granted') {
+    return true;
+  }
+  if (!navigator.permissions || !navigator.permissions.query) {
+    return false;
+  }
+  try {
+    const status = await navigator.permissions.query({ name: 'geolocation' });
+    return status.state === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+async function watchNearby() {
   if (!navigator.geolocation || geoState === 'denied' || geoState === 'asking') {
+    return;
+  }
+  if (!(await locationAllowed()) || geoState === 'asking') {
     return;
   }
   geoState = 'asking';
@@ -3804,6 +3947,9 @@ function focusPin(pin, options = {}) {
 
 function goToCity(city) {
   viewTouched = true;
+  if (listCity !== city.name) {
+    clearCityFilter();
+  }
   forgetView();
   document.getElementById('cities-modal').hidden = true;
   setPinsOpen(false);
@@ -3942,6 +4088,10 @@ async function openLinkedPin() {
   try {
     const response = await fetch(`/api/pins/${id}`, { headers: headers() });
     if (!response.ok) {
+      if (response.status === 404) {
+        clearPinFromUrl();
+        showReportNotice('Този пин вече го няма на картата.');
+      }
       return false;
     }
     const body = await response.json();
@@ -4031,9 +4181,19 @@ async function openOnCity() {
 }
 
 setInterval(() => {
+  // A hidden tab keeps its pins and refreshes when it is opened again.
+  if (document.hidden) {
+    return;
+  }
   loadPins();
   loadVenues();
 }, 20000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    loadPins();
+    loadVenues();
+  }
+});
 setInterval(watchNearby, 20000);
 placeFilterTools();
 renderCityFilters();
@@ -4403,8 +4563,7 @@ if (composer && openComposer) {
   const pinError = document.getElementById('pin-error');
 
   openComposer.addEventListener('click', () => {
-    closeRelocate();
-    panel.hidden = true;
+    leavePin();
     setPinsOpen(false);
     const cities = document.getElementById('cities-modal');
     if (cities) {
@@ -4611,8 +4770,7 @@ if (unassignedEl && openUnassigned) {
   }
 
   openUnassigned.addEventListener('click', () => {
-    closeRelocate();
-    panel.hidden = true;
+    leavePin();
     setPinsOpen(false);
     document.getElementById('cities-modal').hidden = true;
     if (composer) {

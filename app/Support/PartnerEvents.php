@@ -119,23 +119,25 @@ class PartnerEvents
                 ->whereBetween('longitude', [$city['longitude'] - $lngPad, $city['longitude'] + $lngPad]);
         }
 
-        $rows = $query->orderBy('starts_at')->orderBy('id')->limit(1000)->get();
+        $page = $filters['page'];
+        $limit = $filters['limit'];
+        $query->orderBy('starts_at')->orderBy('id');
 
-        if ($city !== null) {
-            $rows = $rows->filter(function (Pin $pin) use ($cities, $city): bool {
+        if ($city === null) {
+            $total = (clone $query)->count();
+            $shown = $query->forPage($page, $limit)->get();
+        } else {
+            $rows = $query->get()->filter(function (Pin $pin) use ($cities, $city): bool {
                 $found = PinPage::cityFor($pin, $cities);
 
                 return $found !== null && $found['slug'] === $city['slug'];
             })->values();
+            $total = $rows->count();
+            $shown = $rows->slice(($page - 1) * $limit, $limit);
         }
 
-        $total = $rows->count();
-        $page = $filters['page'];
-        $limit = $filters['limit'];
-
         return [
-            'data' => $rows
-                ->slice(($page - 1) * $limit, $limit)
+            'data' => $shown
                 ->map(fn (Pin $pin): array => self::payload($pin, $cities))
                 ->values()
                 ->all(),

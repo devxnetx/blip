@@ -46,7 +46,7 @@ Schedule::command('pins:collapse-duplicate-events')
 
 Schedule::command('pins:promote-started')
     ->everyMinute()
-    ->withoutOverlapping();
+    ->withoutOverlapping(5);
 
 Schedule::command('pins:discord-today')
     ->dailyAt('08:00')

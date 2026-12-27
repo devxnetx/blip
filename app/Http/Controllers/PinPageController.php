@@ -25,7 +25,7 @@ class PinPageController extends Controller
 
     public function city(Request $request, string $city): Response|RedirectResponse
     {
-        if ($redirect = $this->phoneRedirect($request)) {
+        if ($redirect = $this->phoneRedirect($request, $city)) {
             return $redirect;
         }
 
@@ -91,13 +91,17 @@ class PinPageController extends Controller
         return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
-    private function phoneRedirect(Request $request): ?RedirectResponse
+    private function phoneRedirect(Request $request, ?string $city = null): ?RedirectResponse
     {
-        if (! Phone::is($request->userAgent())) {
+        // The map links here with ?list=1 when the browser cannot draw it.
+        if ($request->boolean('list') || ! Phone::is($request->userAgent())) {
             return null;
         }
 
-        return redirect()->route('map');
+        // The map opens on the city the visitor asked for.
+        $known = $city !== null && PinPage::cityBySlug(PinPage::directory(), $city) !== null;
+
+        return redirect()->route('map', $known ? ['city' => $city] : []);
     }
 
     /**
@@ -189,6 +193,7 @@ class PinPageController extends Controller
             'query' => array_filter([
                 'km' => (string) $km,
                 'category' => $category,
+                'list' => $request->boolean('list') ? '1' : null,
             ], fn (?string $value): bool => $value !== null && $value !== ''),
         ]);
 

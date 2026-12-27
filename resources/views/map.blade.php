@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="Kostaa">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     @include('partials.icons')
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.css') }}?v=5.15.0">
     <style>
         :root {
             --paper: #e7e4de;
@@ -667,6 +667,41 @@
         }
 
         #boot.is-done { opacity: 0; }
+
+        #map-fallback {
+            position: fixed;
+            inset: 0;
+            z-index: 11000;
+            overflow: auto;
+            padding: 48px 20px;
+            background: var(--card);
+            text-align: center;
+        }
+
+        #map-fallback[hidden] { display: none; }
+        #map-fallback h1 { margin: 0; font-size: 28px; }
+        #map-fallback p { max-width: 46ch; margin: 12px auto 0; color: var(--muted); }
+
+        #map-fallback ul {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            max-width: 720px;
+            margin: 24px auto 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        #map-fallback a {
+            display: block;
+            padding: 10px 16px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--pin);
+            font-weight: 700;
+            text-decoration: none;
+        }
 
         .boot-pin {
             position: relative;
@@ -1929,6 +1964,15 @@
         </div>
     </div>
     <div id="map"></div>
+    <section id="map-fallback" hidden>
+        <h1>Картата не може да се покаже</h1>
+        <p>Този браузър не успя да зареди картата. Обнови го, включи хардуерното ускорение, или избери град, за да видиш събитията в списък.</p>
+        <ul>
+            @foreach ($citySlugs as $name => $slug)
+                <li><a href="{{ route('pins.city', ['city' => $slug, 'list' => 1]) }}">{{ $name }}</a></li>
+            @endforeach
+        </ul>
+    </section>
     <div id="edges"></div>
     <header class="map-top">
         <div class="top-left">
@@ -2272,7 +2316,7 @@
 
     <script>window.KOSTAA_CATEGORIES = @json($categories, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
     <script>window.KOSTAA_CITY_SLUGS = @json($citySlugs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);</script>
-    <script src="https://unpkg.com/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+    <script src="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.js') }}?v=5.15.0"></script>
     <script src="{{ asset('map.js') }}?v={{ filemtime(public_path('map.js')) }}"></script>
 </body>
 </html>

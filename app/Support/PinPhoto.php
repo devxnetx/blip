@@ -66,6 +66,11 @@ class PinPhoto
             abort(404);
         }
 
+        // A hidden or expired note takes its photo with it. Staff can still open it.
+        if (! auth()->check() && (! $pin->isPublic() || $pin->suppressed_at !== null)) {
+            abort(404);
+        }
+
         $bytes = self::read($pin->image_path);
 
         if (! is_string($bytes) || $bytes === '') {
@@ -76,7 +81,7 @@ class PinPhoto
             'Content-Type' => self::mime($bytes),
             'X-Content-Type-Options' => 'nosniff',
             'X-Robots-Tag' => 'noindex',
-            'Cache-Control' => 'public, max-age=86400',
+            'Cache-Control' => auth()->check() ? 'private, no-store' : 'public, max-age=300',
         ]);
     }
 

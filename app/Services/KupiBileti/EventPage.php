@@ -45,6 +45,11 @@ class EventPage
 
         $endsAt = ShowLength::shortenPlaceholder($startsAt, $endsAt);
 
+        // The importer takes an event that has ended off the map. A cancelled one goes the same way.
+        if (self::cancelled($event)) {
+            $endsAt = now()->subMinute();
+        }
+
         $location = is_array($event['location'] ?? null) ? $event['location'] : [];
         $street = self::card($html, 'address');
 
@@ -342,6 +347,20 @@ class EventPage
         }
 
         return 'event';
+    }
+
+    /**
+     * @param  array<string, mixed>  $event
+     */
+    private static function cancelled(array $event): bool
+    {
+        $status = $event['eventStatus'] ?? '';
+
+        if (is_array($status)) {
+            $status = implode(' ', array_filter($status, is_string(...)));
+        }
+
+        return is_string($status) && str_contains($status, 'Cancelled');
     }
 
     private static function description(?string $text): ?string

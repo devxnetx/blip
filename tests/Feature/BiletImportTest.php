@@ -124,7 +124,10 @@ class BiletImportTest extends TestCase
         $this->urls = [];
         $this->artisan('pins:import-bilet')->assertSuccessful();
 
-        $this->assertSame([], $this->eventUrls());
+        // Only an event that still has no place is read again.
+        $waiting = Pin::query()->where('kind', Pin::KIND_UNASSIGNED)->pluck('source_url')->sort()->values()->all();
+        $this->assertNotEmpty($waiting);
+        $this->assertSame($waiting, collect($this->eventUrls())->sort()->values()->all());
         foreach ($this->urls as $url) {
             $this->assertStringNotContainsString('panel.bilet.bg', $url);
         }

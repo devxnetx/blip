@@ -292,7 +292,17 @@ class PinController extends Controller
         $pin->deleteImage();
         $pin->replies()->delete();
         $pin->reports()->delete();
-        $pin->delete();
+
+        if ($pin->isImported()) {
+            // The row stays, hidden, so the next import does not bring the event back.
+            $pin->forceFill([
+                'image_path' => null,
+                'expires_at' => now(),
+                'suppressed_at' => now(),
+            ])->save();
+        } else {
+            $pin->delete();
+        }
 
         return response()->json(['deleted' => true]);
     }

@@ -10,6 +10,29 @@ use Illuminate\Support\Str;
 class PinPage
 {
     /**
+     * How people type a city in Latin letters. The slug alone misses "sofia" and "haskovo".
+     *
+     * @var array<string, string>
+     */
+    private const LATIN = [
+        'София' => 'sofia sofiq',
+        'Стара Загора' => 'stara zagora',
+        'Добрич' => 'dobrich',
+        'Шумен' => 'shumen',
+        'Хасково' => 'haskovo',
+        'Ямбол' => 'yambol jambol',
+        'Пазарджик' => 'pazardzhik pazardjik',
+        'Велико Търново' => 'veliko tarnovo turnovo',
+        'Враца' => 'vratsa vraca',
+        'Ловеч' => 'lovech',
+        'Кърджали' => 'kardzhali kurdzhali kardjali',
+        'Кюстендил' => 'kyustendil kustendil',
+        'Търговище' => 'targovishte turgovishte',
+        'Смолян' => 'smolyan smolqn',
+        'Казанлък' => 'kazanlak kazanluk',
+    ];
+
+    /**
      * @return list<array{name: string, slug: string, latitude: float, longitude: float, find: string}>
      */
     public static function directory(): array
@@ -22,7 +45,7 @@ class PinPage
                 'slug' => $slug,
                 'latitude' => (float) $city['latitude'],
                 'longitude' => (float) $city['longitude'],
-                'find' => mb_strtolower($city['name'].' '.str_replace('-', ' ', $slug)),
+                'find' => mb_strtolower(trim($city['name'].' '.str_replace('-', ' ', $slug).' '.(self::LATIN[$city['name']] ?? ''))),
             ];
         }, MapCities::all());
     }

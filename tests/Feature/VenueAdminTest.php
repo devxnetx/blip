@@ -132,7 +132,9 @@ class VenueAdminTest extends TestCase
             ->assertOk()
             ->assertJson(['deleted' => true]);
 
-        $this->assertNull(Pin::query()->find($pin->id));
+        // An imported event stays as a hidden row, so the next import does not bring it back.
+        $this->assertNotNull($pin->fresh()?->suppressed_at);
+        $this->getJson('/api/pins/'.$pin->id)->assertNotFound();
         $this->assertSame(0, Reply::query()->count());
         $this->assertSame(0, Report::query()->count());
         Storage::disk('public')->assertMissing($image);

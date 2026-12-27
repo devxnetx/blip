@@ -54,12 +54,10 @@ class SitePageTest extends TestCase
             ->assertSee('Пет доклада')
             ->assertSee('class="map-link"', false)
             ->assertSee('brand/icon.svg', false)
-            ->assertSee('<details class="block" open>', false)
             ->assertDontSee('Пин тук');
 
         $html = $this->get('/how')->assertOk()->getContent();
-        $this->assertSame(1, substr_count($html, '<details class="block" open>'));
-        $this->assertSame(10, substr_count($html, '<details class="block"'));
+        $this->assertSame(10, substr_count($html, '<section class="block">'));
     }
 
     public function test_support_hides_donation_details_until_they_are_saved(): void

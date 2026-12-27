@@ -1,58 +1,55 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Kostaa (web)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The website and API behind [kostaa.space](https://kostaa.space): a map of events in 28 Bulgarian cities, with short anonymous notes that disappear. The phone app is in [`blip-app`](https://github.com/devxnetx/blip-app). "Blip" was the project's first name.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Laravel 13 on **PHP 8.4.1 or newer** (the locked Symfony packages need it), with the `gd` and `exif` extensions
+- SQLite by default. Set `DB_CONNECTION` for anything else
+- MapLibre GL 5.15, served from `public/vendor`, with OpenFreeMap tiles
+- Plain JavaScript in `public/map.js` and `public/embed.js`. There is no build step for the map
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Run it locally
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+php artisan serve --port 8002
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Open `http://localhost:8002/map`. A new database has no events. Fill it with one of the import commands below.
 
-## Contributing
+## Tests
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan test
+```
 
-## Code of Conduct
+They use an in-memory database and fake every outside request. GitHub runs them on each pull request.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Where things are
 
-## Security Vulnerabilities
+| Path | What it holds |
+|---|---|
+| `routes/web.php`, `routes/api.php` | Every page and endpoint |
+| `app/Http/Controllers/Api/PinController.php` | The map API used by the site and the app |
+| `app/Http/Controllers/Api/V1` | The paid partner API (`Authorization: Bearer kst_…`) |
+| `app/Services` | One folder for each event source, plus Discord, Trello, and mail |
+| `app/Models/Pin.php` | Pin rules: how long a pin lasts, spacing, and what counts as public |
+| `config/blip.php` | Project settings. Secrets stay in `.env` |
+| `routes/console.php` | The schedule |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Event imports
 
-## License
+`php artisan pins:import-sporten`, `pins:import-eventibg`, `pins:import-aktualnitenovini`, `pins:import-kupibileti`, and `pins:import-bilet` run on the schedule. The server needs the usual Laravel cron line for `php artisan schedule:run`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Store badges
+
+The homepage shows an App Store or Google Play badge only when `APP_STORE_URL` or `PLAY_STORE_URL` is set in `.env`.
+
+## Deploying
+
+**Every push to `main` goes straight to the live server** through `.github/workflows/deploy.yml`. Work on a branch and open a pull request.

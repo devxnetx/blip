@@ -2,11 +2,9 @@
 
 return [
 
-    // Live Expo tunnel from this computer. It changes if that process restarts.
-    'app_store_url' => env('APP_STORE_URL') ?: 'exp://jvjzxya-devxnetx-8081.exp.direct',
-
-    // Android internal APK. Expo deletes this file on 2026-11-30.
-    'play_store_url' => env('PLAY_STORE_URL') ?: 'https://expo.dev/artifacts/eas/VqULEX8iLSXqNtbO78vAZoc_y8QMjXuBYCwaMruoIVA.apk',
+    // Real store listings. A badge is shown only when its address is set in .env.
+    'app_store_url' => env('APP_STORE_URL') ?: null,
+    'play_store_url' => env('PLAY_STORE_URL') ?: null,
 
     // Gap between requests to the sports calendar. Tests set this to 0.
     'sporten_pause_ms' => (int) env('SPORTEN_PAUSE_MS', 1500),

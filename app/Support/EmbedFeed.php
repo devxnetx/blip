@@ -82,11 +82,14 @@ class EmbedFeed
      */
     public static function pull(string $url, string $transformer): array
     {
-        $url = EmbedUrl::publicHttps($url);
+        $target = EmbedUrl::resolve($url);
+        $url = $target['url'];
+        $ip = str_contains($target['ip'], ':') ? '['.$target['ip'].']' : $target['ip'];
 
         try {
             $response = Http::withOptions([
                 'allow_redirects' => false,
+                'curl' => [CURLOPT_RESOLVE => [$target['host'].':443:'.$ip]],
                 'timeout' => 20,
                 'connect_timeout' => 8,
                 'on_headers' => function ($incoming): void {
@@ -141,7 +144,7 @@ class EmbedFeed
      */
     public static function standard(array $payload): array
     {
-        if (array_key_exists('version', $payload) && (int) $payload['version'] !== 1) {
+        if (array_key_exists('version', $payload) && (! is_scalar($payload['version']) || (int) $payload['version'] !== 1)) {
             throw new EmbedException('Този JSON е от друга версия.');
         }
 
@@ -170,7 +173,7 @@ class EmbedFeed
      */
     private static function standardRow(array $row): ?array
     {
-        $id = trim((string) ($row['id'] ?? ''));
+        $id = self::text($row['id'] ?? '');
         $title = self::plain($row['title'] ?? '', 180);
         if ($id === '' || $title === '' || strlen($id) > 80) {
             return null;
@@ -222,7 +225,7 @@ class EmbedFeed
             if (! is_array($row)) {
                 continue;
             }
-            $id = trim((string) ($row['product_id'] ?? ''));
+            $id = self::text($row['product_id'] ?? '');
             $title = self::plain($row['name'] ?? '', 180);
             $latitude = self::coordinate($row['latitude'] ?? null, -90, 90);
             $longitude = self::coordinate($row['longitude'] ?? null, -180, 180);
@@ -230,7 +233,7 @@ class EmbedFeed
                 continue;
             }
 
-            $path = trim((string) ($row['seo_url'] ?? ''));
+            $path = self::text($row['seo_url'] ?? '');
             $url = null;
             if ($path !== '') {
                 $url = str_starts_with($path, 'https://')
@@ -259,9 +262,15 @@ class EmbedFeed
         return $items;
     }
 
+    /** The JSON is written by someone else. A list where a text belongs counts as empty. */
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? trim((string) $value) : '';
+    }
+
     private static function plain(mixed $value, int $limit): string
     {
-        $text = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $value)) ?? '');
+        $text = trim(preg_replace('/\s+/u', ' ', strip_tags(self::text($value))) ?? '');
         if ($text === '') {
             return '';
         }

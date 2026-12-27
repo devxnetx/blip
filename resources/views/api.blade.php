@@ -18,7 +18,8 @@
         pre { margin: 8px 0 0; padding: 14px; border-radius: 12px; background: var(--ink); color: var(--card); overflow: auto; font-size: 13px; line-height: 1.45; }
         @media (max-width: 800px) {
             main { width: min(1080px, calc(100% - 28px)); }
-            .api-doc { grid-template-columns: 1fr; }
+            .api-doc { grid-template-columns: minmax(0, 1fr); }
+            .path, .endpoint code { overflow-wrap: anywhere; }
             .api-nav { position: static; }
         }
     </style>
