@@ -3512,6 +3512,8 @@ renderCityFilters();
 showBrowse('peek');
 loadPins();
 openOnCity();
+// A slow map background must not keep a visitor in front of the logo.
+window.setTimeout(hideBoot, 2500);
 watchNearby();
 
 function csrfToken() {
