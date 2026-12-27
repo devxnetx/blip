@@ -23,7 +23,11 @@ class AuthenticateApiKey
             return $this->denied();
         }
 
-        $key->forceFill(['last_used_at' => now()])->save();
+        // The admin page shows when a key was last used. Five minutes is close enough, and saves a write per request.
+        if ($key->last_used_at === null || $key->last_used_at->lt(now()->subMinutes(5))) {
+            $key->forceFill(['last_used_at' => now()])->save();
+        }
+
         $request->attributes->set('apiKey', $key);
 
         return $next($request);

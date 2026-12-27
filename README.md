@@ -45,7 +45,9 @@ They use an in-memory database and fake every outside request. GitHub runs them 
 
 ## Event imports
 
-`php artisan pins:import-sporten`, `pins:import-eventibg`, `pins:import-aktualnitenovini`, `pins:import-kupibileti`, and `pins:import-bilet` run on the schedule. The server needs the usual Laravel cron line for `php artisan schedule:run`.
+`php artisan pins:import-sporten`, `pins:import-eventibg`, `pins:import-aktualnitenovini`, `pins:import-kupibileti`, and `pins:import-bilet` run on the schedule. The server needs the usual Laravel cron line for `php artisan schedule:run`. The schedule also deletes the photos of expired pins every five minutes (`pins:prune-photos`).
+
+Answers to lead emails go to `RESEND_REPLY_TO`. Set it to an inbox that someone reads. Without it they go to the `RESEND_FROM` address.
 
 ## Store badges
 

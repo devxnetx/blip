@@ -21,6 +21,8 @@ return [
     'resend' => [
         'key' => env('RESEND_API_KEY'),
         'from' => env('RESEND_FROM', 'Kostaa <hello@contact.kostaa.space>'),
+        // Where answers to lead emails go. Empty means the address in "from".
+        'reply_to' => env('RESEND_REPLY_TO'),
     ],
 
     'ses' => [

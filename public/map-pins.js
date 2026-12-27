@@ -144,6 +144,33 @@ window.KostaaPins = (() => {
   }
 
   // Keeps every pin that did not change, so photos do not flicker and the map stays quick.
+  // Photos match the height of their text. All heights are read before any size is written,
+  // so a full screen of new pins costs one layout and not one for each pin.
+  function fitPhotos(elements) {
+    const rows = elements
+      .map((element) => ({
+        image: element.querySelector('.bubble img'),
+        meta: element.querySelector('.bubble .meta'),
+      }))
+      .filter(({ image, meta }) => image && meta);
+    if (!rows.length) {
+      return;
+    }
+    const apply = () => {
+      const heights = rows.map(({ meta }) => meta.offsetHeight);
+      rows.forEach(({ image }, index) => {
+        if (heights[index] > 0) {
+          image.style.width = `${heights[index]}px`;
+          image.style.height = `${heights[index]}px`;
+        }
+      });
+    };
+    apply();
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(apply).catch(() => {});
+    }
+  }
+
   function createLayer(map) {
     let shown = new Map();
 
@@ -167,6 +194,7 @@ window.KostaaPins = (() => {
     return {
       draw(specs) {
         const next = new Map();
+        const added = [];
         specs.forEach((spec) => {
           const look = [spec.html, spec.latitude, spec.longitude, spec.offset || ''].join('|');
           let entry = shown.get(spec.key);
@@ -178,9 +206,7 @@ window.KostaaPins = (() => {
             element.innerHTML = spec.html;
             entry = build(spec, element);
             entry.look = look;
-            if (spec.onAdd) {
-              spec.onAdd(element);
-            }
+            added.push(element);
           }
           entry.element.style.zIndex = String(spec.zIndex);
           next.set(spec.key, entry);
@@ -191,6 +217,7 @@ window.KostaaPins = (() => {
           }
         });
         shown = next;
+        fitPhotos(added);
       },
       element(key) {
         const entry = shown.get(key);
@@ -227,5 +254,5 @@ window.KostaaPins = (() => {
     };
   }
 
-  return { groupOverlapping, groupPlace, groupView, groupDots, createLayer, throttle, perFrame };
+  return { fitPhotos, groupOverlapping, groupPlace, groupView, groupDots, createLayer, throttle, perFrame };
 })();

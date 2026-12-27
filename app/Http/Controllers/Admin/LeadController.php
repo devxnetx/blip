@@ -9,6 +9,7 @@ use App\Support\LeadPhoto;
 use App\Support\MailHtml;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
@@ -122,7 +123,7 @@ class LeadController extends Controller
         }
 
         $leads = Lead::query()->whereIn('id', $chosen)->get()->keyBy('id');
-        $adminEmail = (string) $request->user()?->email;
+        $adminEmail = OutboundMail::replyAddress($request->user()?->email);
         $dropAdmin = fn (string $email) => strcasecmp($email, $adminEmail) !== 0;
         $to = $this->emails($leads, $toIds);
         $cc = array_values(array_filter($this->emails($leads, $ccIds), $dropAdmin));
@@ -164,7 +165,7 @@ class LeadController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Lead>  $leads
+     * @param  Collection<int, Lead>  $leads
      * @param  list<int>  $ids
      * @return list<string>
      */

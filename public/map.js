@@ -198,11 +198,10 @@ let period = pageParams.get('period') === 'today' ? 'today' : '';
 let desktopAhead = '10';
 let listCity = '';
 let phoneAhead = '10';
-if (!window.matchMedia('(min-width: 801px)').matches) {
-  const asked = pageParams.get('ahead');
-  if (asked === '4' || asked === '10' || asked === 'all') {
-    phoneAhead = asked;
-  }
+const askedAhead = pageParams.get('ahead');
+if (askedAhead === '4' || askedAhead === '10' || askedAhead === 'all') {
+  phoneAhead = askedAhead;
+  desktopAhead = askedAhead;
 }
 let replies = [];
 let replyError = '';
@@ -921,25 +920,6 @@ function markerElement(html, onClick) {
   return element;
 }
 
-function fitBubblePhoto(element) {
-  const image = element.querySelector('.bubble img');
-  const meta = element.querySelector('.bubble .meta');
-  if (!image || !meta) {
-    return;
-  }
-  const apply = () => {
-    const height = meta.offsetHeight;
-    if (height > 0) {
-      image.style.width = `${height}px`;
-      image.style.height = `${height}px`;
-    }
-  };
-  apply();
-  if (document.fonts && document.fonts.status !== 'loaded') {
-    document.fonts.ready.then(apply).catch(() => {});
-  }
-}
-
 let pinSparkFrame = 0;
 let pinSparkTime = 0;
 let pinSparkStamp = 0;
@@ -1152,10 +1132,24 @@ function openMarkerPin(pin) {
   openPin(pin);
 }
 
+// Pins from cities visited earlier stay loaded, but only those within one screen of the view are drawn.
+function nearScreen(rows) {
+  const bounds = map.getBounds();
+  const height = bounds.getNorth() - bounds.getSouth();
+  const width = bounds.getEast() - bounds.getWest();
+  const box = {
+    north: bounds.getNorth() + height,
+    south: bounds.getSouth() - height,
+    east: bounds.getEast() + width,
+    west: bounds.getWest() - width,
+  };
+  return rows.filter((pin) => covers(pin, box) || (selected && pin.id === selected.id));
+}
+
 let sparkedBubble = null;
 
 function drawMarkers() {
-  const items = groupPins(shownPins(), currentRegion());
+  const items = groupPins(nearScreen(shownPins()), currentRegion());
   lastItems = items;
   const specs = KostaaPins.groupDots(items.clusters, map);
 
@@ -1181,7 +1175,6 @@ function drawMarkers() {
     anchor: 'bottom',
     offset: [pin.stackX || 0, -(pin.stackY || 0)],
     zIndex: (selected && selected.id === pin.id ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0),
-    onAdd: fitBubblePhoto,
     onClick: () => {
       if (!blockedByPlacing()) {
         openMarkerPin(pin);
@@ -1535,7 +1528,7 @@ function drawVenueMarkers() {
     const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
       .setLngLat([venue.longitude, venue.latitude])
       .addTo(map);
-    fitBubblePhoto(element);
+    KostaaPins.fitPhotos([element]);
     const sparked = selectedVenue && selectedVenue.id === venue.id;
     marker.getElement().style.zIndex = String(sparked ? 2500 : 500);
     venueMarkers.push(marker);
@@ -1788,9 +1781,7 @@ document.addEventListener('keydown', (event) => {
   if (!lightbox || lightbox.hidden) {
     return;
   }
-  if (event.key === 'Escape') {
-    closeVenueLightbox();
-  } else if (event.key === 'ArrowLeft') {
+  if (event.key === 'ArrowLeft') {
     showVenuePhoto(venuePhotoIndex - 1);
   } else if (event.key === 'ArrowRight') {
     showVenuePhoto(venuePhotoIndex + 1);
@@ -2187,11 +2178,6 @@ document.getElementById('report-options').addEventListener('click', (event) => {
   closeReport();
   reportPin(pin, button.dataset.reason);
 });
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !document.getElementById('report-modal').hidden) {
-    closeReport();
-  }
-});
 
 document.getElementById('remove').addEventListener('click', async () => {
   if (!selected || !window.confirm('Махаш ли този пин?')) {
@@ -2334,12 +2320,7 @@ function renderNearbyList() {
       button.addEventListener('click', () => {
         closeListMenu();
         setPinsOpen(false);
-        if (focusPin(pin)) {
-          openPin(pin);
-          return;
-        }
-        showPinInUrl(pin);
-        map.panTo([pin.longitude, pin.latitude]);
+        showFoundPin(pin);
       });
       const more = document.createElement('button');
       more.type = 'button';
@@ -2582,13 +2563,32 @@ document.addEventListener('keydown', (event) => {
     if (tour && !tour.hidden) {
       return;
     }
-    const search = document.getElementById('pin-search');
-    if (search && !search.hidden) {
+    // One press closes one thing: whatever is on top.
+    const isOpen = (id) => {
+      const element = document.getElementById(id);
+      return Boolean(element && !element.hidden);
+    };
+    if (isOpen('venue-lightbox')) {
+      closeVenueLightbox();
+      return;
+    }
+    if (isOpen('report-modal')) {
+      closeReport();
+      return;
+    }
+    if (isOpen('pin-search')) {
       closePinSearch();
+      return;
+    }
+    if (isOpen('composer')) {
+      document.getElementById('composer-close').click();
       return;
     }
     closeListMenu();
     setAdminMenu(false);
+    if (isOpen('venue-panel')) {
+      closeVenue();
+    }
     closePanel();
     setPinsOpen(false);
     closeUnassigned();
@@ -3012,9 +3012,10 @@ function showFoundPin(pin) {
       viewTouched = true;
       forgetView();
       placed = true;
+      const zoom = zoomForDelta(latitude, LINK_DELTA);
       map.easeTo({
-        center: [longitude, latitude],
-        zoom: zoomForDelta(latitude, LINK_DELTA),
+        center: centerBeside(latitude, longitude, zoom, linkedViewPadding()),
+        zoom,
         pitch: 0,
         duration: 700,
       });
@@ -3293,6 +3294,12 @@ function endTour() {
   tour.hidden = true;
   setTourBlocked(false);
   rememberTour();
+  // On a phone the tour marks a pin without opening it, and moves the map up to make room for its card.
+  if (panel.hidden) {
+    selected = null;
+    map.easeTo({ padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: 300 });
+    drawMarkers();
+  }
 }
 
 async function goTour(index) {
@@ -3435,7 +3442,10 @@ map.on('moveend', () => {
   scheduleLoad();
 });
 
-setInterval(() => {
+function dropExpired() {
+  if (document.hidden) {
+    return;
+  }
   const now = Date.now();
   pins = pins.filter((pin) => new Date(pin.expires_at).getTime() > now);
   if (selected && new Date(selected.expires_at).getTime() <= now) {
@@ -3454,7 +3464,9 @@ setInterval(() => {
   if (selected) {
     renderPanel();
   }
-}, 30000);
+}
+
+setInterval(dropExpired, 30000);
 
 const NEAR_KM = 2;
 const FRESH_MS = 45000;
@@ -3577,6 +3589,10 @@ async function locationAllowed() {
 }
 
 async function watchNearby() {
+  // In a hidden tab only a system notification can be seen, so without that permission nothing is checked.
+  if (document.hidden && !('Notification' in window && Notification.permission === 'granted')) {
+    return;
+  }
   if (!navigator.geolocation || geoState === 'denied' || geoState === 'asking') {
     return;
   }
@@ -3651,7 +3667,7 @@ function showCity(latitude, longitude, options = {}) {
 let viewBeforePin = null;
 
 function rememberView() {
-  if (!desktopBoot || viewBeforePin) {
+  if (!desktopMap() || viewBeforePin) {
     return;
   }
   const center = map.getCenter();
@@ -3685,8 +3701,22 @@ function restoreView() {
   });
 }
 
+// The center that puts a place in the middle of the part of the map that no panel covers.
+function centerBeside(latitude, longitude, zoom, padding) {
+  const degrees = 360 / (512 * 2 ** zoom);
+  const turn = map.getBearing() * Math.PI / 180;
+  const right = (padding.right - padding.left) / 2;
+  const down = (padding.bottom - padding.top) / 2;
+  const east = right * Math.cos(turn) - down * Math.sin(turn);
+  const north = -right * Math.sin(turn) - down * Math.cos(turn);
+  return [
+    longitude + east * degrees,
+    latitude + north * degrees * Math.cos(latitude * Math.PI / 180),
+  ];
+}
+
 function focusPin(pin, options = {}) {
-  if (!desktopBoot) {
+  if (!desktopMap()) {
     return false;
   }
   const latitude = Number(pin.latitude);
@@ -3697,27 +3727,25 @@ function focusPin(pin, options = {}) {
   rememberView();
   viewTouched = true;
   introToken += 1;
-  const span = 0.006;
-  const bounds = map.getBounds();
   const padding = options.padPanel
     ? { top: 48, right: 440, bottom: 48, left: 48 }
     : { top: 48, right: 48, bottom: 48, left: 48 };
-  if (bounds.getNorth() - bounds.getSouth() <= span) {
-    map.easeTo({
-      center: [longitude, latitude],
-      duration: 700,
-      padding,
-    });
-    return true;
-  }
-  frameMap(
-    longitude - span / 2,
-    latitude - span / 2,
-    longitude + span / 2,
-    latitude + span / 2,
-    850,
-    padding,
+  // At least 0.006 degrees around the pin stay visible beside the panel. A closer view is kept.
+  const span = 0.006 * 111320;
+  const canvas = map.getCanvas();
+  const cos = Math.cos(latitude * Math.PI / 180);
+  const metersPerPixel = Math.max(
+    span / Math.max(canvas.clientHeight - padding.top - padding.bottom, 120),
+    (span * cos) / Math.max(canvas.clientWidth - padding.left - padding.right, 120),
   );
+  const zoom = Math.max(map.getZoom(), Math.min(17, Math.log2((156543.03392 / 2) * cos / metersPerPixel)));
+  placed = true;
+  map.easeTo({
+    center: centerBeside(latitude, longitude, zoom, padding),
+    zoom,
+    pitch: 0,
+    duration: 800,
+  });
   return true;
 }
 
@@ -3966,6 +3994,7 @@ setInterval(() => {
 }, 20000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
+    dropExpired();
     loadPins();
     loadVenues();
   }

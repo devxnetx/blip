@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Support\ChangelogMarkdown;
 use App\Support\PinPage;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -500,13 +501,25 @@ class CityNotifier
             return $this->channelCache;
         }
 
+        $key = 'discord.channels.'.$this->guildId();
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            return $this->channelCache = $cached;
+        }
+
         $response = $this->request('GET', '/guilds/'.$this->guildId().'/channels');
 
         if ($response === null || ! is_array($response) || ! array_is_list($response)) {
             return [];
         }
 
-        $this->channelCache = $response;
+        // A new or renamed channel is noticed within ten minutes.
+        $this->channelCache = array_map(
+            fn (array $channel): array => array_intersect_key($channel, ['id' => 1, 'type' => 1, 'name' => 1]),
+            array_values(array_filter($response, 'is_array')),
+        );
+        Cache::put($key, $this->channelCache, 600);
 
         return $this->channelCache;
     }

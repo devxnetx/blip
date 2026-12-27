@@ -16,7 +16,6 @@ use App\Support\MapCities;
 use App\Support\PinPhoto;
 use App\Support\SearchHints;
 use App\Support\UpcomingHorizon;
-use RuntimeException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 use function Illuminate\Support\defer;
 
@@ -48,8 +48,6 @@ class PinController extends Controller
                 'bounds' => 'Границите на картата са невалидни.',
             ]);
         }
-
-        Pin::pruneExpired();
 
         $deviceHash = $this->optionalDeviceHash($request);
 
@@ -114,16 +112,12 @@ class PinController extends Controller
 
     public function cities(): JsonResponse
     {
-        Pin::pruneExpired();
-
         return response()->json(['cities' => MapCities::counts()])
             ->header('Cache-Control', 'public, max-age=30');
     }
 
     public function latest(Request $request): JsonResponse
     {
-        Pin::pruneExpired();
-
         $limit = (int) $request->query('limit', 15);
         $limit = max(1, min($limit, 60));
 
@@ -151,8 +145,6 @@ class PinController extends Controller
             return response()->json(['pins' => [], 'hints' => []])
                 ->header('Cache-Control', 'private, no-store');
         }
-
-        Pin::pruneExpired();
 
         $words = array_values(array_unique(array_filter(
             preg_split('/\s+/u', $needle) ?: [],

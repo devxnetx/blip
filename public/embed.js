@@ -458,23 +458,6 @@ function showBounds(region) {
   });
 }
 
-function fitBubblePhoto(element) {
-  const image = element.querySelector('.bubble img');
-  const meta = element.querySelector('.bubble .meta');
-  if (!image || !meta) return;
-  const apply = () => {
-    const height = meta.offsetHeight;
-    if (height > 0) {
-      image.style.width = `${height}px`;
-      image.style.height = `${height}px`;
-    }
-  };
-  apply();
-  if (document.fonts && document.fonts.status !== 'loaded') {
-    document.fonts.ready.then(apply).catch(() => {});
-  }
-}
-
 function openOffer(pin) {
   const url = https(pin.cta_url);
   if (url) window.open(url, '_top');
@@ -508,7 +491,6 @@ function drawMarkers() {
     anchor: 'bottom',
     offset: [pin.stackX || 0, -(pin.stackY || 0)],
     zIndex: (selected && selected.id === pin.id ? 4000 : 0) + 1000 + (pin.stackY || 0) + (pin.stackX > 0 ? 1 : 0),
-    onAdd: fitBubblePhoto,
     onClick: () => openEvent(pin),
   }));
 
@@ -769,7 +751,7 @@ function boxAround(latitude, longitude, kilometers) {
 function openNearby() {
   listCenter = map.getCenter();
   citiesModal.hidden = true;
-  document.getElementById('sheet').hidden = true;
+  closeSheet();
   nearbyEl.hidden = false;
   const kilometers = Number(document.getElementById('radius').value);
   loadView(boxAround(listCenter.lat, listCenter.lng, kilometers)).then(() => loadNearby(kilometers));
@@ -808,7 +790,7 @@ document.addEventListener('keydown', (event) => {
   closeListMenu();
   nearbyEl.hidden = true;
   citiesModal.hidden = true;
-  document.getElementById('sheet').hidden = true;
+  closeSheet();
 });
 
 const sheet = document.getElementById('sheet');
@@ -845,6 +827,15 @@ function openEvent(pin) {
   summary.textContent = pin.summary || '';
   fillBuy(document.getElementById('sheet-cta'), pin);
   sheet.hidden = false;
+  drawMarkers();
+}
+
+function closeSheet() {
+  sheet.hidden = true;
+  if (selected) {
+    selected = null;
+    drawMarkers();
+  }
 }
 
 function offerRow(pin) {
@@ -888,9 +879,10 @@ function openCluster(cluster) {
   list.hidden = false;
   list.replaceChildren(...cluster.pins.slice().sort(byId).map(offerRow));
   sheet.hidden = false;
+  drawMarkers();
 }
 
-document.getElementById('sheet-close').addEventListener('click', () => { sheet.hidden = true; });
+document.getElementById('sheet-close').addEventListener('click', closeSheet);
 
 function asPin(item) {
   const raw = String(item.id ?? '');
@@ -988,6 +980,7 @@ map.on('load', () => {
     return;
   }
   say('Зареждаме точките…');
+  // The move to the city loads its pins. This call only matters when the map was already there.
   showCity(startCity.latitude, startCity.longitude, 0);
-  loadView();
+  if (!loadGen) loadView();
 });
