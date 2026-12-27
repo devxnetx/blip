@@ -343,6 +343,28 @@ class BugFixTest extends TestCase
         }
     }
 
+    public function test_refused_fields_are_explained_in_bulgarian_on_the_live_locale(): void
+    {
+        // The live server sets both to Bulgarian.
+        app()->setLocale('bg');
+        app()->setFallbackLocale('bg');
+
+        $messages = [
+            $this->getJson('/api/pins?north=95&south=41&east=28&west=22')->assertStatus(422)->json('message'),
+            $this->getJson('/api/pins')->assertStatus(422)->json('message'),
+            $this->postNote(['duration' => '9y'])->assertStatus(422)->json('message'),
+            $this->postNote(['latitude' => 'x'])->assertStatus(422)->json('message'),
+        ];
+
+        foreach ($messages as $message) {
+            $this->assertStringNotContainsString('validation.', $message);
+            $this->assertDoesNotMatchRegularExpression('/[a-z]{3,}/i', $message);
+        }
+
+        $file = UploadedFile::fake()->createWithContent('notes.txt', 'не е снимка');
+        $this->postNote(['image' => $file])->assertStatus(422)->assertJsonPath('message', 'Файлът трябва да е снимка.');
+    }
+
     private function note(): Pin
     {
         return Pin::query()->create([
