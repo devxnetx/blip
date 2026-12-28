@@ -222,6 +222,9 @@
         th { color: var(--muted); font-size: 13px; font-weight: 700; }
         th.actions, td.actions { text-align: right; }
         td.actions { width: 1%; vertical-align: middle; }
+        /* The buttons stay in reach when a wide table scrolls. */
+        th.actions, td.actions { position: sticky; right: 0; background: var(--card); }
+        .wrap td:first-child { min-width: 180px; }
         td.date { font-size: 13px; white-space: nowrap; color: var(--ink); }
         .subdate {
             display: block;

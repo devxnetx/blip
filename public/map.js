@@ -82,6 +82,13 @@ const map = createMap({
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 
 KostaaMapStyle.watch(map);
+// The credit starts as its small sign on a phone, where the full line would cover the cards.
+map.once('load', () => {
+  if (window.matchMedia('(max-width: 800px)').matches) {
+    document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+    document.querySelector('.maplibregl-ctrl-attrib')?.removeAttribute('open');
+  }
+});
 // Without its style the map draws no frames, so an animated move would never happen. It jumps instead.
 let styleReady = false;
 map.once('style.load', () => {
@@ -2735,7 +2742,7 @@ let introToken = 0;
 
 function showCity(latitude, longitude, options = {}) {
   // A phone shows the middle of the city, where the events are, and not one stack for all of it.
-  const span = options.span || (desktopMap() ? 0.045 : 0.018);
+  const span = options.span || (desktopMap() ? 0.045 : 0.026);
   const frame = (size, duration) => frameMap(
     longitude - size / 2,
     latitude - size / 2,
@@ -3564,7 +3571,7 @@ if (composer && openComposer) {
     if (draftMarker) {
       draftMarker.remove();
     }
-    draftMarker = new maplibregl.Marker({ color: '#c2410c' })
+    draftMarker = new maplibregl.Marker({ color: '#2f7de0' })
       .setLngLat([longitude, latitude])
       .addTo(map);
     stopPicking();

@@ -284,7 +284,7 @@
 
   class FlatMarker {
     constructor(options = {}) {
-      this.element = options.element || plainPin(options.color || '#c2410c');
+      this.element = options.element || plainPin(options.color || '#2f7de0');
       this.shift = SHIFT[options.element ? options.anchor : 'bottom'] || SHIFT.center;
       this.offset = L.point(options.offset || [0, 0]);
       this.element.classList.add('leaflet-zoom-animated');

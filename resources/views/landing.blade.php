@@ -135,6 +135,7 @@
             pointer-events: auto;
         }
 
+        .photo-pin.is-waiting { visibility: hidden; }
         .photo-pin img { display: block; width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
 
         .bubble {
@@ -508,7 +509,7 @@
             // A tour in several cities has one poster, so it falls once.
             const names = new Set();
             const cards = pins.filter((pin) => {
-                const name = String(pin.message || '').toLowerCase().split(/\s[-–|]\s|,/)[0].trim();
+                const name = String(pin.message || '').toLowerCase().split(/\s[-–|]\s|,/)[0].trim().split(/\s+/).slice(0, 2).join(' ');
                 if (!(pin.thumb_url || pin.image_url) || names.has(name)) {
                     return false;
                 }
@@ -539,6 +540,9 @@
                     const image = document.createElement('img');
                     image.alt = '';
                     image.decoding = 'async';
+                    // A card shows itself when its photo is here, never as an empty frame.
+                    card.classList.add('is-waiting');
+                    image.onload = () => card.classList.remove('is-waiting');
                     image.width = 56;
                     image.height = 66;
                     image.src = pin.thumb_url || pin.image_url;
@@ -546,6 +550,9 @@
                     half.append(card);
                 });
                 const copy = half.cloneNode(true);
+                copy.querySelectorAll('.is-waiting').forEach((card) => {
+                    card.querySelector('img').onload = () => card.classList.remove('is-waiting');
+                });
                 copy.setAttribute('aria-hidden', 'true');
                 copy.querySelectorAll('a').forEach((link) => { link.tabIndex = -1; });
                 lane.append(half, copy);

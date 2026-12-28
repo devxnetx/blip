@@ -88,6 +88,7 @@ test('a stack names two events and counts the rest', () => {
   assert.deepEqual(caption(node), { names: ['Опера', 'Джаз'], more: '+ още 3 събития' });
   assert.deepEqual(caption({ pins: [pin(1, 'Опера')] }), { names: ['Опера'], more: '' });
   assert.deepEqual(caption({ pins: [pin(1, 'Опера'), pin(2, 'Опера'), pin(3, 'Опера')] }), { names: ['Опера'], more: '+ още 2 събития' });
+  assert.deepEqual(caption({ pins: [pin(1, 'Аз рисувам като Матис за деца'), pin(2, 'Аз рисувам като Матис'), pin(3, 'Кино')] }).names, ['Аз рисувам като Матис за деца', 'Кино']);
   assert.deepEqual(caption(node, node.pins[3]).names, ['Театър', 'Опера']);
 });
 

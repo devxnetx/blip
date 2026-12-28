@@ -139,9 +139,13 @@ globalThis.KostaaClusters = (() => {
   function caption(node, first = null, [one, many] = ['събитие', 'събития']) {
     const pins = cover(node, node.pins.length);
     const names = [];
-    [...(first ? [first] : []), ...pins].forEach((pin) => {
-      const name = String(pin.message || '').trim();
-      if (name && names.length < 2 && !names.includes(name)) {
+    const starts = new Set();
+    const all = [...(first ? [first] : []), ...pins].map((pin) => String(pin.message || '').trim()).filter(Boolean);
+    // Only the start of a name fits, so two that start alike would look like a mistake.
+    all.forEach((name) => {
+      const start = name.toLowerCase().slice(0, 12);
+      if (names.length < 2 && !starts.has(start)) {
+        starts.add(start);
         names.push(name);
       }
     });
