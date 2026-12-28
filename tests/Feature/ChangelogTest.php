@@ -23,7 +23,7 @@ class ChangelogTest extends TestCase
         parent::setUp();
 
         config([
-            'app.url' => 'https://kostaa.space',
+            'app.url' => 'https://kostaa.bg',
             'blip.discord_bot_token' => 'test-token',
             'blip.discord_guild_id' => '1574875809603133562',
         ]);
@@ -80,7 +80,7 @@ class ChangelogTest extends TestCase
 
         Http::assertSent(function ($request) use ($entry): bool {
             return str_contains($request->url(), '/channels/333/messages')
-                && $request['content'] === "**[Нова карта](<https://kostaa.space/changelog#{$entry->id}>)**\n**по-бърза** е\n\n- тъмен режим";
+                && $request['content'] === "**[Нова карта](<https://kostaa.bg/changelog#{$entry->id}>)**\n**по-бърза** е\n\n- тъмен режим";
         });
     }
 
@@ -118,7 +118,7 @@ class ChangelogTest extends TestCase
         Http::assertSent(function ($request) use ($entry): bool {
             return $request->method() === 'PATCH'
                 && str_contains($request->url(), '/channels/333/messages/999')
-                && $request['content'] === "**[Ново](<https://kostaa.space/changelog#{$entry->id}>)**\nСменено";
+                && $request['content'] === "**[Ново](<https://kostaa.bg/changelog#{$entry->id}>)**\nСменено";
         });
     }
 

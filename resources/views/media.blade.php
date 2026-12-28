@@ -39,34 +39,17 @@
 
         .frame-mark img, .frame-logo img { width: 72px; }
 
-        .frame-plate { background: #fff; }
+        .frame-plate { background: #f3f3f6; }
 
         .frame-plate img { width: 72px; }
 
-        .frame-banner { min-height: 0; padding: 0; background: #fff; }
+        .frame-banner { min-height: 0; padding: 0; background: var(--fill); }
 
         .frame-banner img { width: 100%; }
 
-        .frame-mark, .frame-logo {
-            background-color: #fff;
-            background-image:
-                linear-gradient(45deg, rgba(28, 27, 25, 0.08) 25%, transparent 25%),
-                linear-gradient(-45deg, rgba(28, 27, 25, 0.08) 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, rgba(28, 27, 25, 0.08) 75%),
-                linear-gradient(-45deg, transparent 75%, rgba(28, 27, 25, 0.08) 75%);
-            background-size: 16px 16px;
-            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-        }
-
-        html[data-theme="dark"] .frame-mark,
-        html[data-theme="dark"] .frame-logo {
-            background-color: #1c1b19;
-            background-image:
-                linear-gradient(45deg, rgba(246, 244, 239, 0.08) 25%, transparent 25%),
-                linear-gradient(-45deg, rgba(246, 244, 239, 0.08) 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, rgba(246, 244, 239, 0.08) 75%),
-                linear-gradient(-45deg, transparent 75%, rgba(246, 244, 239, 0.08) 75%);
-        }
+        /* The black logo needs a light place and the white one a dark place, in both looks of the site. */
+        .frame-mark, .frame-logo { background: #f3f3f6; }
+        .frame.is-dark { background: #0c0c0e; }
 
         .piece strong { font-size: 14px; }
 
@@ -76,7 +59,7 @@
 
 @section('content')
     <h1>Медиа</h1>
-    <p class="lede">Официалният знак на Kostaa е оранжевият пин от началния екран. Тук са иконата, логото и банерите, готови за сваляне.</p>
+    <p class="lede">Официалният знак на Kostaa е пинът с дупка в средата, само в черно и бяло. Тук са иконата, логото и банерите, готови за сваляне.</p>
 
     @foreach ($sections as $section)
         <section class="block">
@@ -85,10 +68,11 @@
             <div class="kit kit-{{ $section['kind'] }}">
                 @foreach ($section['items'] as $item)
                     <a class="piece" href="{{ asset($item['path']) }}" download>
-                        <span class="frame frame-{{ $section['kind'] }}">
+                        <span @class(['frame', 'frame-'.$section['kind'], 'is-dark' => str_contains($item['path'], 'white')])>
                             <img
                                 src="{{ asset($item['path']) }}"
                                 alt="{{ $item['label'] }}"
+                                loading="lazy"
                                 @if ($item['width'] && $item['height']) width="{{ $item['width'] }}" height="{{ $item['height'] }}" @endif
                             >
                         </span>

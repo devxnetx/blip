@@ -9,8 +9,12 @@ const CATEGORIES = (window.KOSTAA_CATEGORIES && Object.keys(window.KOSTAA_CATEGO
     };
 
 function categoryLabel(id) {
-  return CATEGORIES[id] || '';
+  // A partner names its own kinds.
+  return CATEGORIES[id] || (window.KOSTAA_FEED ? id || '' : '');
 }
+// The same page shows the places of a partner inside the partner's own site. Then the events come from
+// their list, and what needs a Kostaa account or a Kostaa event page is off.
+const FEED = window.KOSTAA_FEED || null;
 const LINK_DELTA = 0.005;
 const CITIES = [
   { name: 'София', find: 'sofia sofiq', latitude: 42.6977, longitude: 23.3219 },
@@ -45,10 +49,6 @@ const CITIES = [
 
 // Without WebGL, or when the map library is missing, the page shows city links instead of a blank screen.
 function showMapFallback() {
-  const boot = document.getElementById('boot');
-  if (boot) {
-    boot.hidden = true;
-  }
   const box = document.getElementById('map-fallback');
   if (box) {
     box.hidden = false;
@@ -66,7 +66,10 @@ function createMap(options) {
 
 const map = createMap({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/positron',
+  style: KostaaMapStyle.now(),
+  // Three times the pixels cost a phone a lot and look the same.
+  pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  fadeDuration: 120,
   center: [25.6345, 42.4258],
   zoom: 12.2,
   pitch: 0,
@@ -74,81 +77,11 @@ const map = createMap({
   maxPitch: 0,
   minZoom: 3,
   maxZoom: 19,
-  attributionControl: true,
+  attributionControl: { compact: true },
 });
-map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'bottom-left');
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 
-function softenGreyMap() {
-  const paint = (id, prop, value) => {
-    if (map.getLayer(id)) {
-      map.setPaintProperty(id, prop, value);
-    }
-  };
-  paint('background', 'background-color', 'rgb(222, 223, 220)');
-  paint('park', 'fill-color', 'rgb(176, 204, 168)');
-  paint('park', 'fill-opacity', 0.85);
-  paint('water', 'fill-color', 'rgb(176, 186, 190)');
-  paint('landuse_residential', 'fill-color', 'rgb(214, 214, 210)');
-  paint('landcover_wood', 'fill-color', 'rgb(186, 200, 178)');
-  paint('building', 'fill-color', 'rgb(208, 208, 204)');
-  paint('building', 'fill-outline-color', 'rgb(190, 190, 186)');
-  paint('road_area_pier', 'fill-color', 'rgb(222, 223, 220)');
-  paint('road_pier', 'line-color', 'rgb(222, 223, 220)');
-
-  if (!map.getLayer('landcover_grass')) {
-    map.addLayer({
-      id: 'landcover_grass',
-      type: 'fill',
-      source: 'openmaptiles',
-      'source-layer': 'landcover',
-      filter: ['==', ['get', 'class'], 'grass'],
-      paint: {
-        'fill-color': 'rgb(186, 206, 174)',
-        'fill-opacity': 0.55,
-      },
-    }, map.getLayer('building') ? 'building' : undefined);
-  }
-
-  const place = {
-    'icon-image': ['match', ['get', 'subclass'], ['florist', 'furniture'], ['get', 'subclass'], ['get', 'class']],
-    'text-anchor': 'top',
-    'text-field': ['coalesce', ['get', 'name'], ['get', 'name:latin'], ['get', 'name_en']],
-    'text-font': ['Noto Sans Regular'],
-    'text-max-width': 9,
-    'text-offset': [0, 0.6],
-    'text-size': 12,
-    'icon-size': 0.85,
-  };
-  const placePaint = {
-    'text-color': '#4a4a46',
-    'text-halo-color': '#f4f4f0',
-    'text-halo-width': 1.2,
-  };
-  [
-    ['poi_r1', 14, 1, 7],
-    ['poi_r7', 15, 7, 20],
-    ['poi_r20', 16, 20, 100],
-  ].forEach(([id, zoom, from, to]) => {
-    if (map.getLayer(id)) {
-      return;
-    }
-    map.addLayer({
-      id,
-      type: 'symbol',
-      source: 'openmaptiles',
-      'source-layer': 'poi',
-      minzoom: zoom,
-      filter: ['all',
-        ['match', ['geometry-type'], ['MultiPoint', 'Point'], true, false],
-        ['>=', ['get', 'rank'], from],
-        ['<', ['get', 'rank'], to],
-      ],
-      layout: place,
-      paint: placePaint,
-    });
-  });
-}
-map.on('style.load', softenGreyMap);
+KostaaMapStyle.watch(map);
 // Without its style the map draws no frames, so an animated move would never happen. It jumps instead.
 let styleReady = false;
 map.once('style.load', () => {
@@ -180,7 +113,6 @@ map.on('pitchstart', (event) => {
 });
 
 const panel = document.getElementById('panel');
-const nearbyEl = document.getElementById('nearby');
 const banner = document.getElementById('banner');
 const empty = document.getElementById('empty');
 const replyText = document.getElementById('reply-text');
@@ -197,22 +129,18 @@ let venueMarkers = [];
 let selectedVenue = null;
 let venueRequest = 0;
 const pageParams = new URLSearchParams(window.location.search);
-let period = pageParams.get('period') === 'today' ? 'today' : '';
-let desktopAhead = '10';
-let listCity = '';
-let phoneAhead = '10';
-const askedAhead = pageParams.get('ahead');
-if (askedAhead === '4' || askedAhead === '10' || askedAhead === 'all') {
-  phoneAhead = askedAhead;
-  desktopAhead = askedAhead;
+// Which days are shown. Every count and every list goes by this one choice.
+const DAYS = ['today', 'tomorrow', '4', 'weekend', '10', 'all'];
+let when = 'all';
+if (pageParams.get('period') === 'today') {
+  when = 'today';
+} else if (DAYS.includes(pageParams.get('ahead'))) {
+  when = pageParams.get('ahead');
 }
 let replies = [];
 let replyError = '';
-let listCenter = null;
 let requestId = 0;
 let pinsLoaded = false;
-let nearbyRows = [];
-let listCategory = '';
 let loadTimer = 0;
 let picking = false;
 let relocating = false;
@@ -294,29 +222,33 @@ function sofiaDayRange(now = new Date()) {
   return { start, end: end - 1 };
 }
 
-function occursToday(pin) {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// A long event belongs to each of its days.
+function occursBetween(pin, from, to) {
   const startAt = Date.parse(pin.starts_at || pin.created_at);
   const endAt = Date.parse(pin.expires_at);
-  if (!Number.isFinite(startAt) || !Number.isFinite(endAt)) {
-    return false;
+  return Number.isFinite(startAt) && Number.isFinite(endAt) && startAt <= to && endAt > from;
+}
+
+// The day range of a choice, in Sofia. A range that is not a whole day starts now.
+function rangeOf(choice, now = Date.now()) {
+  if (choice === 'today' || choice === 'tomorrow') {
+    const day = sofiaDayRange(new Date(now + (choice === 'tomorrow' ? DAY_MS : 0)));
+    return [day.start, day.end];
   }
-  const day = sofiaDayRange();
-  return startAt <= day.end && endAt > day.start;
+  if (choice === 'weekend') {
+    const weekday = new Date(`${sofiaDayKey(new Date(now))}T12:00:00Z`).getUTCDay();
+    const toSaturday = weekday === 0 ? 0 : 6 - weekday;
+    const first = sofiaDayRange(new Date(now + toSaturday * DAY_MS));
+    const last = weekday === 0 ? first : sofiaDayRange(new Date(now + (toSaturday + 1) * DAY_MS));
+    return [first.start, last.end];
+  }
+  return [now, now + Number(choice) * DAY_MS];
 }
 
 function desktopMap() {
   return window.matchMedia('(min-width: 801px)').matches;
-}
-
-function startsWithinDays(pin, days, now = Date.now()) {
-  if (!pin.starts_at) {
-    return true;
-  }
-  const start = Date.parse(pin.starts_at);
-  if (!Number.isFinite(start) || start <= now) {
-    return true;
-  }
-  return start <= now + days * 24 * 60 * 60 * 1000;
 }
 
 const CITY_RADIUS_KM = 18;
@@ -350,36 +282,12 @@ function cityNameFor(pin) {
   return best;
 }
 
-function matchesDesktopFilters(pin) {
-  if (!desktopMap()) {
-    return true;
-  }
-  if (listCategory && pin.category !== listCategory) {
-    return false;
-  }
-  if (listCity && cityNameFor(pin) !== listCity) {
-    return false;
-  }
-  return true;
-}
-
 function pinInWindow(pin, now = Date.now()) {
-  if (selected && pin.id === selected.id) {
+  if ((selected && pin.id === selected.id) || when === 'all') {
     return true;
   }
-  if (desktopMap()) {
-    if (!matchesDesktopFilters(pin)) {
-      return false;
-    }
-    if (period === 'today') {
-      return occursToday(pin);
-    }
-    return desktopAhead === 'all' || startsWithinDays(pin, Number(desktopAhead), now);
-  }
-  if (period === 'today') {
-    return occursToday(pin);
-  }
-  return phoneAhead === 'all' || startsWithinDays(pin, Number(phoneAhead), now);
+  const [from, to] = rangeOf(when, now);
+  return occursBetween(pin, from, to);
 }
 
 function shownPins() {
@@ -390,49 +298,6 @@ function shownPins() {
 function cityBySlug(slug) {
   const table = window.KOSTAA_CITY_SLUGS || {};
   return CITIES.find((city) => table[city.name] === slug) || null;
-}
-
-function placeFilterTools() {
-  const tools = document.getElementById('nearby-tools');
-  if (!tools) {
-    return;
-  }
-  if (desktopMap()) {
-    document.getElementById('filter-mount').append(tools);
-    return;
-  }
-  const status = document.getElementById('nearby-status');
-  status.parentElement.insertBefore(tools, status);
-}
-
-function setPinsOpen(open) {
-  placeFilterTools();
-  nearbyEl.hidden = !open;
-  const filters = document.getElementById('map-filters');
-  const split = open && desktopMap();
-  filters.hidden = !split;
-  nearbyEl.classList.toggle('split', split);
-}
-
-window.matchMedia('(min-width: 801px)').addEventListener('change', () => {
-  placeFilterTools();
-  if (!nearbyEl.hidden) {
-    setPinsOpen(true);
-  } else {
-    document.getElementById('map-filters').hidden = true;
-    nearbyEl.classList.remove('split');
-  }
-  drawMarkers();
-  loadVenues();
-  renderNearby();
-});
-
-function paintPhoneAhead() {
-  document.querySelectorAll('#phone-time button').forEach((button) => {
-    const on = period !== 'today' && button.dataset.ahead === phoneAhead;
-    button.classList.toggle('on', on);
-    button.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
 }
 
 // A lost connection arrives as an English browser message. People get the Bulgarian one.
@@ -798,7 +663,7 @@ function openMarker(node) {
   focusPin(node.pins[0]);
 }
 
-const cards = KostaaCards.create(map, { onPress: openMarker });
+const cards = KostaaCards.create(map, { onPress: openMarker, nouns: FEED ? ['място', 'места'] : undefined });
 
 function drawMarkers() {
   cards.setPins(shownPins());
@@ -843,7 +708,79 @@ function onEarth(box) {
 const EVERYWHERE = new URLSearchParams({ north: '90', south: '-90', east: '180', west: '-180', short: '1' });
 let lastAnswer = '';
 
+// One row of a partner's list, in the shape of a pin.
+function feedPin(item, index) {
+  const start = Date.parse(item.starts_at || '');
+  const end = Date.parse(item.ends_at || '');
+  const last = Number.isFinite(end) ? end : (Number.isFinite(start) ? start + 3 * 60 * 60 * 1000 : Date.now() + 365 * DAY_MS);
+  return {
+    id: index + 1,
+    message: item.title,
+    description: item.summary || '',
+    latitude: Number(item.latitude),
+    longitude: Number(item.longitude),
+    image_url: item.image || null,
+    thumb_url: item.image || null,
+    category: item.category || '',
+    kind: 'upcoming',
+    starts_at: Number.isFinite(start) ? new Date(start).toISOString() : null,
+    expires_at: new Date(last).toISOString(),
+    created_at: new Date(0).toISOString(),
+    imported: true,
+    price: item.price || '',
+    action: item.call_to_action || null,
+  };
+}
+
+let feedPlaced = false;
+
+// The first view is the city where the partner has the most, or everything when no city is near.
+function placeFeed() {
+  if (feedPlaced || !pins.length) {
+    return;
+  }
+  feedPlaced = true;
+  if (cityBySlug(pageParams.get('city') || '')) {
+    return;
+  }
+  const [name] = [...countCities()].sort((a, b) => b[1] - a[1])[0] || [];
+  const city = CITIES.find((item) => item.name === name);
+  if (city) {
+    showCity(city.latitude, city.longitude, { span: desktopMap() ? 0.09 : 0.05 });
+    return;
+  }
+  const lats = pins.map((pin) => pin.latitude);
+  const lngs = pins.map((pin) => pin.longitude);
+  frameMap(Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats), 0, 60);
+}
+
+async function loadFeed() {
+  try {
+    const response = await fetch(FEED.items, { headers: { Accept: 'application/json' } });
+    if (!response.ok) {
+      throw new Error(await readError(response));
+    }
+    pins = ((await response.json()).items || []).map(feedPin)
+      .filter((pin) => Date.parse(pin.expires_at) > Date.now());
+    banner.hidden = true;
+    pinsLoaded = true;
+    // Days mean something only when the partner sends dates.
+    document.getElementById('days').hidden = !pins.some((pin) => pin.starts_at);
+    placeFeed();
+    drawMarkers();
+    paintEmpty();
+    refreshCityCounts();
+  } catch (error) {
+    banner.textContent = errorText(error, 'Картата не успя да зареди местата. Опитай пак.');
+    banner.hidden = false;
+  }
+}
+
 async function loadPins() {
+  if (FEED) {
+    await loadFeed();
+    return;
+  }
   const id = ++requestId;
   try {
     const response = await fetch(`/api/pins?${EVERYWHERE}`, { headers: headers() });
@@ -884,7 +821,7 @@ async function loadPins() {
     }
     drawMarkers();
     paintEmpty();
-    renderNearby();
+    refreshCityCounts();
     scheduleTour();
   } catch {
     if (id === requestId) {
@@ -1124,7 +1061,6 @@ async function openVenue(venue) {
     closePanel();
   }
   selectedVenue = venue;
-  setPinsOpen(false);
   const copyStatus = document.getElementById('venue-copy-status');
   if (copyStatus) {
     copyStatus.hidden = true;
@@ -1249,6 +1185,18 @@ function renderPanel() {
   const when = document.getElementById('panel-time');
   when.textContent = fullWhen(selected);
   document.getElementById('panel-soon').textContent = upcomingLabel(selected);
+  if (FEED) {
+    document.getElementById('panel-when').hidden = !selected.starts_at;
+    const price = document.getElementById('panel-price');
+    price.hidden = !selected.price;
+    price.textContent = selected.price;
+    const action = document.getElementById('panel-action');
+    action.hidden = !selected.action;
+    if (selected.action) {
+      action.textContent = selected.action.label;
+      action.href = selected.action.url;
+    }
+  }
   document.getElementById('panel-when').classList.toggle('is-hot', timeHot(selected));
   document.getElementById('panel-city').textContent = cityNameFor(selected) || 'На картата';
   document.getElementById('panel-route').href = `https://www.google.com/maps/dir/?api=1&destination=${Number(selected.latitude)},${Number(selected.longitude)}`;
@@ -1298,7 +1246,7 @@ function renderPanel() {
   }
   document.getElementById('panel-sent').hidden = imported || selected.mine || !selected.replied;
   document.getElementById('reply-form').hidden = imported || selected.mine || selected.replied;
-  document.getElementById('report').hidden = selected.mine || selected.reported;
+  document.getElementById('report').hidden = Boolean(FEED) || selected.mine || selected.reported;
   document.getElementById('reported').hidden = selected.mine || !selected.reported;
   if (reportTarget && reportTarget.id === selected.id && (selected.mine || selected.reported)) {
     closeReport();
@@ -1335,6 +1283,9 @@ function replaceMapUrl(mutate) {
 }
 
 function showPinInUrl(pin) {
+  if (FEED) {
+    return;
+  }
   replaceMapUrl((params) => {
     params.set('pin', String(pin.id));
     params.delete('venue');
@@ -1378,7 +1329,7 @@ async function openPin(pin) {
   closeVenue();
   closeRelocate();
   // The back button of the phone closes the event instead of leaving the map.
-  if (!desktopMap() && !panelInHistory && placed) {
+  if (!FEED && !desktopMap() && !panelInHistory && placed) {
     history.pushState({ kostaa: 'pin' }, '', window.location.href);
     panelInHistory = true;
   }
@@ -1391,11 +1342,10 @@ async function openPin(pin) {
   document.getElementById('reply-count').textContent = '0/200';
   document.getElementById('reply-form-error').hidden = true;
   document.getElementById('copy-status').hidden = true;
-  setPinsOpen(false);
   if (!browseEl.hidden) {
     hideBrowse();
   }
-  document.getElementById('cities-modal').hidden = true;
+  closeCities();
   panelSheet.show('half');
   const scroller = panel.querySelector('.pin-scroll');
   if (scroller) {
@@ -1471,6 +1421,9 @@ function dropPinFromMap(id) {
 }
 
 function pinUrl(pin) {
+  if (FEED) {
+    return pin.action ? pin.action.url : window.location.href;
+  }
   const url = new URL('/map', window.location.origin);
   url.searchParams.set('pin', String(pin.id));
   return url.toString();
@@ -1594,7 +1547,6 @@ document.getElementById('reply-form').addEventListener('submit', async (event) =
 function markPin(id, patch) {
   const change = (pin) => (pin.id === id ? { ...pin, ...patch } : pin);
   pins = pins.map(change);
-  nearbyRows = nearbyRows.map(change);
   searchHits = searchHits.map(change);
   if (selected && selected.id === id) {
     selected = { ...selected, ...patch };
@@ -1652,14 +1604,11 @@ async function reportPin(pin, reason) {
     const body = await response.json();
     showReportNotice(body.deleted ? 'Докладът е изпратен. Пинът е махнат.' : 'Докладът е изпратен.');
     if (body.deleted) {
-      nearbyRows = nearbyRows.filter((row) => row.id !== pin.id);
       dropPinFromMap(pin.id);
-      renderNearbyList();
       return;
     }
     markPin(pin.id, { reported: true });
     renderPanel();
-    renderNearbyList();
   } catch (err) {
     window.alert(errorText(err, 'Пинът не можа да бъде докладван.'));
   }
@@ -1694,7 +1643,6 @@ document.getElementById('remove').addEventListener('click', async () => {
     if (!response.ok) {
       throw new Error(await readError(response));
     }
-    nearbyRows = nearbyRows.filter((row) => row.id !== id);
     searchHits = searchHits.filter((row) => row.id !== id);
     dropPinFromMap(id);
   } catch (err) {
@@ -1702,323 +1650,64 @@ document.getElementById('remove').addEventListener('click', async () => {
   }
 });
 
-// The list is cut from the pins that are already here.
-function loadNearby(kilometers) {
-  if (!listCenter) {
-    return;
-  }
-  nearbyRows = pins
-    .map((pin) => ({ ...pin, km: kmBetween(listCenter.lat, listCenter.lng, pin.latitude, pin.longitude) }))
-    .filter((pin) => pin.km <= kilometers + 0.05)
-    .sort((a, b) => a.km - b.km);
-  renderNearbyList();
-}
-
-function renderNearby() {
-  if (!nearbyEl.hidden) {
-    loadNearby(Number(document.getElementById('radius').value));
-  }
-}
-
-let listMenuPin = null;
-
-function closeListMenu() {
-  document.getElementById('list-menu').hidden = true;
-  listMenuPin = null;
-}
-
-function toggleListMenu(anchor, pin) {
-  const menu = document.getElementById('list-menu');
-  if (listMenuPin && listMenuPin.id === pin.id && !menu.hidden) {
-    closeListMenu();
-    return;
-  }
-  listMenuPin = pin;
-  const canReport = !pin.mine;
-  menu.querySelector('[data-act="report"]').hidden = !canReport || Boolean(pin.reported);
-  menu.querySelector('[data-act="reported"]').hidden = !canReport || !pin.reported;
-  menu.hidden = false;
-  const rect = anchor.getBoundingClientRect();
-  const height = menu.offsetHeight;
-  const top = rect.bottom + 6 + height > window.innerHeight - 8
-    ? Math.max(8, rect.top - height - 6)
-    : rect.bottom + 6;
-  menu.style.top = `${top}px`;
-  menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
-}
-
-function renderNearbyList() {
-  closeListMenu();
-  const status = document.getElementById('nearby-status');
-  const list = document.getElementById('nearby-list');
-  const kilometers = Number(document.getElementById('radius').value);
-  const now = Date.now();
-  const rows = nearbyRows.filter((pin) => (
-    (!listCategory || pin.category === listCategory)
-    && pinInWindow(pin, now)
-  ));
-  list.replaceChildren();
-  rows.forEach((pin) => {
-      const item = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'pin-open';
-      if (safeUrl(pin.image_url)) {
-        const image = document.createElement('img');
-        image.src = pin.thumb_url || pin.image_url;
-        image.alt = '';
-        image.loading = 'lazy';
-        button.append(image);
-      }
-      const copy = document.createElement('span');
-      const message = document.createElement('strong');
-      message.textContent = pin.message;
-      copy.append(message);
-      const label = categoryLabel(pin.category);
-      if (label) {
-        const kind = document.createElement('span');
-        kind.className = 'pin-category';
-        kind.textContent = label;
-        copy.append(kind);
-      }
-      const meta = document.createElement('small');
-      const whenText = bubbleWhen(pin);
-      meta.append(`${formatDistance(pin.km)} · `);
-      if (whenText) {
-        const time = document.createElement('span');
-        time.textContent = whenText;
-        if (timeHot(pin)) {
-          time.className = 'soon';
-        }
-        meta.append(time);
-      } else {
-        meta.append(timeLeft(pin.expires_at));
-      }
-      copy.append(meta);
-      button.append(copy);
-      button.addEventListener('click', () => {
-        closeListMenu();
-        setPinsOpen(false);
-        showFoundPin(pin);
-      });
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'more-dots';
-      more.textContent = '⋯';
-      more.setAttribute('aria-label', 'Още');
-      more.addEventListener('click', (event) => {
-        event.stopPropagation();
-        toggleListMenu(more, pin);
-      });
-      item.append(button, more);
-      list.append(item);
-    });
-  if (!rows.length && period === 'today') {
-    status.textContent = 'Няма събития за днес.';
-  } else if (!nearbyRows.length) {
-    status.textContent = `Няма нищо в радиус от ${kilometers} км.`;
-  } else if (!rows.length) {
-    status.textContent = 'Няма нищо в тази категория.';
-  } else {
-    status.textContent = '';
-  }
-}
-
-document.getElementById('list-menu').addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  const pin = listMenuPin;
-  if (!button || !pin) {
-    return;
-  }
-  if (button.dataset.act === 'copy') {
-    button.dataset.label = button.dataset.label || 'Копирай адреса';
-    copyPinLink(pin, button);
-    return;
-  }
-  closeListMenu();
-  if (button.dataset.act === 'share') {
-    sharePin(pin);
-  } else if (button.dataset.act === 'report') {
-    openReport(pin);
-  }
-});
-
-document.getElementById('nearby-list').addEventListener('scroll', closeListMenu);
-
-document.addEventListener('click', (event) => {
-  const menu = document.getElementById('list-menu');
-  if (menu.hidden || menu.contains(event.target) || event.target.closest('.more-dots')) {
-    return;
-  }
-  closeListMenu();
-});
-
-document.getElementById('category-filters').addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  if (!button || !document.getElementById('category-filters').contains(button)) {
-    return;
-  }
-  listCategory = button.dataset.category || '';
-  document.querySelectorAll('#category-filters button').forEach((item) => {
-    item.classList.toggle('on', item === button);
+function chooseDays(choice) {
+  when = choice;
+  replaceMapUrl((params) => {
+    params.delete('period');
+    if (choice === 'all') {
+      params.delete('ahead');
+    } else {
+      params.set('ahead', choice);
+    }
   });
-  if (desktopMap()) {
-    drawMarkers();
-  }
-  renderNearbyList();
-});
-
-function reloadForWindow() {
+  paintDays();
   drawMarkers();
   paintEmpty();
-  renderNearby();
+  refreshCityCounts();
 }
 
-function paintDesktopTime() {
-  document.querySelectorAll('#desktop-time button').forEach((button) => {
-    const on = period !== 'today' && button.dataset.ahead === String(desktopAhead);
+function paintDays() {
+  document.querySelectorAll('#days button').forEach((button) => {
+    const on = button.dataset.when === when;
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 }
 
-document.getElementById('desktop-time').addEventListener('click', (event) => {
+document.getElementById('days').addEventListener('click', (event) => {
   const button = event.target.closest('button');
-  if (!button || !document.getElementById('desktop-time').contains(button)) {
-    return;
+  if (button) {
+    chooseDays(button.dataset.when);
+    button.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }
-  period = '';
-  desktopAhead = button.dataset.ahead;
-  const url = new URL(window.location.href);
-  url.searchParams.delete('period');
-  if (desktopAhead === '10') {
-    url.searchParams.delete('ahead');
-  } else {
-    url.searchParams.set('ahead', desktopAhead);
-  }
-  history.replaceState(null, '', url);
-  paintDesktopTime();
-  reloadForWindow();
-});
-
-function paintCityFilter() {
-  document.querySelectorAll('#city-filters button').forEach((button) => {
-    button.classList.toggle('on', (button.dataset.city || '') === listCity);
-  });
-}
-
-// A city chosen in the filters must not keep hiding pins after the map goes somewhere else.
-function clearCityFilter() {
-  if (listCity) {
-    listCity = '';
-    paintCityFilter();
-  }
-}
-
-function renderCityFilters() {
-  const root = document.getElementById('city-filters');
-  const all = root.querySelector('[data-city=""]');
-  const buttons = CITIES.map((city) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.city = city.name;
-    button.textContent = city.name;
-    return button;
-  });
-  root.replaceChildren(all, ...buttons);
-  paintCityFilter();
-}
-
-document.getElementById('city-filters').addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  if (!button || !document.getElementById('city-filters').contains(button)) {
-    return;
-  }
-  listCity = button.dataset.city || '';
-  paintCityFilter();
-  drawMarkers();
-  const city = CITIES.find((item) => item.name === listCity);
-  // The list follows the chosen city. It used to stay around the place where it was opened.
-  listCenter = city ? { lat: city.latitude, lng: city.longitude } : map.getCenter();
-  loadNearby(Number(document.getElementById('radius').value));
-  if (!city) {
-    return;
-  }
-  viewTouched = true;
-  showCity(city.latitude, city.longitude);
-});
-
-document.getElementById('phone-time').addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  if (!button || !document.getElementById('phone-time').contains(button)) {
-    return;
-  }
-  period = '';
-  phoneAhead = button.dataset.ahead;
-  const url = new URL(window.location.href);
-  url.searchParams.delete('period');
-  if (phoneAhead === '10') {
-    url.searchParams.delete('ahead');
-  } else {
-    url.searchParams.set('ahead', phoneAhead);
-  }
-  history.replaceState(null, '', url);
-  paintPhoneAhead();
-  reloadForWindow();
 });
 
 function showList() {
-  document.getElementById('cities-modal').hidden = true;
+  closeCities();
   closePinSearch();
   if (selected) {
     closePanel();
   }
   closeGroup();
+  if (desktopMap()) {
+    toggleDesktopList();
+    return;
+  }
   browseSheet.show(browseSheet.rest() === 'half' ? 'full' : 'half');
 }
 
 function showMapOnly() {
-  document.getElementById('cities-modal').hidden = true;
+  closeCities();
   closePinSearch();
   if (selected) {
     closePanel();
   }
   closeGroup();
-  browseSheet.show('peek');
+  showBrowse('peek');
 }
 
-function openNearby() {
-  if (!desktopMap()) {
-    showList();
-    return;
-  }
-  listCenter = map.getCenter();
-  setAdminMenu(false);
-  closePanel();
-  closeUnassigned();
-  document.getElementById('cities-modal').hidden = true;
-  setPinsOpen(true);
-  loadNearby(Number(document.getElementById('radius').value));
-}
-
-document.getElementById('open-pins').addEventListener('click', openNearby);
-document.getElementById('open-list').addEventListener('click', openNearby);
-
-document.getElementById('nearby-close').addEventListener('click', () => {
-  setPinsOpen(false);
-});
-
-document.getElementById('filters-close').addEventListener('click', () => {
-  setPinsOpen(false);
-});
-
-document.getElementById('radius').addEventListener('input', (event) => {
-  document.getElementById('radius-label').innerHTML = `<b>${event.target.value} км</b>`;
-});
-
-document.getElementById('radius').addEventListener('change', (event) => {
-  loadNearby(Number(event.target.value));
-});
+document.getElementById('open-pins').addEventListener('click', showList);
+document.getElementById('open-list').addEventListener('click', showList);
 
 document.getElementById('locate').addEventListener('click', () => {
   if (!navigator.geolocation) {
@@ -2085,7 +1774,6 @@ document.addEventListener('keydown', (event) => {
       document.getElementById('composer-close').click();
       return;
     }
-    closeListMenu();
     setAdminMenu(false);
     if (browseGroup && !selected) {
       closeGroup();
@@ -2095,34 +1783,35 @@ document.addEventListener('keydown', (event) => {
       closeVenue();
     }
     closePanel();
-    setPinsOpen(false);
     closeUnassigned();
-    document.getElementById('cities-modal').hidden = true;
+    closeCities();
   }
 });
 
-const FEATURED = ['София', 'Пловдив', 'Варна', 'Бургас', 'Стара Загора'];
-let cityCounts = new Map();
-
-function paintCityButton(button, city) {
-  button.replaceChildren();
-  const name = document.createElement('span');
-  name.textContent = city.name;
-  button.append(name);
-  if (cityCounts.has(city.name)) {
-    const badge = document.createElement('span');
-    badge.className = 'city-count';
-    const count = cityCounts.get(city.name);
-    badge.textContent = desktopMap() ? `(${count})` : (count ? eventCount(count) : 'няма събития');
-    button.append(badge);
-  }
+// The number beside a city counts what the map shows for it now.
+function countCities() {
+  const counts = new Map();
+  shownPins().forEach((pin) => {
+    const name = cityNameFor(pin);
+    if (name) {
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  });
+  return counts;
 }
 
-function cityButton(city, className) {
+function cityButton(city, count) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = className;
-  paintCityButton(button, city);
+  button.className = 'city-choice';
+  const name = document.createElement('span');
+  name.textContent = city.name;
+  const badge = document.createElement('small');
+  badge.textContent = !pinsLoaded ? '' : (count ? eventCount(count) : 'няма');
+  button.append(name, badge);
+  if (city.name === currentCityName('')) {
+    button.classList.add('on');
+  }
   button.addEventListener('click', () => goToCity(city));
   return button;
 }
@@ -2130,75 +1819,58 @@ function cityButton(city, className) {
 function renderCityChoices() {
   const list = document.getElementById('city-list');
   const needle = document.getElementById('city-search').value.trim().toLowerCase();
-  const rows = CITIES.filter((city) => {
-    if (!needle) {
-      return true;
-    }
-    return city.name.toLowerCase().includes(needle) || (city.find || '').includes(needle);
-  });
+  const counts = countCities();
+  const rows = CITIES.filter((city) => (
+    !needle || city.name.toLowerCase().includes(needle) || (city.find || '').includes(needle)
+  ));
   // Cities where nothing happens go last.
-  const some = (city) => Number(cityCounts.get(city.name) !== 0);
-  list.replaceChildren(...rows.sort((a, b) => some(b) - some(a)).map((city) => cityButton(city, 'city-choice')));
+  const some = (city) => Number(counts.has(city.name));
+  list.replaceChildren(...rows.sort((a, b) => some(b) - some(a)).map((city) => cityButton(city, counts.get(city.name))));
   document.getElementById('city-empty').hidden = rows.length > 0;
 }
 
-const moreCities = document.getElementById('open-cities');
-const pillButtons = [];
-FEATURED.forEach((name) => {
-  const city = CITIES.find((item) => item.name === name);
-  const button = cityButton(city, 'city-pill');
-  pillButtons.push({ button, city });
-  moreCities.before(button);
-});
+function closeCities() {
+  document.getElementById('cities-modal').hidden = true;
+  document.getElementById('open-cities-mobile').setAttribute('aria-expanded', 'false');
+}
 
-function refreshCityButtons() {
-  pillButtons.forEach(({ button, city }) => paintCityButton(button, city));
+function refreshCityCounts() {
   if (!document.getElementById('cities-modal').hidden) {
     renderCityChoices();
   }
 }
 
-async function loadCityCounts() {
-  try {
-    const response = await fetch('/api/cities', { headers: headers() });
-    if (!response.ok) {
-      return;
-    }
-    const body = await response.json();
-    cityCounts = new Map((body.cities || []).map((city) => [city.name, Number(city.count) || 0]));
-    refreshCityButtons();
-  } catch {
-    // The city names still work without a number.
-  }
-}
-
 function openCities() {
+  const box = document.getElementById('cities-modal');
+  if (!box.hidden) {
+    closeCities();
+    return;
+  }
   setAdminMenu(false);
   closePanel();
-  setPinsOpen(false);
   closeUnassigned();
   document.getElementById('city-search').value = '';
   renderCityChoices();
-  document.getElementById('cities-modal').hidden = false;
+  box.hidden = false;
+  document.getElementById('open-cities-mobile').setAttribute('aria-expanded', 'true');
   // On a phone the keyboard would cover the list before it is seen.
   if (desktopMap()) {
     document.getElementById('city-search').focus();
   }
-  loadCityCounts();
 }
 
-loadCityCounts();
+// On a wide screen the cities hang under their button. A click anywhere else puts them away.
+document.addEventListener('pointerdown', (event) => {
+  if (desktopMap() && !event.target.closest('#cities-modal, #open-cities-mobile')) {
+    closeCities();
+  }
+});
 
-document.getElementById('open-cities').addEventListener('click', openCities);
 document.getElementById('open-cities-mobile').addEventListener('click', openCities);
 document.getElementById('open-cities-tab').addEventListener('click', openCities);
 document.getElementById('open-map-tab').addEventListener('click', showMapOnly);
 
 document.getElementById('city-search').addEventListener('input', renderCityChoices);
-
-document.getElementById('cities-close').addEventListener('click', () => {
-  document.getElementById('cities-modal').hidden = true;
-});
 
 const pinSearch = document.getElementById('pin-search');
 const pinQuery = document.getElementById('pin-query');
@@ -2356,6 +2028,9 @@ function paintCityName() {
 }
 
 function eventCount(count) {
+  if (FEED && !pins.some((pin) => pin.starts_at)) {
+    return `${count} ${count === 1 ? 'място' : 'места'}`;
+  }
   return `${count} ${count === 1 ? 'събитие' : 'събития'}`;
 }
 
@@ -2412,37 +2087,11 @@ function openSearchHint(hint) {
   viewTouched = true;
   forgetView();
   placed = true;
-  clearCityFilter();
-  const url = new URL(window.location.href);
-  if (hint.kind === 'today') {
-    period = 'today';
-    url.searchParams.set('period', 'today');
-    url.searchParams.delete('ahead');
-  } else if (hint.kind === 'soon') {
-    period = '';
-    url.searchParams.delete('period');
-    if (desktopMap()) {
-      desktopAhead = '4';
-      url.searchParams.set('ahead', '4');
-    } else {
-      phoneAhead = '4';
-      url.searchParams.set('ahead', '4');
-    }
-  } else if (period === 'today') {
-    const ahead = desktopMap() ? desktopAhead : phoneAhead;
-    period = '';
-    url.searchParams.delete('period');
-    if (ahead === '10') {
-      url.searchParams.delete('ahead');
-    } else {
-      url.searchParams.set('ahead', ahead);
-    }
+  const days = { today: 'today', tomorrow: 'tomorrow', soon: '4' }[hint.kind];
+  if (days) {
+    chooseDays(days);
   }
-  history.replaceState(null, '', url);
-  paintDesktopTime();
-  paintPhoneAhead();
   showCity(Number(hint.latitude), Number(hint.longitude), hint.kind === 'today' ? { span: 0.12 } : {});
-  reloadForWindow();
 }
 
 function renderSearchHits(settled, problem = '') {
@@ -2461,7 +2110,7 @@ function renderSearchHits(settled, problem = '') {
     }
     const empty = document.createElement('p');
     empty.className = 'pin-search-empty';
-    empty.textContent = problem || 'Няма такова събитие.';
+    empty.textContent = problem || (FEED ? 'Няма такова място.' : 'Няма такова събитие.');
     pinHits.append(empty);
     pinSearch.classList.add('has-rows');
     return;
@@ -2485,7 +2134,7 @@ function renderSearchHits(settled, problem = '') {
       button.append(about);
     }
     const where = cityNameFor(pin);
-    const when = bubbleWhen(pin);
+    const when = pin.price || bubbleWhen(pin);
     const meta = [where, when].filter(Boolean).join(' · ');
     if (meta) {
       const line = document.createElement('small');
@@ -2501,9 +2150,8 @@ function renderSearchHits(settled, problem = '') {
 
 function openPinSearch() {
   setAdminMenu(false);
-  setPinsOpen(false);
   closeUnassigned();
-  document.getElementById('cities-modal').hidden = true;
+  closeCities();
   pinSearch.hidden = false;
   pinQuery.focus();
 }
@@ -2514,8 +2162,7 @@ function closePinSearch() {
 
 function showFoundPin(pin) {
   closePinSearch();
-  document.getElementById('cities-modal').hidden = true;
-  setPinsOpen(false);
+  closeCities();
   closeUnassigned();
   pins = [pin, ...pins.filter((item) => item.id !== pin.id)];
   openPin(pin);
@@ -2528,6 +2175,16 @@ async function runPinSearch() {
   if (!query) {
     searchHits = [];
     searchHints = [];
+    renderSearchHits(true);
+    return;
+  }
+  if (FEED) {
+    const parts = query.toLowerCase().split(/\s+/).filter(Boolean).map((part) => [part, toCyrillic(part)]);
+    searchHints = [];
+    searchHits = pins.filter((pin) => {
+      const text = `${pin.message} ${pin.description} ${cityNameFor(pin)}`.toLowerCase();
+      return parts.every((forms) => forms.some((form) => text.includes(form)));
+    }).slice(0, 30);
     renderSearchHits(true);
     return;
   }
@@ -2607,14 +2264,14 @@ function tourTargets() {
   return [
     {
       id: 'cities',
-      title: 'Още градове',
-      text: 'Тук отваряш останалите градове и търсиш град по име.',
-      target: () => document.getElementById(desktop ? 'open-cities' : 'open-cities-mobile'),
+      title: 'Град и дни',
+      text: 'Тук сменяш града. До него избираш за кои дни да виждаш събития.',
+      target: () => document.getElementById('open-cities-mobile'),
     },
     {
       id: 'pins',
       title: 'Пинове',
-      text: 'Пинове показва събитията в града и филтрите за време, вид и място.',
+      text: 'Тук са събитията в града като списък, подредени по ден.',
       target: () => document.getElementById(desktop ? 'open-pins' : 'open-list'),
     },
     {
@@ -2820,7 +2477,7 @@ async function goTour(index) {
 }
 
 function startTour() {
-  if (tourStarted || tourSeen() || holdLink || !desktopMap()) {
+  if (FEED || tourStarted || tourSeen() || holdLink || !desktopMap()) {
     return;
   }
   if (!placed || map.isMoving()) {
@@ -2829,8 +2486,7 @@ function startTour() {
   }
   tourStarted = true;
   closePinSearch();
-  document.getElementById('cities-modal').hidden = true;
-  setPinsOpen(false);
+  closeCities();
   closeUnassigned();
   setAdminMenu(false);
   setTourBlocked(true);
@@ -2906,7 +2562,7 @@ if (phoneScreen && ios) {
 }
 */
 
-if ('serviceWorker' in navigator) {
+if (!FEED && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
@@ -3047,6 +2703,9 @@ async function locationAllowed() {
 }
 
 async function watchNearby() {
+  if (FEED) {
+    return;
+  }
   // In a hidden tab only a system notification can be seen, so without that permission nothing is checked.
   if (document.hidden && !('Notification' in window && Notification.permission === 'granted')) {
     return;
@@ -3074,27 +2733,16 @@ const desktopBoot = window.matchMedia('(min-width: 801px)').matches;
 let introPlayed = false;
 let introToken = 0;
 
-function hideBoot() {
-  const boot = document.getElementById('boot');
-  if (!boot || boot.hidden || boot.classList.contains('is-done')) {
-    return;
-  }
-  boot.classList.add('is-done');
-  window.setTimeout(() => {
-    boot.hidden = true;
-  }, 450);
-}
-
 function showCity(latitude, longitude, options = {}) {
   // A phone shows the middle of the city, where the events are, and not one stack for all of it.
-  const span = options.span || (desktopMap() ? 0.06 : 0.028);
+  const span = options.span || (desktopMap() ? 0.045 : 0.018);
   const frame = (size, duration) => frameMap(
     longitude - size / 2,
     latitude - size / 2,
     longitude + size / 2,
     latitude + size / 2,
     duration,
-    desktopMap() ? 0 : { top: 120, right: 8, bottom: 150, left: 8 },
+    desktopMap() ? 0 : { top: 72, right: 8, bottom: 150, left: 8 },
   );
   if (desktopBoot && !introPlayed) {
     introPlayed = true;
@@ -3104,7 +2752,6 @@ function showCity(latitude, longitude, options = {}) {
         return;
       }
       introToken += 1;
-      hideBoot();
       frame(span, 1100);
     };
     const arm = () => {
@@ -3117,7 +2764,6 @@ function showCity(latitude, longitude, options = {}) {
     return;
   }
   introToken += 1;
-  hideBoot();
   frame(span, 900);
 }
 
@@ -3239,17 +2885,14 @@ function rememberedCity() {
 
 function goToCity(city) {
   viewTouched = true;
-  if (listCity !== city.name) {
-    clearCityFilter();
-  }
   forgetView();
-  document.getElementById('cities-modal').hidden = true;
-  setPinsOpen(false);
+  closeCities();
   closePanel();
   closeVenue();
   closeUnassigned();
   closeGroup();
   showBrowse('peek');
+  browseCategory = '';
   try {
     localStorage.setItem(CITY_KEY, city.name);
   } catch {
@@ -3323,7 +2966,9 @@ function followCity() {
         if (!settled) {
           settled = true;
           resolve(point);
-          scanNear(point).catch(() => {});
+          if (!FEED) {
+            scanNear(point).catch(() => {});
+          }
         }
         const accuracy = Number(position.coords.accuracy);
         if (Number.isFinite(accuracy) && accuracy > 0 && accuracy <= 300) {
@@ -3349,7 +2994,7 @@ function linkedViewPadding() {
     return { top: 0, right: 0, bottom: 0, left: 0 };
   }
   const height = Math.max(map.getContainer().clientHeight, window.innerHeight, 1);
-  return { top: 104, right: 16, bottom: Math.round(height * 0.64) - 60, left: 16 };
+  return { top: 64, right: 16, bottom: Math.round(height * 0.64), left: 16 };
 }
 
 function placeLinkedPin(pin) {
@@ -3394,26 +3039,10 @@ async function openLinkedPin() {
     pins = [pin, ...pins.filter((item) => item.id !== pin.id)];
     openPin(pin);
     placeLinkedPin(pin);
-    hideBoot();
     return true;
   } catch {
     return false;
   }
-}
-
-function openTodayList(city) {
-  if (!desktopMap()) {
-    browseSheet.show('half');
-    return;
-  }
-  listCenter = { lat: city.latitude, lng: city.longitude };
-  const radius = document.getElementById('radius');
-  radius.value = '18';
-  document.getElementById('radius-label').innerHTML = '<b>18 км</b>';
-  closePanel();
-  document.getElementById('cities-modal').hidden = true;
-  setPinsOpen(true);
-  loadNearby(18);
 }
 
 async function openLinkedVenue() {
@@ -3440,7 +3069,6 @@ async function openLinkedVenue() {
     venues = [venue, ...venues.filter((item) => item.id !== venue.id)];
     openVenue(venue);
     placeLinkedPin(venue);
-    hideBoot();
     return true;
   } catch {
     return false;
@@ -3448,8 +3076,7 @@ async function openLinkedVenue() {
 }
 
 async function openOnCity() {
-  paintPhoneAhead();
-  paintDesktopTime();
+  paintDays();
   if (holdLink) {
     const openedPin = await openLinkedPin();
     if (openedPin) {
@@ -3465,11 +3092,16 @@ async function openOnCity() {
   const linked = cityBySlug(pageParams.get('city') || '');
   if (linked) {
     viewTouched = true;
-    showCity(linked.latitude, linked.longitude, period === 'today' ? { span: 0.32 } : {});
-    if (period === 'today') {
-      openTodayList(linked);
+    showCity(linked.latitude, linked.longitude);
+    if (when === 'today') {
+      showList();
     }
     openAskedView();
+    return;
+  }
+
+  if (FEED) {
+    // The list decides where the map opens, as soon as it is here.
     return;
   }
 
@@ -3482,7 +3114,7 @@ async function openOnCity() {
 function openAskedView() {
   const view = pageParams.get('view');
   if (view === 'list') {
-    openNearby();
+    showList();
   } else if (view === 'search') {
     openPinSearch();
   } else if (view === 'cities') {
@@ -3492,7 +3124,7 @@ function openAskedView() {
 
 setInterval(() => {
   // A hidden tab keeps its pins and refreshes when it is opened again.
-  if (document.hidden) {
+  if (document.hidden || FEED) {
     return;
   }
   loadPins();
@@ -3506,13 +3138,10 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 setInterval(watchNearby, 20000);
-placeFilterTools();
-renderCityFilters();
 showBrowse('peek');
 loadPins();
 openOnCity();
 // A slow map background must not keep a visitor in front of the logo.
-window.setTimeout(hideBoot, 2500);
 watchNearby();
 
 function csrfToken() {
@@ -3548,12 +3177,10 @@ if (deletePinButton) {
       if (!response.ok) {
         throw new Error(await readError(response));
       }
-      nearbyRows = nearbyRows.filter((row) => row.id !== id);
       searchHits = searchHits.filter((pin) => pin.id !== id);
       if (pinSearch && !pinSearch.hidden) {
         renderSearchHits(true);
       }
-      renderNearbyList();
       dropPinFromMap(id);
     } catch (err) {
       window.alert(err.message || 'Пинът не можа да бъде изтрит.');
@@ -3879,7 +3506,6 @@ if (composer && openComposer) {
 
   openComposer.addEventListener('click', () => {
     leavePin();
-    setPinsOpen(false);
     const cities = document.getElementById('cities-modal');
     if (cities) {
       cities.hidden = true;
@@ -4086,8 +3712,7 @@ if (unassignedEl && openUnassigned) {
 
   openUnassigned.addEventListener('click', () => {
     leavePin();
-    setPinsOpen(false);
-    document.getElementById('cities-modal').hidden = true;
+    closeCities();
     if (composer) {
       composer.hidden = true;
       stopPicking();

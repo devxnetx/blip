@@ -26,7 +26,7 @@ class DayClient
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'text/html',
             ])->connectTimeout(10)->timeout(25)->get($url);
         } catch (ConnectionException) {

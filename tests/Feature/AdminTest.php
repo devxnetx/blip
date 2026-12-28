@@ -156,7 +156,7 @@ class AdminTest extends TestCase
             ->assertSee('Продължителност')
             ->assertSee('id="open-composer"', false)
             ->assertSee('class="map-top"', false)
-            ->assertSee('id="city-bar"', false)
+            ->assertSee('id="days"', false)
             ->assertSee('id="admin-cog"', false)
             ->assertSee('Устройства')
             ->assertSee('API ключове')

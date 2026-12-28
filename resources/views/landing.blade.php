@@ -6,19 +6,15 @@
     @include('partials.social')
     @include('partials.icons')
     @include('partials.umami')
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    @include('partials.theme')
+    <script type="application/ld+json">{!! json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            ['@type' => 'WebSite', 'name' => 'Kostaa', 'url' => url('/').'/', 'inLanguage' => 'bg'],
+            ['@type' => 'Organization', 'name' => 'Kostaa', 'url' => url('/').'/', 'logo' => asset('brand/app-icon-512.png')],
+        ],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     <style>
-        :root {
-            --paper: #e7e4de;
-            --ink: #1c1b19;
-            --muted: #5e5a54;
-            --line: #cfcabe;
-            --card: #f6f4ef;
-            --pin: #c2410c;
-        }
-
         * { box-sizing: border-box; }
 
         html, body { height: 100%; }
@@ -29,21 +25,24 @@
             font-family: "Sofia Sans", sans-serif;
             font-size: 17px;
             line-height: 1.5;
-            background: #d4d1cb;
+            background: #242528;
         }
 
+        /* The map behind the page: streets, blocks, a park and a river, in the colours of the real map. */
         .map-bg {
+            --land: #242528; --street: #3b3d43; --thin: #2e3034; --name: #a5a7b0;
             position: fixed;
             inset: 0;
             z-index: 0;
             background:
-                linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0)),
-                repeating-linear-gradient(90deg, transparent, transparent 46px, rgba(28,27,25,0.06) 47px),
-                repeating-linear-gradient(0deg, transparent, transparent 46px, rgba(28,27,25,0.06) 47px),
-                #d4d1cb;
+                repeating-linear-gradient(90deg, transparent 0 92px, var(--thin) 92px 97px),
+                repeating-linear-gradient(0deg, transparent 0 74px, var(--thin) 74px 79px),
+                var(--land);
         }
 
-        .street { position: absolute; background: rgba(255, 255, 255, 0.55); }
+        html[data-theme="light"] .map-bg { --land: #eceef0; --street: #ffffff; --thin: #f8f8f9; --name: #64676f; }
+
+        .street { position: absolute; background: var(--street); }
         .street.h { left: 0; right: 0; height: 22px; }
         .street.v { top: 0; bottom: 0; width: 22px; }
         .h1 { top: 28%; }
@@ -53,10 +52,9 @@
 
         .street span {
             position: absolute;
-            color: #6a655e;
+            color: var(--name);
             font-size: 11px;
             font-weight: 600;
-            letter-spacing: 0.04em;
             line-height: 1;
             white-space: nowrap;
         }
@@ -131,36 +129,24 @@
             height: 72px;
             border: 3px solid #fff;
             border-radius: 15px;
-            background: #e2ddd4;
-            box-shadow: 0 5px 12px rgba(28, 27, 25, 0.24);
+            background: var(--fill);
+            box-shadow: var(--shadow);
             transform: rotate(var(--tilt, 0deg));
             pointer-events: auto;
         }
 
         .photo-pin img { display: block; width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
 
-        .photo-pin::after {
-            content: "";
-            position: absolute;
-            left: 50%;
-            bottom: -13px;
-            width: 9px;
-            height: 9px;
-            margin-left: -7px;
-            border: 2px solid #fff;
-            border-radius: 50%;
-            background: var(--pin);
-        }
-
         .bubble {
             position: relative;
             display: flex;
             align-items: flex-start;
             gap: 8px;
-            background: var(--ink);
-            color: #f6f4ef;
+            background: var(--card);
+            color: var(--ink);
             border-radius: 14px;
             padding: 4px;
+            box-shadow: inset 0 0 0 1px var(--edge), var(--shadow);
         }
 
         .bubble img {
@@ -170,7 +156,7 @@
             border-radius: 10px;
             object-fit: cover;
             display: block;
-            background: #8a847a;
+            background: var(--fill);
         }
 
         .bubble .meta { min-width: 0; }
@@ -191,7 +177,7 @@
         .bubble em {
             display: block;
             margin-top: 2px;
-            color: #b7b2a8;
+            color: var(--muted);
             font-size: 12px;
             font-style: normal;
         }
@@ -214,7 +200,7 @@
             padding: 22px 22px 20px;
             border-radius: 18px;
             background: var(--card);
-            box-shadow: 0 18px 50px rgba(28, 27, 25, 0.22);
+            box-shadow: var(--shadow);
             pointer-events: auto;
         }
 
@@ -261,8 +247,8 @@
             padding: 0 12px 0 10px;
             border: 1px solid #555;
             border-radius: 8px;
-            background: #000;
-            color: #fff;
+            background: var(--fill);
+            color: var(--ink);
             text-decoration: none;
             text-align: left;
         }
@@ -332,8 +318,8 @@
         }
 
         .view-map {
-            background: var(--pin);
-            color: #fff;
+            background: var(--solid);
+            color: var(--on-solid);
         }
 
         .legal-links {
@@ -354,63 +340,6 @@
             .legal-links { margin-top: 4px; }
             .legal-links a { padding: 8px 0; }
         }
-
-        #boot {
-            position: fixed;
-            inset: 0;
-            z-index: 20;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #fff;
-            transition: opacity 0.45s ease;
-        }
-
-        #boot[hidden] { display: none !important; }
-        #boot.is-done { opacity: 0; }
-
-        .boot-pin {
-            position: relative;
-            z-index: 1;
-            width: 64px;
-            height: 64px;
-            margin: 0 auto;
-            border-radius: 32px;
-            background: var(--pin);
-        }
-
-        .boot-pin span {
-            position: absolute;
-            left: 20px;
-            top: 20px;
-            width: 24px;
-            height: 24px;
-            border-radius: 12px;
-            background: #fff;
-        }
-
-        .boot-pin::after {
-            content: "";
-            position: absolute;
-            left: 20px;
-            bottom: -16px;
-            width: 24px;
-            height: 24px;
-            background: var(--pin);
-            transform: rotate(45deg);
-            z-index: -1;
-        }
-
-        .boot-word {
-            margin-top: 28px;
-            color: var(--ink);
-            font-size: 56px;
-            font-weight: 700;
-            letter-spacing: -0.04em;
-            text-align: center;
-        }
-
-        .boot-word i { color: var(--pin); font-style: normal; }
 
         @media (max-width: 700px) {
             body { overflow-x: hidden; }
@@ -435,7 +364,6 @@
                 top: var(--rest, 12%);
             }
             .rain.on .lane { animation: none; transform: translate3d(-50%, 0, 0); }
-            #boot { transition: none; }
         }
     </style>
 </head>
@@ -466,7 +394,7 @@
     <main class="center">
         <div class="hero-pin">
             <h1>Остави бележка там, където стоиш.</h1>
-            <p class="lede">„Пин тук“ ползва местоположението ти. Пишеш кратко съобщение, слагаш снимка ако искаш и избираш колко да стои. Бележката седи над пина на сива карта.</p>
+            <p class="lede">Пишеш кратко съобщение, слагаш снимка, ако искаш, и избираш колко да стои. А на картата виждаш и какво се случва в града: концерти, театър, спорт.</p>
             @if ($appStoreUrl || $playStoreUrl)
             <div class="stores">
                 @if ($appStoreUrl)
@@ -485,7 +413,7 @@
             @endif
             <div class="hero-actions">
                 <a class="discord-link" href="{{ \App\Support\SiteLinks::DISCORD }}" target="_blank" rel="noopener noreferrer" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.27 5.33A17.4 17.4 0 0 0 15 4a.1.1 0 0 0-.1.05c-.18.33-.39.76-.53 1.09a16.1 16.1 0 0 0-4.74 0c-.14-.34-.36-.76-.54-1.09A.1.1 0 0 0 9 4a17.4 17.4 0 0 0-4.27 1.33.09.09 0 0 0-.04.03C2.2 9.05 1.5 12.67 1.84 16.24c0 .03.02.06.05.07 1.8 1.32 3.53 2.12 5.24 2.65a.1.1 0 0 0 .11-.04c.4-.55.76-1.13 1.07-1.74a.1.1 0 0 0-.05-.14 11.2 11.2 0 0 1-1.53-.73.1.1 0 0 1-.01-.17c.1-.08.2-.16.3-.24a.1.1 0 0 1 .1-.01c3.2 1.46 6.66 1.46 9.82 0a.1.1 0 0 1 .1.01c.1.08.2.16.3.24a.1.1 0 0 1-.01.17c-.49.28-1 .52-1.53.73a.1.1 0 0 0-.05.14c.32.61.68 1.19 1.07 1.74a.1.1 0 0 0 .11.04c1.72-.53 3.45-1.33 5.24-2.65a.1.1 0 0 0 .05-.07c.41-4.2-.69-7.79-2.9-10.88a.08.08 0 0 0-.04-.03zM8.52 14.1c-.96 0-1.75-.88-1.75-1.96s.77-1.96 1.75-1.96 1.76.88 1.75 1.96c0 1.08-.77 1.96-1.75 1.96zm6.96 0c-.96 0-1.75-.88-1.75-1.96s.78-1.96 1.75-1.96 1.75.88 1.75 1.96c.01 1.08-.78 1.96-1.75 1.96z"/></svg></a>
-                    <a class="pins-link" href="{{ route('pins') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Пинове</a>
+                    <a class="pins-link" href="{{ route('pins') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Събития</a>
                 <a class="view-map" href="{{ route('map') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>Виж картата</a>
             </div>
             <p class="legal-links">
@@ -494,16 +422,9 @@
             </p>
         </div>
     </main>
-    <div id="boot">
-        <div>
-            <div class="boot-pin" aria-hidden="true"><span></span></div>
-            <div class="boot-word"><i>KO</i>staa</div>
-        </div>
-    </div>
     <script>
         const categories = @json($categories, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
         const rain = document.getElementById('rain');
-        const boot = document.getElementById('boot');
 
         function timeAgo(createdAt) {
             const ms = Date.now() - new Date(createdAt).getTime();
@@ -565,6 +486,8 @@
                 const img = document.createElement('img');
                 img.alt = '';
                 img.decoding = 'async';
+                img.width = 72;
+                img.height = 72;
                 img.src = pin.thumb_url || pin.image_url;
                 card.appendChild(img);
             }
@@ -616,6 +539,8 @@
                     const image = document.createElement('img');
                     image.alt = '';
                     image.decoding = 'async';
+                    image.width = 56;
+                    image.height = 66;
                     image.src = pin.thumb_url || pin.image_url;
                     card.append(image);
                     half.append(card);
@@ -640,23 +565,28 @@
                 startPhoneRain(pins);
                 return;
             }
-            pins.forEach((pin, index) => {
+            // Each column falls at one speed with an even gap, so two cards never cover each other.
+            const columns = Math.max(3, Math.min(7, Math.floor(window.innerWidth / 290)));
+            const shown = pins.slice(0, columns * 4);
+            shown.forEach((pin, index) => {
+                const column = index % columns;
+                const place = Math.floor(index / columns);
+                const inColumn = Math.ceil((shown.length - column) / columns);
+                const duration = 40 + (column * 7) % 15;
                 const drop = document.createElement('a');
-                const duration = 34 + (index % 6) * 3;
                 drop.className = 'drop';
                 drop.href = '/map?pin=' + encodeURIComponent(pin.id);
-                drop.style.left = ((index * 13 + (index % 4) * 7) % 86) + '%';
+                drop.style.left = 'calc(' + ((column + 0.5) * 100 / columns) + '% - 130px)';
                 drop.style.animationDuration = duration + 's';
-                drop.style.animationDelay = (-((index * 2.4) % duration)).toFixed(2) + 's';
-                drop.style.setProperty('--drift', (((index % 5) - 2) * 10) + 'px');
-                drop.style.setProperty('--rest', (6 + (index * 11) % 78) + '%');
+                drop.style.animationDelay = (-duration * (place / inColumn + (column * 0.37) % 1)).toFixed(2) + 's';
+                drop.style.setProperty('--rest', (4 + place * 25 + column * 3) + '%');
                 drop.appendChild(bubble(pin));
                 rain.appendChild(drop);
             });
         }
 
         async function load() {
-            const response = await fetch('/api/pins/latest?limit=48&short=1', {
+            const response = await fetch('/api/pins/latest?limit=40&short=1', {
                 headers: { Accept: 'application/json' },
             });
             if (!response.ok) throw new Error('latest');
@@ -664,11 +594,6 @@
             return Array.isArray(data.pins) ? data.pins : [];
         }
 
-        // The opening screen never waits for the pins. They start to fall when they arrive.
-        setTimeout(() => {
-            boot.classList.add('is-done');
-            setTimeout(() => { boot.hidden = true; }, 480);
-        }, 1100);
         load().then((pins) => {
             startRain(pins);
             rain.classList.add('on');

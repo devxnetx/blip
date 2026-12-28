@@ -46,7 +46,7 @@ class ReportChannel
         try {
             $response = Http::withHeaders([
                 'Authorization' => 'Bot '.$token,
-                'User-Agent' => 'KostaaBot/1.0 (https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (https://kostaa.bg)',
             ])->timeout(12)->acceptJson()->asJson()->post(
                 'https://discord.com/api/v10/channels/'.$channel.'/messages',
                 [

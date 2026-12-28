@@ -5,7 +5,7 @@ namespace App\Support;
 class BrandKit
 {
     /**
-     * Downloadable marks. The pin matches the website loading screen.
+     * Downloadable marks. scripts/render-brand.py makes them.
      *
      * @return list<array{title: string, text: string, kind: string, items: list<array{label: string, path: string, size: string, width: ?int, height: ?int}>}>
      */
@@ -14,32 +14,34 @@ class BrandKit
         return [
             [
                 'title' => 'Икона',
-                'text' => 'Оранжевият пин от началния екран. Фонът е прозрачен, затова стои върху всеки цвят. Същият пин е favicon.',
+                'text' => 'Бял пин върху черна плочка със заоблени ъгли. Стои добре върху светъл и тъмен фон. Същият е и favicon.',
                 'kind' => 'mark',
                 'items' => [
-                    self::item('SVG', 'brand/icon.svg', 'вектор', 64, 85),
-                    self::file('Favicon', 'brand/favicon.png', 'прозрачен'),
+                    self::item('SVG', 'brand/icon.svg', 'вектор', 128, 128),
+                    self::file('Favicon', 'brand/favicon.png', '256×256'),
                     ...self::squares('brand/icon-%d.png', [16, 32, 48, 64, 128, 180, 192, 256, 512, 1024]),
                 ],
             ],
             [
                 'title' => 'Икона за приложение',
-                'text' => 'Същият пин върху бялото от началния екран. За телефона, магазина и иконата на сайта.',
+                'text' => 'Същият пин върху цял черен квадрат. За телефона, магазина и иконата на сайта.',
                 'kind' => 'plate',
                 'items' => self::squares('brand/app-icon-%d.png', [180, 192, 512, 1024]),
             ],
             [
                 'title' => 'Лого',
-                'text' => 'Пинът заедно с думата Kostaa. Хоризонталното е за редове, а нареденото е като началния екран.',
+                'text' => 'Пинът заедно с думата Kostaa. Черното е за светъл фон, а бялото е за тъмен. Фонът е прозрачен.',
                 'kind' => 'logo',
                 'items' => [
                     ...self::heights('Хоризонтално', 'brand/logo-h-%d.png', [64, 128, 256, 512]),
-                    ...self::heights('Начален екран', 'brand/logo-stack-%d.png', [128, 256, 512, 1024]),
+                    ...self::heights('Наредено', 'brand/logo-stack-%d.png', [128, 256, 512, 1024]),
+                    ...self::heights('Хоризонтално, бяло', 'brand/logo-h-%d-white.png', [64, 128, 256, 512]),
+                    ...self::heights('Наредено, бяло', 'brand/logo-stack-%d-white.png', [128, 256, 512, 1024]),
                 ],
             ],
             [
                 'title' => 'Банери',
-                'text' => 'Готови картини за социалните мрежи. Фонът е бял.',
+                'text' => 'Готови картини за социалните мрежи. Фонът е черен.',
                 'kind' => 'banner',
                 'items' => [
                     self::file('Open Graph', 'brand/banner-og.png', '1200×630'),

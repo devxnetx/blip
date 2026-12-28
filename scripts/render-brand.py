@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Render the Kostaa pin from the website loading screen.
+"""Render the Kostaa brand files: a white pin on black, and the word Kostaa in one colour.
 
-The mark is the orange circle, the cut-out hole, and the diamond point in
-resources/views/map.blade.php (.boot-pin). Favicon files are the pin alone.
-App icons put that pin on the loading screen's white. Logos add the KOstaa word.
+The pin is the shape in resources/views/partials/logo.blade.php. Icons put it on a black plate, so they read on
+light and dark screens. Logos are black for light places, and white (-white) for dark places.
+The font comes from public/fonts, so nothing is downloaded.
 """
 
 import math
-import urllib.request
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
@@ -17,9 +16,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "public" / "brand"
 APP = ROOT.parent / "blip-app" / "assets"
-FONT_URL = "https://github.com/google/fonts/raw/main/ofl/sofiasans/SofiaSans%5Bwght%5D.ttf"
-ORANGE = (194, 65, 12, 255)
-INK = (28, 27, 25, 255)
+FONT = ROOT / "public" / "fonts" / "sofia-sans-latin.woff2"
+INK = (12, 12, 14, 255)
 WHITE = (255, 255, 255, 255)
 
 PIN_W = 64
@@ -41,28 +39,28 @@ BANNERS = (
     ("banner-discord.png", 1920, 1080, "wide"),
 )
 
-SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 85" role="img">
+SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img">
 <title>Kostaa</title>
-<path fill="#c2410c" fill-rule="evenodd" d="M32 0a32 32 0 1 0 .001 0zM32 20a12 12 0 1 1-.001 0z"/>
-<path fill="#c2410c" d="M32 51.0294 48.9706 68 32 84.9706 15.0294 68z"/>
+<rect width="128" height="128" rx="30" fill="#0c0c0e"/>
+<g fill="#fff" transform="translate(32 21.5)">
+<path fill-rule="evenodd" d="M32 0a32 32 0 1 0 .001 0zM32 20a12 12 0 1 1-.001 0z"/>
+<path d="M32 51.0294 48.9706 68 32 84.9706 15.0294 68z"/>
+</g>
 </svg>
 """
 
 
 def font_path() -> Path:
-    cache = Path("/tmp/SofiaSans-700.ttf")
-    if cache.exists():
-        return cache
-    raw = Path("/tmp/SofiaSans-vf.ttf")
-    if not raw.exists():
-        urllib.request.urlretrieve(FONT_URL, raw)
-    font = TTFont(raw)
-    instantiateVariableFont(font, {"wght": 700}, inplace=True)
-    font.save(cache)
+    cache = Path("/tmp/kostaa-SofiaSans-700.ttf")
+    if not cache.exists():
+        font = TTFont(FONT)
+        font.flavor = None
+        instantiateVariableFont(font, {"wght": 700}, inplace=True)
+        font.save(cache)
     return cache
 
 
-def render_pin(target_h: int, color=ORANGE) -> Image.Image:
+def render_pin(target_h: int, color=INK) -> Image.Image:
     target_h = max(1, target_h)
     target_w = max(1, round(target_h * PIN_W / PIN_H))
     scale_up = 8 if target_h < 256 else 4
@@ -87,7 +85,7 @@ def render_pin(target_h: int, color=ORANGE) -> Image.Image:
     return image.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
 
-def fit_pin(box: int, fill: float, color=ORANGE) -> Image.Image:
+def fit_pin(box: int, fill: float, color=INK) -> Image.Image:
     side = max(1, round(box * fill))
     pin = render_pin(side, color)
     if pin.width > side:
@@ -103,48 +101,58 @@ def place(canvas: Image.Image, pin: Image.Image) -> Image.Image:
     return canvas
 
 
-def square_mark(size: int, fill: float, color=ORANGE) -> Image.Image:
+def square_mark(size: int, fill: float, color=INK) -> Image.Image:
     return place(Image.new("RGBA", (size, size), (0, 0, 0, 0)), fit_pin(size, fill, color))
 
 
 def app_plate(size: int) -> Image.Image:
-    return place(Image.new("RGBA", (size, size), WHITE), fit_pin(size, 0.62)).convert("RGB")
+    return place(Image.new("RGBA", (size, size), INK), fit_pin(size, 0.62, WHITE)).convert("RGB")
 
 
-def draw_word(px: int) -> Image.Image:
+def icon(size: int) -> Image.Image:
+    """The plate with round corners, and a bigger pin where there are few pixels."""
+    big = size * 8 if size < 200 else size * 2
+    plate = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(plate).rounded_rectangle((0, 0, big - 1, big - 1), radius=round(big * 0.235), fill=255)
+    image = Image.new("RGBA", (big, big), INK)
+    place(image, fit_pin(big, 0.74 if size <= 48 else 0.66, WHITE))
+    image.putalpha(plate)
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def draw_word(px: int, color) -> Image.Image:
     font = ImageFont.truetype(font_path(), px)
-    tracking = -0.04 * px
-    chars = [("K", ORANGE), ("O", ORANGE), ("s", INK), ("t", INK), ("a", INK), ("a", INK)]
-    widths = [font.getlength(ch) for ch, _ in chars]
-    total = sum(widths) + tracking * (len(chars) - 1)
+    tracking = -0.03 * px
+    widths = [font.getlength(char) for char in "Kostaa"]
     ascent, descent = font.getmetrics()
     pad = px // 2
-    image = Image.new("RGBA", (math.ceil(total) + pad * 2, ascent + descent + pad * 2), (0, 0, 0, 0))
+    total = sum(widths) + tracking * 5
+    image = Image.new("RGBA", (math.ceil(total) + pad * 2, ascent + descent + pad * 2), (*color[:3], 0))
     draw = ImageDraw.Draw(image)
     x = pad
-    for (ch, color), width in zip(chars, widths):
-        draw.text((x, pad), ch, font=font, fill=color)
+    for char, width in zip("Kostaa", widths):
+        draw.text((x, pad), char, font=font, fill=color)
         x += width + tracking
     return image.crop(image.getbbox())
 
 
-def logo_horizontal(text_px: int) -> Image.Image:
-    word = draw_word(text_px)
-    pin = render_pin(round(text_px * 1.7))
-    gap = round(text_px * 0.38)
+def logo_horizontal(text_px: int, color=INK) -> Image.Image:
+    word = draw_word(text_px, color)
+    pin = render_pin(round(text_px * 1.3), color)
+    gap = round(text_px * 0.3)
     height = max(pin.height, word.height)
-    image = Image.new("RGBA", (pin.width + gap + word.width, height), (0, 0, 0, 0))
+    image = Image.new("RGBA", (pin.width + gap + word.width, height), (*color[:3], 0))
     image.alpha_composite(pin, (0, (height - pin.height) // 2))
     image.alpha_composite(word, (pin.width + gap, (height - word.height) // 2))
     return image
 
 
-def logo_stack(text_px: int) -> Image.Image:
-    word = draw_word(text_px)
-    pin = render_pin(round(text_px * 1.52))
-    gap = round(text_px * 0.16)
+def logo_stack(text_px: int, color=INK) -> Image.Image:
+    word = draw_word(text_px, color)
+    pin = render_pin(round(text_px * 1.52), color)
+    gap = round(text_px * 0.24)
     width = max(pin.width, word.width)
-    image = Image.new("RGBA", (width, pin.height + gap + word.height), (0, 0, 0, 0))
+    image = Image.new("RGBA", (width, pin.height + gap + word.height), (*color[:3], 0))
     image.alpha_composite(pin, ((width - pin.width) // 2, 0))
     image.alpha_composite(word, ((width - word.width) // 2, pin.height + gap))
     return image
@@ -156,16 +164,16 @@ def at_height(image: Image.Image, height: int) -> Image.Image:
 
 
 def banner(width: int, height: int, layout: str) -> Image.Image:
-    image = Image.new("RGB", (width, height), (255, 255, 255))
+    image = Image.new("RGB", (width, height), INK[:3])
     if layout in ("stack", "story"):
-        logo = logo_stack(640)
+        logo = logo_stack(640, WHITE)
         max_h = int(height * (0.34 if layout == "story" else 0.56))
         max_w = int(width * 0.72)
     elif layout == "youtube":
-        logo = logo_horizontal(480)
+        logo = logo_horizontal(480, WHITE)
         max_h, max_w = 320, 1200
     else:
-        logo = logo_horizontal(480)
+        logo = logo_horizontal(480, WHITE)
         max_h = int(height * 0.58)
         max_w = int(width * 0.78)
     logo.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
@@ -182,7 +190,7 @@ def main() -> None:
     BRAND.mkdir(parents=True, exist_ok=True)
     (BRAND / "icon.svg").write_text(SVG, encoding="utf-8")
 
-    marks = {size: square_mark(size, 0.92 if size <= 32 else 0.88) for size in ICON_SIZES}
+    marks = {size: icon(size) for size in ICON_SIZES}
     for size, image in marks.items():
         save(image, BRAND / f"icon-{size}.png")
     save(marks[256], BRAND / "favicon.png")
@@ -198,22 +206,23 @@ def main() -> None:
     for size in APP_SIZES:
         save(app_plate(size), BRAND / f"app-icon-{size}.png")
 
-    horizontal = logo_horizontal(800)
-    stacked = logo_stack(800)
-    for height in LOGO_HEIGHTS:
-        save(at_height(horizontal, height), BRAND / f"logo-h-{height}.png")
-    for height in STACK_HEIGHTS:
-        save(at_height(stacked, height), BRAND / f"logo-stack-{height}.png")
+    for color, end in ((INK, ""), (WHITE, "-white")):
+        horizontal = logo_horizontal(800, color)
+        stacked = logo_stack(800, color)
+        for height in LOGO_HEIGHTS:
+            save(at_height(horizontal, height), BRAND / f"logo-h-{height}{end}.png")
+        for height in STACK_HEIGHTS:
+            save(at_height(stacked, height), BRAND / f"logo-stack-{height}{end}.png")
 
     for name, width, height, layout in BANNERS:
         save(banner(width, height, layout), BRAND / name)
 
     if APP.exists():
         save(app_plate(1024), APP / "icon.png")
-        save(square_mark(1024, 0.7), APP / "splash-icon.png")
+        save(square_mark(1024, 0.6, WHITE), APP / "splash-icon.png")
         save(marks[48], APP / "favicon.png")
-        save(square_mark(1024, 0.58), APP / "android-icon-foreground.png")
-        save(Image.new("RGB", (1024, 1024), (255, 255, 255)), APP / "android-icon-background.png")
+        save(square_mark(1024, 0.58, WHITE), APP / "android-icon-foreground.png")
+        save(Image.new("RGB", (1024, 1024), INK[:3]), APP / "android-icon-background.png")
         mono = square_mark(1024, 0.58, WHITE)
         alpha = mono.getchannel("A")
         white = Image.new("RGBA", mono.size, (255, 255, 255, 0))

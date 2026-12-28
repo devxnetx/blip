@@ -29,7 +29,7 @@
 
     # An address with ?v= changes when the file changes, so browsers can keep it.
     RewriteCond %{QUERY_STRING} ^v=
-    RewriteCond %{REQUEST_URI} \.(js|css)$ [NC]
+    RewriteCond %{REQUEST_URI} \.(js|css|woff2|webp|png|svg)$ [NC]
     RewriteRule ^ - [E=kostaa_versioned:1]
 </IfModule>
 

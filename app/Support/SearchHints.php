@@ -10,6 +10,8 @@ class SearchHints
 {
     public const SOON_DAYS = 4;
 
+    private const SPAN_DAYS = 20;
+
     /**
      * Time words, longest first. Latin and Cyrillic both count.
      *
@@ -172,7 +174,7 @@ class SearchHints
             'today' => $pins->filter(fn (Pin $pin): bool => self::overlapsDay($pin, $sofia))->count(),
             'tomorrow' => $pins->filter(fn (Pin $pin): bool => self::overlapsDay($pin, $sofia->copy()->addDay()))->count(),
             'soon' => $pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(self::SOON_DAYS)))->count(),
-            'days' => $pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(UpcomingHorizon::DAYS)))->count(),
+            'days' => $pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(self::SPAN_DAYS)))->count(),
         ];
     }
 
@@ -229,7 +231,7 @@ class SearchHints
             'today' => $counts['today'],
             'tomorrow' => $counts['tomorrow'],
             'days' => $counts['days'],
-            'span' => UpcomingHorizon::DAYS,
+            'span' => self::SPAN_DAYS,
         ];
     }
 

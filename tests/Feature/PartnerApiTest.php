@@ -18,17 +18,14 @@ class PartnerApiTest extends TestCase
         $this->get('/api')
             ->assertOk()
             ->assertSee('Authorization: Bearer', false)
-            ->assertSee('пиши ни', false)
+            ->assertSee('Пиши ни', false)
             ->assertSee(route('contact'), false)
             ->assertSee('/api/v1/events', false)
             ->assertSee('city')
             ->assertSee('type')
             ->assertSee('time=now', false)
             ->assertSee('sofiia')
-            ->assertSee('Търся')
-            ->assertSee('>API</a>', false)
-            ->assertSeeInOrder(['>API</a>', '>Embeds</a>'], false)
-            ->assertDontSee('>Начало</a>', false);
+            ->assertSee('Търся');
     }
 
     public function test_events_require_a_bearer_token_and_honor_the_filters(): void
@@ -80,6 +77,21 @@ class PartnerApiTest extends TestCase
             $this->assertSame([$sofia->id], array_column($all, 'id'));
             $this->assertSame('София довечера', $all[0]['title']);
             $this->assertSame('sofiia', $all[0]['city']);
+
+            $ids = fn (string $query): array => array_column($this->withToken($token)->getJson('/api/v1/events?'.$query)->assertOk()->json('data'), 'id');
+            // 27 November 2026 is a Friday.
+            $this->assertSame([], $ids('time=weekend'));
+            $this->assertSame([$later->id], $ids('from=2026-12-03&to=2026-12-03'));
+            $this->assertSame([$running->id, $soon->id, $sofia->id], $ids('to=2026-11-27'));
+            $this->assertSame([$soon->id, $sofia->id], $ids('q='.urlencode('ДОВЕЧЕРА')));
+            $this->assertSame([], $ids('q='.urlencode('100%')));
+            $this->assertSame([$sofia->id], $ids('latitude=42.7&longitude=23.32&radius=2'));
+            $this->withToken($token)->getJson('/api/v1/events?limit=3')->assertOk()
+                ->assertJsonPath('total', 4)->assertJsonPath('pages', 2)->assertJsonPath('next', 2);
+            $this->withToken($token)->getJson('/api/v1/events/'.$soon->id)->assertOk()->assertJsonPath('data.title', 'Довечера');
+            $this->withToken($token)->getJson('/api/v1/events/999999')->assertNotFound()->assertJsonPath('message', 'This event is over or does not exist.');
+            $this->withToken($token)->getJson('/api/v1/events?from=2026-12-03&to=2026-12-01')->assertStatus(422);
+            $this->withToken($token)->getJson('/api/v1/events?latitude=42.7')->assertStatus(422);
 
             $this->withToken($token)->getJson('/api/v1/events?city=nowhere')->assertStatus(422);
             $this->withToken($token)->getJson('/api/v1/events?type=nope')->assertStatus(422);

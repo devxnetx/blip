@@ -30,4 +30,5 @@ Route::middleware(['apikey', 'throttle:120,1'])->prefix('v1')->group(function ()
     Route::get('/types', [PartnerController::class, 'types']);
     Route::get('/times', [PartnerController::class, 'times']);
     Route::get('/events', [PartnerController::class, 'events']);
+    Route::get('/events/{event}', [PartnerController::class, 'event'])->whereNumber('event');
 });

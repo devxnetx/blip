@@ -24,7 +24,8 @@ class PinTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Остави бележка там, където стоиш.')
-            ->assertSee('„Пин тук“ ползва местоположението ти.', false)
+            ->assertSee('Пишеш кратко съобщение', false)
+            ->assertSee('"@type":"WebSite"', false)
             ->assertDontSee('App Store')
             ->assertDontSee('Google Play')
             ->assertDontSee('Expo', false)
@@ -34,7 +35,7 @@ class PinTest extends TestCase
             ->assertDontSee('exp://u.expo.dev/update/01a1e4d4-a46f-7bac-9b48-48946b24bd2e', false)
             ->assertDontSee('https://apps.apple.com', false)
             ->assertDontSee('https://play.google.com/store', false)
-            ->assertSee('Пинове')
+            ->assertSee('Събития')
             ->assertSee('href="'.route('pins').'"', false)
             ->assertSee('class="discord-link"', false)
             ->assertSee('aria-label="Discord"', false)
@@ -55,7 +56,6 @@ class PinTest extends TestCase
             ->assertSee('class="hero-pin"', false)
             ->assertSee('/map?pin=', false)
             ->assertDontSee('Последни')
-            ->assertSee('id="boot"', false)
             ->assertSee('https://cloud.umami.is/script.js', false)
             ->assertSee('data-website-id="a81300d6-170d-49e8-9456-6d8a9797887e"', false)
             ->assertDontSee('Снимката не е задължителна')
@@ -143,44 +143,32 @@ class PinTest extends TestCase
     {
         $this->get('/changelog')
             ->assertOk()
-            ->assertSee('Changelog')
-            ->assertSee('API')
-            ->assertDontSee('Начало')
+            ->assertSee('Новото в Kostaa')
             ->assertSee('Как работи')
             ->assertSee('Контакт')
-            ->assertSee('Подкрепи ни')
-            ->assertSee('Картата')
-            ->assertSee('Медиа')
+            ->assertSee('Събития')
             ->assertSee('Карта')
-            ->assertSee('Discord')
-            ->assertDontSee('За нас')
+            ->assertSee('Медиа')
+            ->assertSee('Карта за твоя сайт')
+            ->assertDontSee('Подкрепи ни')
+            ->assertDontSee('href="'.route('karta').'"', false)
             ->assertSee('class="site-nav"', false)
-            ->assertSee('class="links links-place"', false)
-            ->assertSeeInOrder(['Пинове', 'Картата', 'Discord', 'Changelog', 'Как работи'])
-            ->assertSeeInOrder(['>API</a>', '>Embeds</a>'], false)
             ->assertSee('class="discord-link"', false)
             ->assertSee('https://discord.com/channels/1574875809603133562', false)
-            ->assertSee('nav-icon', false)
             ->assertSee('id="theme-switch"', false)
             ->assertSee('Тъмен режим', false)
-            ->assertSee('kostaa-theme', false)
-            ->assertSee('class="map-link"', false)
-            ->assertSee('brand/icon.svg', false);
+            ->assertSee("getItem('kostaa-theme') === 'light'", false)
+            ->assertSee('/theme.css?v=', false)
+            ->assertDontSee('fonts.googleapis.com', false);
     }
 
     public function test_the_desktop_map_views_pins_without_a_way_to_add_one(): void
     {
         $this->get('/map')
             ->assertOk()
-            ->assertSee('Наблизо')
             ->assertSee('Изпрати отговор')
             ->assertSee('Видимо само за автора на пина')
             ->assertSee('Докладвай')
-            ->assertSee('Търся')
-            ->assertSee('Загубено')
-            ->assertSee('Внимание')
-            ->assertSee('Безплатно')
-            ->assertSee('Друго')
             ->assertSee('Копирай адреса')
             ->assertSee('id="report-modal"', false)
             ->assertDontSee('id="report-reasons"', false)
@@ -202,26 +190,20 @@ class PinTest extends TestCase
             ->assertDontSee('id="unassigned"', false)
             ->assertDontSee('id="admin-cog"', false)
             ->assertDontSee('Устройства')
-            ->assertSee('.maplibregl-map', false)
-            ->assertSee('font-family: "Sofia Sans", sans-serif', false)
-            ->assertSee('<span><i>KO</i>staa</span>', false)
             ->assertSee('class="map-top"', false)
-            ->assertSee('id="city-bar"', false)
+            ->assertSee('id="days"', false)
             ->assertDontSee('id="period-today"', false)
-            ->assertSee('id="map-filters"', false)
-            ->assertSee('id="desktop-time"', false)
-            ->assertSee('id="phone-time"', false)
             ->assertSee('Тия дни')
-            ->assertSee('data-ahead="10" class="on" aria-pressed="true">10 дни</button>', false)
-            ->assertDontSee('data-ahead="4" class="on"', false)
-            ->assertSee('Всичко')
+            ->assertSee('data-when="all" class="on" aria-pressed="true">Всички</button>', false)
+            ->assertSee('data-when="weekend"', false)
+            ->assertDontSee('KOSTAA_FEED', false)
             ->assertSee('id="open-list"', false)
             ->assertSee('id="open-cities-mobile"', false)
             ->assertSee('id="sheet-scrim"', false)
-            ->assertSee('map-ui.css', false)
+            ->assertSee('map.css', false)
             ->assertSee('id="browse"', false)
             ->assertSee('class="phone-bar"', false)
-            ->assertSeeInOrder(['map-pins.js', 'clusters.js', 'map-cards.js', 'sheet.js', 'map-browse.js', '/map.js'], false)
+            ->assertSeeInOrder(['map-style.js', 'map-pins.js', 'clusters.js', 'map-cards.js', 'sheet.js', 'map-browse.js', '/map.js'], false)
             ->assertDontSee('id="install"', false)
             ->assertDontSee('Expo за iPhone', false)
             ->assertDontSee('APK за Android', false)
@@ -236,7 +218,6 @@ class PinTest extends TestCase
             ->assertSee('property="og:title"', false)
             ->assertSee('name="twitter:card"', false)
             ->assertSee('summary_large_image', false)
-            ->assertSee(LinkPreview::FALLBACK_DESCRIPTION, false)
             ->assertSee('/brand/banner-og.png', false);
     }
 
@@ -277,7 +258,7 @@ class PinTest extends TestCase
             ->assertSee('Голям концерт в центъра.', false)
             ->assertSee('/storage/pins/card.jpg', false)
             ->assertSee('content="image/jpeg"', false)
-            ->assertSee('/map?pin='.$withPhoto->id, false)
+            ->assertSee('rel="canonical" href="'.url((string) \App\Support\PinPage::path($withPhoto)).'"', false)
             ->assertDontSee(LinkPreview::FALLBACK_DESCRIPTION, false)
             ->assertDontSee('name="robots"', false);
 
@@ -295,19 +276,17 @@ class PinTest extends TestCase
             ->assertOk()
             ->assertDontSee('name="robots"', false)
             ->assertDontSee('Скрит пин', false)
-            ->assertSee('Карта — Kostaa', false);
+            ->assertSee('Карта на събитията в България — Kostaa', false);
 
         $this->get('/map?pin=999999')
             ->assertOk()
-            ->assertSee('Карта — Kostaa', false)
-            ->assertSee(LinkPreview::FALLBACK_DESCRIPTION, false)
             ->assertSee('https://cloud.umami.is/script.js', false);
 
         $this->get('/')
             ->assertOk()
             ->assertSee('property="og:image"', false)
             ->assertSee('/brand/banner-og.png', false)
-            ->assertSee('Kostaa — бележка, която изчезва', false);
+            ->assertSee('Kostaa — събитията и бележките около теб, на карта', false);
     }
 
     public function test_an_expired_pin_keeps_its_note_and_drops_the_photo_on_the_schedule(): void

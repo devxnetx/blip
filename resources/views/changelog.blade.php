@@ -1,7 +1,7 @@
 @extends('layouts.site')
 
 @section('content')
-    <h1>Changelog</h1>
+    <h1>Новото в Kostaa</h1>
     <p class="lede">Какво се промени в Kostaa.</p>
 
     @if ($entries->isEmpty())

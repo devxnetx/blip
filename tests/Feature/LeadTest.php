@@ -100,7 +100,7 @@ class LeadTest extends TestCase
                 && str_contains($data['html'], 'Kostaa')
                 && str_contains($data['html'], 'logo-h-256.png')
                 && str_contains($data['html'], 'Елате.')
-                && str_contains($data['html'], 'kostaa.space')
+                && str_contains($data['html'], 'kostaa.bg')
                 && ! str_contains($data['html'], 'alert');
         });
     }
@@ -170,11 +170,11 @@ class LeadTest extends TestCase
 
     public function test_the_editor_drops_scripts(): void
     {
-        $clean = MailHtml::clean('<p onclick="nope()">Здравей</p><a href="javascript:alert(1)">линк</a><img src="https://kostaa.space/logo.png" alt="Kostaa">');
+        $clean = MailHtml::clean('<p onclick="nope()">Здравей</p><a href="javascript:alert(1)">линк</a><img src="https://kostaa.bg/logo.png" alt="Kostaa">');
 
         $this->assertStringContainsString('Здравей', $clean);
         $this->assertStringNotContainsString('onclick', $clean);
         $this->assertStringNotContainsString('javascript:', $clean);
-        $this->assertStringContainsString('https://kostaa.space/logo.png', $clean);
+        $this->assertStringContainsString('https://kostaa.bg/logo.png', $clean);
     }
 }

@@ -547,7 +547,7 @@ class CityNotifier
             try {
                 $pending = Http::withHeaders([
                     'Authorization' => 'Bot '.$this->token(),
-                    'User-Agent' => 'KostaaBot/1.0 (https://kostaa.space)',
+                    'User-Agent' => 'KostaaBot/1.0 (https://kostaa.bg)',
                 ])->timeout(12)->acceptJson();
 
                 $url = 'https://discord.com/api/v10'.$path;

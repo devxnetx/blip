@@ -416,7 +416,7 @@ class BugSync
         try {
             $response = Http::withHeaders([
                 'Authorization' => 'Bot '.$this->discordToken(),
-                'User-Agent' => 'KostaaBot/1.0 (https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (https://kostaa.bg)',
             ])->timeout(12)->acceptJson()->get('https://discord.com/api/v10'.$path);
         } catch (\Throwable $exception) {
             Log::warning('Discord bug read failed.', ['path' => strtok($path, '?')]);
@@ -447,7 +447,7 @@ class BugSync
         try {
             $response = Http::withHeaders([
                 'Authorization' => 'Bot '.$this->discordToken(),
-                'User-Agent' => 'KostaaBot/1.0 (https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (https://kostaa.bg)',
             ])->timeout(12)->acceptJson()->patch('https://discord.com/api/v10'.$path, $body);
         } catch (\Throwable $exception) {
             Log::warning('Discord bug tag failed.', ['path' => $path]);

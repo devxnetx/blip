@@ -90,8 +90,8 @@ class SportenImportTest extends TestCase
 
         $map = $this->get('/map');
         $map->assertOk()
-            ->assertSee('data-category="sport"', false)
-            ->assertDontSee('data-category="badminton"', false);
+            ->assertSee('"sport":', false)
+            ->assertDontSee('"badminton":', false);
 
         $ids = collect($this->getJson('/api/categories')->json('categories'))->pluck('id');
         $this->assertTrue($ids->contains('sport'));

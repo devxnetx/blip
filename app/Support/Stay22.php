@@ -31,7 +31,7 @@ class Stay22
             'zoom' => 13,
             'viewmode' => 'map',
             'campaign' => 'pin-'.$pin->id,
-            'maincolor' => 'c2410c',
+            'maincolor' => '0a5fc4',
             'venue' => $pin->message,
             'markerimage' => $pin->imageUrl() ?: url('/brand/icon-512.png'),
             'showhotels' => 'true',

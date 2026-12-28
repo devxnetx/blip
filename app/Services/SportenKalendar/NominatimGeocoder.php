@@ -179,7 +179,7 @@ class NominatimGeocoder
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'application/json',
             ])->connectTimeout(10)->timeout(25)->get('https://nominatim.openstreetmap.org/search', $params + [
                 'format' => 'jsonv2',

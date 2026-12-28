@@ -20,7 +20,7 @@ class DiscordLiveTest extends TestCase
         parent::setUp();
 
         config([
-            'app.url' => 'https://kostaa.space',
+            'app.url' => 'https://kostaa.bg',
             'blip.discord_bot_token' => 'test-token',
             'blip.discord_guild_id' => '1574875809603133562',
         ]);
@@ -85,11 +85,11 @@ class DiscordLiveTest extends TestCase
                     return false;
                 }
 
-                return $request['content'] === "**В момента в** [Стара Загора](<https://kostaa.space/map?city=stara-zagora>)\n"
-                    ."Киномания · още 4 дни · [повече информация](<https://kostaa.space/map?pin={$running->id}>)\n"
+                return $request['content'] === "**В момента в** [Стара Загора](<https://kostaa.bg/map?city=stara-zagora>)\n"
+                    ."Киномания · още 4 дни · [повече информация](<https://kostaa.bg/map?pin={$running->id}>)\n"
                     ."\n"
                     ."**Предстоящи до 3 часа**\n"
-                    ."Концерт довечера · след 2 часа · [повече информация](<https://kostaa.space/map?pin={$soon->id}>)";
+                    ."Концерт довечера · след 2 часа · [повече информация](<https://kostaa.bg/map?pin={$soon->id}>)";
             });
 
             Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/channels/222/messages'));
@@ -118,11 +118,11 @@ class DiscordLiveTest extends TestCase
                     return false;
                 }
 
-                return $request['content'] === "**В момента в** [Стара Загора](<https://kostaa.space/map?city=stara-zagora>)\n"
+                return $request['content'] === "**В момента в** [Стара Загора](<https://kostaa.bg/map?city=stara-zagora>)\n"
                     ."Няма събития.\n"
                     ."\n"
                     ."**Предстоящи до 6 часа**\n"
-                    ."Мач след пет часа · след 5 часа · [повече информация](<https://kostaa.space/map?pin={$soon->id}>)";
+                    ."Мач след пет часа · след 5 часа · [повече информация](<https://kostaa.bg/map?pin={$soon->id}>)";
             });
         } finally {
             Carbon::setTestNow();

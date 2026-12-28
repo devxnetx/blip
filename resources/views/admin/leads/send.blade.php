@@ -51,7 +51,7 @@
                     </div>
                     <div id="letter-body" class="editor" contenteditable="true" role="textbox" aria-label="Текст на писмото">{!! \App\Support\MailHtml::clean((string) old('body', '')) !!}</div>
                     <input type="hidden" name="body" id="letter-input">
-                    <p class="letter-foot">Kostaa е картата за това, което се случва сега.<br><a href="https://kostaa.space">kostaa.space</a></p>
+                    <p class="letter-foot">Kostaa е картата за това, което се случва сега.<br><a href="https://kostaa.bg">kostaa.bg</a></p>
                 </div>
 
                 <div class="form-actions">

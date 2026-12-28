@@ -12,7 +12,7 @@ class TrelloTaskFeedTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const CALLBACK = 'https://kostaa.space/trello/webhook';
+    private const CALLBACK = 'https://kostaa.bg/trello/webhook';
 
     private int $discordStatus = 200;
 

@@ -81,18 +81,6 @@
         <label for="social-facebook">Facebook</label>
         <input id="social-facebook" name="social_facebook" type="url" value="{{ old('social_facebook', $links['social_facebook']) }}" placeholder="https://facebook.com/…" maxlength="255">
 
-        <h2>Подкрепа</h2>
-        <p class="meta">Тези стойности се показват на Подкрепи ни. Празно поле маха адреса от сайта.</p>
-
-        <label for="donate-revolut">Revolut</label>
-        <input id="donate-revolut" name="donate_revolut" type="url" value="{{ old('donate_revolut', $links['donate_revolut']) }}" placeholder="https://revolut.me/…" maxlength="255">
-
-        <label for="donate-eth">Ethereum</label>
-        <input id="donate-eth" name="donate_eth" value="{{ old('donate_eth', $links['donate_eth']) }}" placeholder="0x…" maxlength="42" spellcheck="false" autocomplete="off">
-
-        <label for="donate-sol">Solana</label>
-        <input id="donate-sol" name="donate_sol" value="{{ old('donate_sol', $links['donate_sol']) }}" placeholder="Solana адрес" maxlength="44" spellcheck="false" autocomplete="off">
-
         <h2>Пинове</h2>
         <label for="offensive-words">Обидни думи</label>
         <textarea id="offensive-words" name="offensive_words" maxlength="4000" rows="4" spellcheck="false">{{ old('offensive_words', $offensiveWords) }}</textarea>

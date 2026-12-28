@@ -1,92 +1,88 @@
-@extends('layouts.site')
-
-@push('head')
-    <style>
-        main { width: min(1080px, calc(100% - 48px)); }
-        .api-doc { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 28px; margin-top: 22px; align-items: start; }
-        .api-nav { position: sticky; top: 16px; display: grid; gap: 8px; }
-        .api-nav a { color: var(--ink); font-weight: 700; text-decoration: none; font-size: 14px; }
-        @media (pointer: coarse) { .api-nav a { padding: 6px 0; } }
-        .endpoint { margin: 0 0 28px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
-        .verb { display: inline-block; background: #15803d; color: #fff; border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
-        .endpoint h2 { margin: 10px 0 6px; font-size: 22px; }
-        .path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
-        .endpoint p { margin: 8px 0; }
-        .endpoint table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-        .endpoint th, .endpoint td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
-        .endpoint code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-        .endpoint code { font-size: 13px; }
-        pre { margin: 8px 0 0; padding: 14px; border-radius: 12px; background: var(--ink); color: var(--card); overflow: auto; font-size: 13px; line-height: 1.45; }
-        @media (max-width: 800px) {
-            main { width: min(1080px, calc(100% - 28px)); }
-            .api-doc { grid-template-columns: minmax(0, 1fr); }
-            .path, .endpoint code { overflow-wrap: anywhere; }
-            .api-nav { position: static; }
-        }
-    </style>
-@endpush
+@extends('layouts.site', ['full' => true])
+@include('partials.pages-css')
 
 @section('content')
-    <h1>API</h1>
-    <p class="lede">Събития по град, тип и време. Картата и приложението ползват друг адрес. Този е за външни клиенти.</p>
-    <p class="notice">Всяка заявка иска заглавие <code>Authorization: Bearer</code> и твоя ключ. Ако ти трябва ключ, <a href="{{ route('contact') }}">пиши ни</a> за цена.</p>
-
-    <div class="api-doc">
-        <nav class="api-nav">
+    <div class="page docs">
+        <nav class="docs-nav" aria-label="Съдържание">
+            <a href="#start">Начало</a>
             <a href="#events">Събития</a>
-            <a href="#cities">Градове</a>
-            <a href="#types">Типове</a>
-            <a href="#times">Време</a>
+            <a href="#event">Едно събитие</a>
+            <a href="#lists">Градове, видове, време</a>
+            <a href="#errors">Грешки и лимити</a>
         </nav>
-        <div>
-            <article class="endpoint" id="events">
-                <span class="verb">GET</span>
-                <h2>Събития</h2>
-                <p class="path">{{ $base }}/events</p>
-                <p>Връща събития, които още не са изтекли. Бележка без час на започване не влиза. Градът е най-близкият град в радиус 18 км.</p>
-                <table>
-                    <thead>
-                        <tr><th>Параметър</th><th>Описание</th></tr>
-                    </thead>
-                    <tbody>
-                        <tr><td><code>city</code></td><td>Slug от <code>/cities</code>. Празно значи всички градове. Пример: <code>{{ $exampleCity }}</code>.</td></tr>
-                        <tr><td><code>type</code></td><td>Slug от <code>/types</code>. Празно значи всички типове. Пример: <code>event</code>.</td></tr>
-                        <tr><td><code>time</code></td><td>Едно от <code>now</code>, <code>today</code>, <code>4d</code>, <code>10d</code>, <code>all</code>. Без параметър е <code>all</code>.</td></tr>
-                        <tr><td><code>page</code></td><td>Страница, от 1. По подразбиране 1.</td></tr>
-                        <tr><td><code>limit</code></td><td>Брой на страница, от 1 до 100. По подразбиране 50.</td></tr>
-                    </tbody>
-                </table>
-                <p><code>time=now</code> са започналите. <code>today</code> застъпва днешния ден по Европа/София. <code>4d</code> и <code>10d</code> взимат събития, които започват до толкова дни, включително вече започналите.</p>
-                <pre>curl -H "Authorization: Bearer kst_your_key" "{{ $base }}/events?city={{ $exampleCity }}&amp;type=event&amp;time=10d"</pre>
-                <pre>{{ $eventsJson }}</pre>
-            </article>
+        <div class="docs-body">
+            <header class="page-head" id="start">
+                <h1>API</h1>
+                <p>Събитията от картата в JSON: по град, вид, ден, дума и място. За сайтове, приложения и медии.</p>
+            </header>
 
-            <article class="endpoint" id="cities">
-                <span class="verb">GET</span>
-                <h2>Градове</h2>
-                <p class="path">{{ $base }}/cities</p>
-                <p>Градовете, които можеш да подадеш като <code>city</code>.</p>
-                <pre>curl -H "Authorization: Bearer kst_your_key" "{{ $base }}/cities"</pre>
-                <pre>{{ $citiesJson }}</pre>
-            </article>
+            <section>
+                <h2>Първа заявка</h2>
+                <p>Нужен ти е ключ. <a href="{{ route('contact') }}">Пиши ни</a> за какво ще го ползваш и ще ти го пратим с цената. После го слагаш в заглавието на всяка заявка.</p>
+                <pre data-copy>curl -H "Authorization: Bearer kst_твоят_ключ" \
+  "{{ $base }}/events?city={{ $exampleCity }}&amp;time=weekend"</pre>
+                <p>Адресът е <code>{{ $base }}</code>. Отговорите са JSON в UTF-8. Часовете са в UTC по ISO 8601. Пази ключа на сървъра си, а не в кода на страницата.</p>
+            </section>
 
-            <article class="endpoint" id="types">
-                <span class="verb">GET</span>
-                <h2>Типове</h2>
-                <p class="path">{{ $base }}/types</p>
-                <p>Типовете, които можеш да подадеш като <code>type</code>.</p>
-                <pre>curl -H "Authorization: Bearer kst_your_key" "{{ $base }}/types"</pre>
-                <pre>{{ $typesJson }}</pre>
-            </article>
+            <section id="events">
+                <h2><span class="verb">GET</span> /events</h2>
+                <p>Събитията, които още не са свършили, подредени по начален час. Всички параметри са по избор и се комбинират.</p>
+                <dl class="params">
+                    <div><dt><code>city</code></dt><dd>Град от <a href="#lists">/cities</a>, например <code>{{ $exampleCity }}</code>. Събитието се брои към най-близкия град до 18 км.</dd></div>
+                    <div><dt><code>type</code></dt><dd>Вид от <a href="#lists">/types</a>, например <code>event</code>.</dd></div>
+                    <div><dt><code>time</code></dt><dd>@foreach ($times as $time)<code>{{ $time['id'] }}</code>@if (! $loop->last), @endif @endforeach. Без него е <code>all</code>. Например <code>time=now</code> връща вече започналите.</dd></div>
+                    <div><dt><code>from</code>, <code>to</code></dt><dd>Дни във вида <code>2027-01-15</code>, по Европа/София. Връща всичко, което тече в тях.</dd></div>
+                    <div><dt><code>q</code></dt><dd>Думи от името или описанието. Трябва да ги има всичките.</dd></div>
+                    <div><dt><code>latitude</code>, <code>longitude</code>, <code>radius</code></dt><dd>Около точка. Радиусът е в километри, до 100, и без него е 10.</dd></div>
+                    <div><dt><code>page</code>, <code>limit</code></dt><dd>Страница от 1 и брой до 100. Без него е 50. <code>next</code> е следващата страница или <code>null</code>.</dd></div>
+                </dl>
+                <h3>Отговор</h3>
+                <pre data-copy>{{ $eventsJson }}</pre>
+                <p><code>url</code> е страницата на събитието в Kostaa. Сложи връзка към нея, когато показваш събитието. <code>thumb_url</code> е малка квадратна снимка за списъци.</p>
+            </section>
 
-            <article class="endpoint" id="times">
-                <span class="verb">GET</span>
-                <h2>Време</h2>
-                <p class="path">{{ $base }}/times</p>
-                <p>Стойностите за <code>time</code> и какво означават.</p>
-                <pre>curl -H "Authorization: Bearer kst_your_key" "{{ $base }}/times"</pre>
-                <pre>{{ $timesJson }}</pre>
-            </article>
+            <section id="event">
+                <h2><span class="verb">GET</span> /events/{id}</h2>
+                <p>Едно събитие по неговия <code>id</code>, в <code>data</code>. Когато свърши, отговорът е 404.</p>
+                <pre data-copy>curl -H "Authorization: Bearer kst_твоят_ключ" "{{ $base }}/events/481"</pre>
+            </section>
+
+            <section id="lists">
+                <h2>Градове, видове, време</h2>
+                <p>Стойностите за филтрите. Сменят се рядко, затова ги пази при себе си.</p>
+                <h3><span class="verb">GET</span> /cities</h3>
+                <p class="slugs">@foreach ($cities as $city)<span>{{ $city['name'] }} <code>{{ $city['slug'] }}</code></span>@endforeach</p>
+                <h3><span class="verb">GET</span> /types</h3>
+                <p class="slugs">@foreach ($types as $type)<span>{{ $type['name'] }} <code>{{ $type['slug'] }}</code></span>@endforeach</p>
+                <h3><span class="verb">GET</span> /times</h3>
+                <dl class="params">
+                    @foreach ($times as $time)
+                        <div><dt><code>{{ $time['id'] }}</code></dt><dd>{{ $time['detail'] }}</dd></div>
+                    @endforeach
+                </dl>
+                <details class="more-json">
+                    <summary>Вид на отговорите</summary>
+                    <pre data-copy>{{ $citiesJson }}</pre>
+                    <pre data-copy>{{ $typesJson }}</pre>
+                    <pre data-copy>{{ $timesJson }}</pre>
+                </details>
+            </section>
+
+            <section id="errors">
+                <h2>Грешки и лимити</h2>
+                <dl class="params">
+                    <div><dt><code>401</code></dt><dd>Ключът липсва, сгрешен е или е спрян.</dd></div>
+                    <div><dt><code>404</code></dt><dd>Събитието е свършило или го няма.</dd></div>
+                    <div><dt><code>422</code></dt><dd>Параметър с невалидна стойност. <code>errors</code> казва кой.</dd></div>
+                    <div><dt><code>429</code></dt><dd>Над 120 заявки в минута. Изчакай толкова секунди, колкото пише в <code>Retry-After</code>.</dd></div>
+                </dl>
+                <p>Събитията се обновяват веднъж на ден. Пазене на отговора за 10 минути е напълно достатъчно.</p>
+                <p>Искаш готова карта вместо данни? Виж <a href="{{ route('embeds') }}">Карта за твоя сайт</a>.</p>
+            </section>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('pages.js') }}?v={{ filemtime(public_path('pages.js')) }}" defer></script>
+@endpush

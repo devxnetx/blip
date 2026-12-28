@@ -40,84 +40,35 @@ class SitePageTest extends TestCase
     {
         $this->get('/how')
             ->assertOk()
-            ->assertSee('Пин само там, където си')
-            ->assertSee('Този пин ползва мястото, където стоиш.')
+            ->assertSee('<h1>Как работи Kostaa</h1>', false)
             ->assertSee('Предстоящо')
-            ->assertSee('ДД.ММ.ГГГГ ЧЧ:ММ')
-            ->assertSee('5 мин')
-            ->assertSee('1 до 30 км')
-            ->assertSee('Всички')
-            ->assertSee('(2)')
+            ->assertSee('24 часа')
             ->assertSee('около 40 метра')
             ->assertSee('Вече имаш пин на това място.')
             ->assertSee('Видимо само за автора на пина')
             ->assertSee('Пет доклада')
-            ->assertSee('class="map-link"', false)
-            ->assertSee('brand/icon.svg', false)
-            ->assertDontSee('Пин тук');
-
-        $html = $this->get('/how')->assertOk()->getContent();
-        $this->assertSame(10, substr_count($html, '<section class="block">'));
+            ->assertSee(route('pins'), false);
     }
 
-    public function test_support_hides_donation_details_until_they_are_saved(): void
+    public function test_contact_shows_only_the_networks_that_have_an_address(): void
     {
-        $this->get('/support')
-            ->assertOk()
-            ->assertSee('Revolut')
-            ->assertSee('Ethereum')
-            ->assertSee('Solana')
-            ->assertSee('Още няма адрес.')
-            ->assertDontSee('revolut.me', false)
-            ->assertDontSee('0x', false);
+        $this->get('/support')->assertRedirect('/');
+        $this->get('/contact')->assertOk()->assertDontSee('Instagram')->assertSee('>Discord</a>', false);
 
         $admin = User::query()->where('name', 'ZenSorcerer')->firstOrFail();
-        $eth = '0x1111111111111111111111111111111111111111';
-        $sol = '11111111111111111111111111111111';
-
-        $this->actingAs($admin)
-            ->from('/admin/settings')
-            ->put('/admin/settings', [
-                'import_days_ahead' => 40,
-                'discord_live_every_hours' => 3,
-                'discord_live_ahead_hours' => 3,
-                'donate_revolut' => 'https://revolut.me/kostaa-test',
-                'donate_eth' => $eth,
-                'donate_sol' => $sol,
-                'social_instagram' => 'https://instagram.com/kostaa.test',
-            ])
-            ->assertRedirect('/admin/settings');
-
-        $this->get('/support')
-            ->assertOk()
-            ->assertSee('https://revolut.me/kostaa-test', false)
-            ->assertSee($eth, false)
-            ->assertSee($sol, false)
-            ->assertDontSee('Още няма адрес.');
+        $this->actingAs($admin)->from('/admin/settings')->put('/admin/settings', [
+            'import_days_ahead' => 40,
+            'discord_live_every_hours' => 3,
+            'discord_live_ahead_hours' => 3,
+            'social_instagram' => 'https://instagram.com/kostaa.test',
+        ])->assertRedirect('/admin/settings')->assertSessionHasNoErrors();
 
         $this->get('/contact')
             ->assertOk()
-            ->assertSee('contact-grid', false)
-            ->assertSee('social-instagram', false)
             ->assertSee('https://instagram.com/kostaa.test', false)
-            ->assertSee('social-discord', false)
-            ->assertSee('https://discord.com/channels/1574875809603133562', false)
-            ->assertSee('Още няма връзка.')
-            ->assertDontSee('Telegram')
-            ->assertDontSee('TikTok')
-            ->assertSee('Колко е', false)
-            ->assertSee('Причина');
-
-        $this->actingAs($admin)
-            ->from('/admin/settings')
-            ->put('/admin/settings', [
-                'import_days_ahead' => 40,
-                'donate_eth' => '0x123',
-            ])
-            ->assertRedirect('/admin/settings')
-            ->assertSessionHasErrors('donate_eth');
-
-        $this->assertSame($eth, Setting::get('donate_eth'));
+            ->assertDontSee('Facebook')
+            ->assertSee('type="radio" name="reason"', false)
+            ->assertSee('Колко е', false);
     }
 
     public function test_a_contact_message_is_stored_for_the_admin_to_read(): void

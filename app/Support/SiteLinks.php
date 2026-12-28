@@ -24,9 +24,6 @@ class SiteLinks
         return [
             'social_instagram',
             'social_facebook',
-            'donate_revolut',
-            'donate_eth',
-            'donate_sol',
         ];
     }
 
@@ -41,9 +38,6 @@ class SiteLinks
             $rules[$key] = ['nullable', 'string', 'max:255', 'url:http,https'];
         }
 
-        $rules['donate_revolut'] = ['nullable', 'string', 'max:255', 'url:http,https'];
-        $rules['donate_eth'] = ['nullable', 'string', 'max:42', 'regex:/^0x[a-fA-F0-9]{40}$/'];
-        $rules['donate_sol'] = ['nullable', 'string', 'max:44', 'regex:/^[1-9A-HJ-NP-Za-km-z]{32,44}$/'];
 
         return $rules;
     }
@@ -60,12 +54,6 @@ class SiteLinks
             $messages[$key.'.max'] = 'Връзката е твърде дълга.';
         }
 
-        $messages['donate_revolut.url'] = 'Revolut трябва да е пълна връзка с https://.';
-        $messages['donate_revolut.max'] = 'Връзката е твърде дълга.';
-        $messages['donate_eth.regex'] = 'Ethereum адресът започва с 0x и е 42 знака.';
-        $messages['donate_eth.max'] = 'Ethereum адресът е твърде дълъг.';
-        $messages['donate_sol.regex'] = 'Solana адресът не изглежда верен.';
-        $messages['donate_sol.max'] = 'Solana адресът е твърде дълъг.';
 
         return $messages;
     }
@@ -94,21 +82,6 @@ class SiteLinks
         return $rows;
     }
 
-    public static function revolut(): ?string
-    {
-        return self::httpUrl(Setting::get('donate_revolut'));
-    }
-
-    public static function ethereum(): ?string
-    {
-        return self::match(Setting::get('donate_eth'), '/^0x[a-fA-F0-9]{40}$/');
-    }
-
-    public static function solana(): ?string
-    {
-        return self::match(Setting::get('donate_sol'), '/^[1-9A-HJ-NP-Za-km-z]{32,44}$/');
-    }
-
     public static function raw(string $key): string
     {
         return Setting::get($key) ?? '';
@@ -125,17 +98,6 @@ class SiteLinks
         $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
 
         if (! in_array($scheme, ['http', 'https'], true)) {
-            return null;
-        }
-
-        return $value;
-    }
-
-    private static function match(?string $value, string $pattern): ?string
-    {
-        $value = trim((string) $value);
-
-        if ($value === '' || preg_match($pattern, $value) !== 1) {
             return null;
         }
 

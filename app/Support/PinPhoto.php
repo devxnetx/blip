@@ -13,8 +13,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PinPhoto
 {
-    /** The small square copy that maps, lists, and the homepage show. Sharp up to 120 points on a phone. */
-    private const THUMB_PIXELS = 360;
+    /** The small square copy that maps, lists, and the homepage show. Sharp up to 84 points on a phone. */
+    private const THUMB_PIXELS = 252;
 
     private const THUMB_QUALITY = 74;
 
@@ -91,25 +91,33 @@ class PinPhoto
             return false;
         }
 
-        $jpeg = self::square((string) $disk->get($source));
+        $small = self::square((string) $disk->get($source));
 
-        return $jpeg !== null && $disk->put($target, $jpeg);
+        return $small !== null && $disk->put($target, $small);
     }
 
     public static function hasThumb(?string $path): bool
     {
+        return self::thumbTime($path) !== null;
+    }
+
+    /**
+     * When the small copy was made, or null without one. The address carries it, so browsers can keep the photo.
+     */
+    public static function thumbTime(?string $path): ?int
+    {
         if (! is_string($path) || $path === '') {
-            return false;
+            return null;
         }
 
         [$disk, , $target] = self::places($path);
 
-        return $disk->exists($target);
+        return $disk->exists($target) ? $disk->lastModified($target) : null;
     }
 
     public static function thumbKey(string $path): string
     {
-        return 'thumbs/'.$path.'.jpg';
+        return 'thumbs/'.$path.'.webp';
     }
 
     public static function response(Pin $pin, bool $thumb = false): Response
@@ -204,14 +212,13 @@ class PinPhoto
         $top = intdiv($height - $side, 4);
         imagecopyresampled($thumb, $image, 0, 0, $left, $top, $pixels, $pixels, $side, $side);
         imagedestroy($image);
-        imageinterlace($thumb, true);
 
         ob_start();
-        imagejpeg($thumb, null, self::THUMB_QUALITY);
-        $jpeg = ob_get_clean();
+        imagewebp($thumb, null, self::THUMB_QUALITY);
+        $small = ob_get_clean();
         imagedestroy($thumb);
 
-        return is_string($jpeg) && $jpeg !== '' ? $jpeg : null;
+        return is_string($small) && $small !== '' ? $small : null;
     }
 
     private static function read(string $path): ?string

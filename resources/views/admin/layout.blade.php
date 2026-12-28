@@ -1,47 +1,12 @@
 <!DOCTYPE html>
 <html lang="bg">
 <head>
-    <script>
-        (function () {
-            try {
-                var saved = localStorage.getItem('kostaa-theme');
-                var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-                if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-            } catch (e) {}
-        })();
-    </script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Админ') — Kostaa</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    @include('partials.theme')
     @include('partials.icons')
     <style>
-        :root {
-            --paper: #e7e4de;
-            --ink: #1c1b19;
-            --muted: #5e5a54;
-            --faint: #8a847a;
-            --card: #f6f4ef;
-            --pin: #c2410c;
-            --line: #d9d6d0;
-            --field: #fff;
-            color-scheme: light;
-        }
-
-        html[data-theme="dark"] {
-            --paper: #12110f;
-            --ink: #f6f4ef;
-            --muted: #cfcabe;
-            --faint: #8a847b;
-            --card: #1c1b19;
-            --pin: #e85d2a;
-            --line: #3a3834;
-            --field: #2a2825;
-            color-scheme: dark;
-        }
-
         * { box-sizing: border-box; }
 
         body {
@@ -90,39 +55,6 @@
             padding: 0 0 0 12px;
         }
 
-        .theme-switch {
-            display: inline-flex;
-            align-items: center;
-            flex: none;
-            padding: 0;
-            border: 0;
-            border-radius: 0;
-            background: transparent;
-            cursor: pointer;
-        }
-
-        .theme-switch i {
-            position: relative;
-            display: block;
-            width: 36px;
-            height: 22px;
-            border-radius: 999px;
-            background: var(--line);
-        }
-
-        .theme-switch i::after {
-            content: "";
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: var(--card);
-        }
-
-        html[data-theme="dark"] .theme-switch i { background: var(--pin); }
-        html[data-theme="dark"] .theme-switch i::after { transform: translateX(14px); background: #f6f4ef; }
 
         .mark img { width: 22px; height: 28px; display: block; }
 
@@ -157,17 +89,7 @@
             cursor: pointer;
         }
 
-        .side .theme-switch {
-            display: inline-flex;
-            gap: 0;
-            width: auto;
-            padding: 0;
-            border-radius: 0;
-            background: transparent;
-            font-weight: 400;
-        }
-
-        .side nav a.on { background: var(--ink); color: var(--card); }
+        .side nav a.on { background: var(--solid); color: var(--on-solid); }
         .side nav a.map-link { color: var(--pin); }
 
         .nav-count {
@@ -175,8 +97,8 @@
             min-width: 20px;
             padding: 1px 6px;
             border-radius: 999px;
-            background: var(--pin);
-            color: #fff;
+            background: var(--solid);
+            color: var(--on-solid);
             font-size: 12px;
             font-weight: 700;
             text-align: center;
@@ -188,8 +110,8 @@
             display: inline-block;
             padding: 2px 8px;
             border-radius: 999px;
-            background: var(--pin);
-            color: #fff;
+            background: var(--solid);
+            color: var(--on-solid);
             font-size: 12px;
             font-weight: 700;
         }
@@ -262,11 +184,11 @@
 
         .page-head .actions .solid,
         .cell-actions .solid,
-        .button.solid { background: var(--ink); color: var(--card); }
+        .button.solid { background: var(--solid); color: var(--on-solid); }
 
         .page-head .actions .danger,
         .cell-actions .danger,
-        .button.danger { background: #c5362b; color: #fff; }
+        .button.danger { background: var(--danger); color: var(--on-danger); }
 
         .page-head .actions .good,
         .cell-actions .good { background: #1f7a4d; color: #fff; }
@@ -284,11 +206,9 @@
             margin: 0 0 16px;
         }
 
-        .status { background: #e7f0e4; color: #1c1b19; }
-        .error { background: #fde8e2; color: #1c1b19; }
+        .status { background: var(--notice-bg); color: var(--notice-ink); }
+        .error { background: rgba(255, 90, 80, 0.16); color: var(--danger); }
 
-        html[data-theme="dark"] .status { background: #1a2e24; color: #b7e4c7; }
-        html[data-theme="dark"] .error { background: #3a221c; color: #f6f4ef; }
 
         table { width: 100%; border-collapse: collapse; }
 
@@ -334,8 +254,8 @@
 
         .filters a.on {
             border-color: var(--ink);
-            background: var(--ink);
-            color: var(--card);
+            background: var(--solid);
+            color: var(--on-solid);
         }
 
         .filters .count {
@@ -351,14 +271,12 @@
             padding: 3px 10px;
             font-size: 13px;
             font-weight: 700;
-            background: #e7f0e4;
-            color: #1c1b19;
+            background: var(--notice-bg);
+            color: var(--notice-ink);
         }
 
-        .pill.off { background: #fde8e2; color: var(--pin); }
+        .pill.off { background: rgba(255, 90, 80, 0.16); color: var(--danger); }
 
-        html[data-theme="dark"] .pill { background: #1a2e24; color: #b7e4c7; }
-        html[data-theme="dark"] .pill.off { background: #3a221c; color: #e85d2a; }
 
         label { display: block; margin-top: 12px; font-weight: 700; }
 
@@ -484,7 +402,7 @@
             border: 1px solid var(--line);
             border-radius: 14px;
             background: var(--card);
-            box-shadow: 0 14px 32px rgba(28, 27, 25, 0.14);
+            box-shadow: var(--shadow);
         }
 
         .pick-menu button {
@@ -509,22 +427,22 @@
 
         .letter {
             margin: 10px 8px 0;
-            background: #fff;
-            color: #1c1b19;
-            border: 1px solid #e7e4de;
+            background: var(--fill);
+            color: var(--ink);
+            border: 1px solid var(--line);
             border-radius: 16px;
             overflow: hidden;
         }
 
-        .letter-head { padding: 22px 24px 16px; background: #fff; }
+        .letter-head { padding: 22px 24px 16px; background: var(--fill); }
         .letter-head img { display: block; width: 180px; height: auto; }
-        .letter-rule { height: 3px; background: #c2410c; }
+        .letter-rule { height: 3px; background: var(--pin); }
         .letter-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px 0; }
         .letter-bar button {
             border: 0;
             border-radius: 999px;
-            background: #e7e4de;
-            color: #1c1b19;
+            background: var(--fill);
+            color: var(--ink);
             font: inherit;
             font-weight: 700;
             font-size: 13px;
@@ -535,19 +453,19 @@
         .letter-foot {
             margin: 0;
             padding: 14px 24px 18px;
-            background: #f6f4ef;
-            border-top: 1px solid #e7e4de;
+            background: var(--fill);
+            border-top: 1px solid var(--line);
             font-size: 13px;
             line-height: 1.5;
-            color: #5e5a54;
+            color: var(--muted);
         }
-        .letter-foot a { color: #c2410c; }
+        .letter-foot a { color: var(--pin); }
         .editor-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
         .editor-bar button {
             border: 0;
             border-radius: 999px;
-            background: #fff;
-            color: #1c1b19;
+            background: var(--fill);
+            color: var(--ink);
             font: inherit;
             font-weight: 700;
             font-size: 13px;
@@ -556,13 +474,13 @@
         }
         .editor {
             min-height: 180px;
-            background: #fff;
-            color: #1c1b19;
+            background: var(--fill);
+            color: var(--ink);
             border-radius: 14px;
             padding: 12px 14px;
             line-height: 1.5;
         }
-        .editor:focus { outline: 2px solid #c2410c; }
+        .editor:focus { outline: 2px solid var(--pin); }
 
         .venue-search {
             display: flex;
@@ -576,8 +494,8 @@
         .venue-search button {
             border: 0;
             border-radius: 999px;
-            background: var(--ink);
-            color: var(--card);
+            background: var(--solid);
+            color: var(--on-solid);
             font: inherit;
             font-weight: 700;
             padding: 12px 16px;
@@ -602,8 +520,8 @@
         .form-actions button {
             border: 0;
             border-radius: 999px;
-            background: var(--ink);
-            color: var(--card);
+            background: var(--solid);
+            color: var(--on-solid);
             font: inherit;
             font-weight: 700;
             padding: 10px 16px;
@@ -636,7 +554,7 @@
             text-align: center;
         }
 
-        .pager .on { background: var(--ink); color: var(--card); }
+        .pager .on { background: var(--solid); color: var(--on-solid); }
         .pager .off { color: var(--faint); }
         .pager .gap { background: transparent; min-width: 0; padding: 8px 2px; color: var(--muted); }
 
@@ -692,7 +610,7 @@
             background: var(--field);
         }
 
-        .switch input:checked + i { background: var(--ink); }
+        .switch input:checked + i { background: var(--solid); }
         .switch input:checked + i::after { transform: translateX(18px); }
         .switch input:focus-visible + i { outline: 2px solid var(--pin); outline-offset: 2px; }
         .switch.compact { margin-top: 0; position: relative; }
@@ -713,7 +631,7 @@
     <div class="shell">
         <aside class="side">
             <div class="brand-row">
-                <a class="mark" href="{{ route('admin.devices') }}"><img src="{{ asset('brand/icon.svg') }}" alt="" width="22" height="28"><span><i>KO</i>staa</span></a>
+                <a class="mark" href="{{ route('admin.devices') }}">@include('partials.logo', ['height' => 28])<span>Kostaa</span></a>
                 <button type="button" class="theme-switch" id="theme-switch" aria-pressed="false" aria-label="Тъмен режим"><i aria-hidden="true"></i></button>
             </div>
             <nav>
@@ -742,13 +660,13 @@
             var button = document.getElementById('theme-switch');
             if (!button) return;
             function paint(dark) {
-                if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-                else document.documentElement.removeAttribute('data-theme');
+                if (dark) document.documentElement.removeAttribute('data-theme');
+                else document.documentElement.setAttribute('data-theme', 'light');
                 button.setAttribute('aria-pressed', dark ? 'true' : 'false');
             }
-            paint(document.documentElement.getAttribute('data-theme') === 'dark');
+            paint(document.documentElement.getAttribute('data-theme') !== 'light');
             button.addEventListener('click', function () {
-                var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+                var dark = document.documentElement.getAttribute('data-theme') === 'light';
                 paint(dark);
                 try { localStorage.setItem('kostaa-theme', dark ? 'dark' : 'light'); } catch (e) {}
             });

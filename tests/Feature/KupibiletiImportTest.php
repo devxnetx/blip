@@ -116,9 +116,8 @@ class KupibiletiImportTest extends TestCase
 
         $this->get('/map')
             ->assertOk()
-            ->assertSee('data-category="art"', false)
-            ->assertSee('data-category="sport"', false)
-            ->assertDontSee('data-category="event"', false);
+            ->assertSee('"art":', false)
+            ->assertSee('"sport":', false);
 
         $this->assertFalse($this->sawStreet);
         $hall = collect($this->queries)->first(fn (array $query): bool => str_contains((string) ($query['q'] ?? ''), 'Младост'));

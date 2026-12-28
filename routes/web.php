@@ -31,8 +31,8 @@ Route::get('/', function () {
         'appStoreUrl' => config('blip.app_store_url'),
         'playStoreUrl' => config('blip.play_store_url'),
         'preview' => LinkPreview::page(
-            'Kostaa — бележка, която изчезва',
-            'Остави кратка бележка там, където стоиш. Добави снимка, ако искаш. Стои на сива карта, докато таймерът изтече.',
+            'Kostaa — събитията и бележките около теб, на карта',
+            'Виж какво се случва в твоя град: концерти, театър, спорт и изложби на картата. Остави и кратка бележка там, където стоиш.',
             rtrim(request()->getSchemeAndHttpHost(), '/').'/',
         ),
     ]);
@@ -45,7 +45,7 @@ Route::get('/contact', [SiteController::class, 'contact'])->name('contact');
 Route::post('/contact', [SiteController::class, 'storeContact'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
-Route::get('/support', [SiteController::class, 'support'])->name('support');
+Route::redirect('/support', '/', 301);
 Route::get('/privacy', [SiteController::class, 'privacy'])->name('privacy');
 Route::get('/terms', [SiteController::class, 'terms'])->name('terms');
 Route::redirect('/history', '/media', 301);
@@ -54,13 +54,10 @@ Route::get('/sitemap', [SiteController::class, 'karta'])->name('karta');
 Route::get('/api', [SiteController::class, 'api'])->name('api.docs');
 Route::get('/embeds', [EmbedController::class, 'docs'])->name('embeds');
 Route::get('/embed/items', [EmbedController::class, 'items'])->middleware('throttle:120,1')->name('embed.items');
-Route::get('/embed/pins', [EmbedController::class, 'show'])->defaults('mode', 'pins')->name('embed.pins');
-Route::get('/embed/clusters', [EmbedController::class, 'show'])->defaults('mode', 'clusters')->name('embed.clusters');
-Route::get('/embed/pins/{partner}', [EmbedController::class, 'partner'])->defaults('mode', 'pins')->where('partner', '[a-z0-9-]+')->name('embed.pins.partner');
-Route::get('/embed/clusters/{partner}', [EmbedController::class, 'partner'])->defaults('mode', 'clusters')->where('partner', '[a-z0-9-]+')->name('embed.clusters.partner');
-Route::get('/embed', [EmbedController::class, 'legacy'])->name('embed');
+Route::get('/embed/{kind}/{partner?}', [EmbedController::class, 'old'])->whereIn('kind', ['pins', 'clusters'])->where('partner', '[a-z0-9-]+');
+Route::get('/embed', [EmbedController::class, 'show'])->name('embed');
 Route::get('/embed/{partner}/items', [EmbedController::class, 'partnerItems'])->where('partner', '[a-z0-9-]+')->middleware('throttle:120,1')->name('embed.partner.items');
-Route::get('/embed/{partner}', [EmbedController::class, 'legacyPartner'])->where('partner', '[a-z0-9-]+')->name('embed.partner');
+Route::get('/embed/{partner}', [EmbedController::class, 'partner'])->where('partner', '[a-z0-9-]+')->name('embed.partner');
 Route::get('/pins', [PinPageController::class, 'index'])->name('pins');
 Route::get('/pins/{city}', [PinPageController::class, 'city'])->where('city', '[a-z0-9-]+')->name('pins.city');
 Route::get('/pins/{city}/{pin}', [PinPageController::class, 'show'])->where(['city' => '[a-z0-9-]+', 'pin' => '[a-z0-9-]+'])->name('pins.show');

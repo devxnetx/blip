@@ -8,7 +8,9 @@ globalThis.KostaaClusters = (() => {
   const STEP = 2;
   const MIN_LEVEL = 4 * STEP;
   const MAX_LEVEL = 18 * STEP;
-  const RADIUS = 60;
+  // The room that one card and its two lines of text need, in pixels.
+  const WIDTH = 94;
+  const HEIGHT = 104;
 
   function mercator(latitude, longitude) {
     const limited = Math.max(-85, Math.min(85, latitude));
@@ -24,11 +26,12 @@ globalThis.KostaaClusters = (() => {
     return b.pins.length - a.pins.length || a.id - b.id;
   }
 
-  function mergeLevel(nodes, reach) {
+  function mergeLevel(nodes, wide, tall) {
     const cells = new Map();
-    const cellOf = (value) => Math.floor(value / reach);
+    const columnOf = (value) => Math.floor(value / wide);
+    const rowOf = (value) => Math.floor(value / tall);
     nodes.forEach((node) => {
-      const key = `${cellOf(node.x)}:${cellOf(node.y)}`;
+      const key = `${columnOf(node.x)}:${rowOf(node.y)}`;
       const cell = cells.get(key);
       if (cell) {
         cell.push(node);
@@ -45,12 +48,12 @@ globalThis.KostaaClusters = (() => {
       }
       taken.add(node);
       const near = [];
-      const column = cellOf(node.x);
-      const row = cellOf(node.y);
+      const column = columnOf(node.x);
+      const row = rowOf(node.y);
       for (let x = column - 1; x <= column + 1; x += 1) {
         for (let y = row - 1; y <= row + 1; y += 1) {
           (cells.get(`${x}:${y}`) || []).forEach((other) => {
-            if (!taken.has(other) && Math.hypot(other.x - node.x, other.y - node.y) < reach) {
+            if (!taken.has(other) && Math.abs(other.x - node.x) < wide && Math.abs(other.y - node.y) < tall) {
               taken.add(other);
               near.push(other);
             }
@@ -71,7 +74,7 @@ globalThis.KostaaClusters = (() => {
   }
 
   function build(pins, options = {}) {
-    const radius = options.radius || RADIUS;
+    const { width = WIDTH, height = HEIGHT } = options;
     let nodes = pins
       .filter((pin) => Number.isFinite(pin.latitude) && Number.isFinite(pin.longitude))
       .map((pin) => ({
@@ -83,7 +86,8 @@ globalThis.KostaaClusters = (() => {
       }));
     const levels = [];
     for (let level = MAX_LEVEL; level >= MIN_LEVEL; level -= 1) {
-      nodes = mergeLevel(nodes, radius / (WORLD * 2 ** (level / STEP)));
+      const scale = WORLD * 2 ** (level / STEP);
+      nodes = mergeLevel(nodes, width / scale, height / scale);
       levels[level] = nodes;
     }
     const owners = [];
@@ -131,5 +135,19 @@ globalThis.KostaaClusters = (() => {
       .slice(0, limit);
   }
 
-  return { STEP, MIN_LEVEL, MAX_LEVEL, RADIUS, build, levelFor, cover };
+  // The words under a card: one name on two lines, or two names and how many more there are.
+  function caption(node, first = null, [one, many] = ['събитие', 'събития']) {
+    const pins = cover(node, node.pins.length);
+    const names = [];
+    [...(first ? [first] : []), ...pins].forEach((pin) => {
+      const name = String(pin.message || '').trim();
+      if (name && names.length < 2 && !names.includes(name)) {
+        names.push(name);
+      }
+    });
+    const more = node.pins.length - names.length;
+    return { names, more: node.pins.length > 1 && more > 0 ? `+ още ${more} ${more === 1 ? one : many}` : '' };
+  }
+
+  return { STEP, MIN_LEVEL, MAX_LEVEL, WIDTH, HEIGHT, build, levelFor, cover, caption };
 })();

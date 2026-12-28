@@ -29,7 +29,7 @@ class LinkPreview
      */
     public static function forPin(?Pin $pin): array
     {
-        $page = self::page('Карта — Kostaa', self::FALLBACK_DESCRIPTION, self::root().'/map');
+        $page = self::page('Карта на събитията в България — Kostaa', 'Концерти, театър, спорт и изложби на картата. Избери град и ден и виж какво се случва около теб.', self::root().'/map');
 
         if ($pin === null || ! $pin->isPublic() || $pin->suppressed_at !== null) {
             return $page;
@@ -43,7 +43,8 @@ class LinkPreview
             'description' => $description !== '' ? $description : self::FALLBACK_DESCRIPTION,
             'image' => $image,
             'image_type' => self::imageType($image),
-            'url' => self::root().'/map?pin='.$pin->id,
+            // The page of the event is the one that search engines should keep.
+            'url' => self::root().(($pin->isAnonymous() ? null : PinPage::path($pin)) ?? '/map?pin='.$pin->id),
         ];
     }
 
@@ -72,7 +73,7 @@ class LinkPreview
 
     public static function logo(): string
     {
-        return self::root().'/brand/banner-og.png';
+        return self::root().'/brand/banner-og.png?v=2';
     }
 
     private static function root(): string

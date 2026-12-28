@@ -18,14 +18,15 @@ class PinPageTest extends TestCase
     {
         $phone = ['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'];
 
-        $this->withHeaders($phone)->get('/pins/sofiia')->assertOk()->assertSee('board is-list', false);
+        $this->pin('Концерт', 42.6977, 23.3219);
+        $this->withHeaders($phone)->get('/pins/sofiia')->assertOk()->assertSee('id="day-strip"', false);
         $this->withHeaders($phone)->get('/pins/sofiia?list=1')
             ->assertOk()
-            ->assertSee('board is-list', false);
+            ->assertSee('id="day-strip"', false);
         $this->get('/map')
             ->assertOk()
             ->assertSee('id="map-fallback"', false)
-            ->assertSee('/pins/sofiia?list=1', false)
+            ->assertSee('/pins/sofiia"', false)
             ->assertDontSee('unpkg.com', false);
     }
 
@@ -67,38 +68,25 @@ class PinPageTest extends TestCase
 
         $this->get('/pins')
             ->assertOk()
-            ->assertSee('Градове')
+            ->assertSee('<h1>Събития в България</h1>', false)
             ->assertSee('Стара Загора')
-            ->assertSee('Избери град, после пин.')
-            ->assertSee('Пинове')
-            ->assertSee('class="map-link"', false)
-            ->assertSee('id="pin-map"', false)
-            ->assertSee('.maplibregl-map', false)
-            ->assertSee('font-family: "Sofia Sans", sans-serif', false)
+            ->assertSee('3 събития')
             ->assertDontSee('id="admin-cog"', false);
 
         $this->get('/pins/stara-zagora')
             ->assertOk()
+            ->assertSee('<h1>Събития в Стара Загора</h1>', false)
+            ->assertSee('<title>Събития в Стара Загора днес и тази седмица — Kostaa</title>', false)
+            ->assertSee('"@type": "ItemList"', false)
+            ->assertSeeInOrder(['Всички', '3'])
             ->assertSee($here->message)
             ->assertSee($sport->message)
             ->assertSee($far->message)
             ->assertDontSee($sofia->message)
-            ->assertSee('Избери пин от списъка.')
-            ->assertSee('Всички')
-            ->assertSee('href="'.$path, false)
+            ->assertSee('data-kind="sport" aria-pressed="false"', false)
+            ->assertSee('href="'.$path.'" data-kind="event" data-from="1" data-to="', false)
             ->assertSee('/storage/pins/match.jpg', false)
             ->assertDontSee('stay22.com/embed', false);
-
-        $this->get('/pins/stara-zagora?category=sport')
-            ->assertOk()
-            ->assertSee($sport->message)
-            ->assertDontSee($here->message)
-            ->assertDontSee($far->message);
-
-        $this->get('/pins/stara-zagora?km=1')
-            ->assertOk()
-            ->assertSee($here->message)
-            ->assertDontSee($far->message);
 
         $this->get($path)
             ->assertOk()
@@ -112,8 +100,6 @@ class PinPageTest extends TestCase
             ->assertSee('application/ld+json', false)
             ->assertSee('"@type": "Event"', false)
             ->assertSee('OfflineEventAttendanceMode', false)
-            ->assertDontSee('id="pin-map"', false)
-            ->assertDontSee('class="bubble"', false)
             ->assertSee('class="stay-map"', false)
             ->assertSee('Места за настаняване')
             ->assertSee('https://www.stay22.com/embed/gm?', false)
@@ -130,7 +116,6 @@ class PinPageTest extends TestCase
             ->assertSee('Докладът е изпратен.')
             ->assertSee('class="pin-head"', false)
             ->assertSee('class="pin-foot"', false)
-            ->assertDontSee('min-width: 1460px', false)
             ->assertSee('viewmode=map', false)
             ->assertSee('hotelsapi=booking', false)
             ->assertSee('showhotels=true', false)
@@ -146,7 +131,6 @@ class PinPageTest extends TestCase
 
         $this->get(PinPage::path($sport))
             ->assertOk()
-            ->assertDontSee('id="pin-map"', false)
             ->assertSee('class="stay-map"', false)
             ->assertSee('/storage/pins/match.jpg', false)
             ->assertSee('markerimage=', false)
@@ -175,8 +159,8 @@ class PinPageTest extends TestCase
         $this->get('/pins', ['User-Agent' => $iphone])->assertOk()->assertSee('class="phone-bar"', false);
         $this->get('/pins/stara-zagora', ['User-Agent' => $iphone])
             ->assertOk()
-            ->assertSee('<h1>Стара Загора</h1>', false)
-            ->assertSee('class="city-strip"', false)
+            ->assertSee('<h1>Събития в Стара Загора</h1>', false)
+            ->assertSee('id="city-pick"', false)
             ->assertSee('href="'.route('map', ['city' => 'stara-zagora']).'"', false)
             ->assertSee('Концерт на площада');
         $this->get($path, ['User-Agent' => $android])
@@ -185,9 +169,8 @@ class PinPageTest extends TestCase
             ->assertSee('Отвори в картата')
             ->assertSee('id="nav-burger"', false)
             ->assertSee('id="site-menu"', false)
-            ->assertSee('position: sticky', false)
             ->assertSee('class="back-link"', false)
-            ->assertSee('Още в Стара Загора')
+            ->assertSee('Събития в Стара Загора')
             ->assertSee('href="'.route('pins').'"', false);
         $this->get($path, ['User-Agent' => $googlebot])->assertOk();
 
@@ -207,7 +190,8 @@ class PinPageTest extends TestCase
         $live = $this->pin('Жив пин', 42.4258, 25.6345, ['source' => 'eventibg']);
         $expired = $this->pin('Стар пин', 42.4258, 25.6345, ['expires_at' => now()->subMinute()]);
 
-        $this->get('/pins/stara-zagora/'.PinPage::token($expired))->assertNotFound();
+        $this->get('/pins/stara-zagora/'.PinPage::token($expired))->assertNotFound()
+            ->assertSee('Това събитие приключи.')->assertSee($live->message)->assertSee('name="robots" content="noindex"', false);
         $this->get('/pins/no-such-city')->assertNotFound();
 
         $this->get('/sitemap.xml')
@@ -218,13 +202,13 @@ class PinPageTest extends TestCase
             ->assertDontSee('/about</loc>', false)
             ->assertSee('/how</loc>', false)
             ->assertSee('/contact</loc>', false)
-            ->assertSee('/support</loc>', false)
+            ->assertDontSee('/support</loc>', false)
             ->assertSee('/map</loc>', false)
             ->assertSee('/media</loc>', false)
             ->assertDontSee('/history</loc>', false)
             ->assertSee('/sitemap</loc>', false)
             ->assertSee('/pins</loc>', false)
-            ->assertSee('/pins?category=seeking</loc>', false)
+            ->assertDontSee('?category=', false)
             ->assertSee('/pins/stara-zagora</loc>', false)
             ->assertDontSee('discord.com', false)
             ->assertSee(PinPage::path($live), false)
@@ -236,12 +220,9 @@ class PinPageTest extends TestCase
             ->assertHeader('content-type', 'text/html; charset=UTF-8')
             ->assertSee('Страници')
             ->assertSee('Градове')
-            ->assertSee('Категории')
             ->assertSee('Стара Загора')
-            ->assertSee('Търся')
             ->assertSee('Как работи')
             ->assertSee('/pins/stara-zagora', false)
-            ->assertSee('/pins?category=seeking', false)
             ->assertDontSee('<urlset', false);
 
         $this->get('/robots.txt')
@@ -285,9 +266,9 @@ class PinPageTest extends TestCase
         $board->assertSee($note->message)
             ->assertSee($event->message);
         $html = $board->getContent();
-        $this->assertStringContainsString('href="'.$notePath.'?km=18" rel="nofollow" data-nosnippet', $html);
-        $this->assertStringContainsString('href="'.$eventPath.'?km=18"', $html);
-        $this->assertStringNotContainsString('href="'.$eventPath.'?km=18" rel="nofollow"', $html);
+        $this->assertStringContainsString('href="'.$notePath.'" data-kind="" data-from="0" data-to="0" rel="nofollow" data-nosnippet', $html);
+        $this->assertStringContainsString('href="'.$eventPath.'"', $html);
+        $this->assertSame(1, substr_count($html, 'data-nosnippet'));
 
         $this->get('/sitemap.xml')
             ->assertOk()

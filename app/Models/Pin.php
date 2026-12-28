@@ -631,7 +631,9 @@ class Pin extends Model
     {
         $url = $this->imageUrl();
 
-        if ($url === null || ! PinPhoto::hasThumb($this->image_path)) {
+        $made = $url === null ? null : PinPhoto::thumbTime($this->image_path);
+
+        if ($made === null) {
             return $url;
         }
 
@@ -639,7 +641,7 @@ class Pin extends Model
             return $url.'?size=thumb';
         }
 
-        return rtrim(request()->getSchemeAndHttpHost(), '/').'/storage/'.PinPhoto::thumbKey((string) $this->image_path);
+        return rtrim(request()->getSchemeAndHttpHost(), '/').'/storage/'.PinPhoto::thumbKey((string) $this->image_path).'?v='.$made;
     }
 
     public function deleteImage(): void

@@ -12,6 +12,7 @@ let browseCategory = '';
 let browseLimit = LIST_STEP;
 let browseLook = '';
 let browseBefore = 'peek';
+let desktopList = false;
 
 const safeBottom = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0;
 
@@ -62,6 +63,9 @@ function dayTitle(pin, now = Date.now()) {
 
 // The short time in a row. The day already stands above the row.
 function rowWhen(pin, now = Date.now()) {
+  if (FEED && !pin.starts_at) {
+    return pin.price;
+  }
   if (pin.starts_at && Date.parse(pin.starts_at) > now) {
     return clockInSofia(new Date(pin.starts_at));
   }
@@ -107,10 +111,16 @@ function eventRow(pin, now) {
   title.textContent = pin.message;
   const facts = document.createElement('span');
   facts.className = 'facts';
-  facts.append(fact(CALENDAR_ICON, rowWhen(pin, now), timeHot(pin, now)));
-  const place = cityNameFor(pin);
+  const when = rowWhen(pin, now);
+  if (when) {
+    facts.append(fact(FEED && !pin.starts_at ? '' : CALENDAR_ICON, when, timeHot(pin, now)));
+  }
+  const kind = categoryLabel(pin.category);
+  const place = listCity() ? '' : cityNameFor(pin);
   if (place) {
     facts.append(fact(PLACE_ICON, place));
+  } else if (kind) {
+    facts.append(fact('', kind));
   }
   copy.append(title, facts);
   row.append(face, copy);
@@ -143,13 +153,24 @@ function browseRows() {
     const ids = new Set(browseGroup);
     return shownPins().filter((pin) => ids.has(pin.id)).sort(byStart);
   }
+  // Inside a city the list holds the whole city, so its number is the one in the list of cities.
+  // Far from every city, or over several of them, it holds what the map shows.
+  const city = listCity();
+  if (city) {
+    return shownPins().filter((pin) => cityNameFor(pin) === city).sort(byStart);
+  }
   const view = openView();
   return shownPins().filter((pin) => covers(pin, view)).sort(byStart);
 }
 
+function listCity() {
+  return map.getZoom() >= 9.5 ? currentCityName('') : '';
+}
+
 function paintCategories(rows) {
   const root = document.getElementById('browse-categories');
-  const found = [...new Set(rows.map((pin) => pin.category).filter((id) => categoryLabel(id)))];
+  const size = (id) => rows.filter((pin) => pin.category === id).length;
+  const found = [...new Set(rows.map((pin) => pin.category).filter((id) => categoryLabel(id)))].sort((a, b) => size(b) - size(a));
   if (browseCategory && !found.includes(browseCategory)) {
     browseCategory = '';
   }
@@ -162,6 +183,9 @@ function paintCategories(rows) {
     button.type = 'button';
     button.className = id === browseCategory ? 'chip on' : 'chip';
     button.textContent = id ? categoryLabel(id) : 'Всички';
+    const count = document.createElement('small');
+    count.textContent = String(id ? size(id) : rows.length);
+    button.append(count);
     button.addEventListener('click', () => {
       browseCategory = id;
       browseLimit = LIST_STEP;
@@ -178,12 +202,13 @@ function renderBrowse() {
   }
   const all = browseRows();
   const title = document.getElementById('browse-title');
-  const city = currentCityName('');
-  title.textContent = all.length ? eventCount(all.length) : 'Тук няма събития';
+  const city = listCity();
+  title.textContent = all.length ? eventCount(all.length) : (FEED ? 'Тук няма места' : 'Тук няма събития');
   document.getElementById('browse-place').textContent = browseGroup
     ? 'на това място'
-    : (all.length ? (city ? `около ${city}` : 'в този изглед') : 'Премести картата или избери град');
-  document.getElementById('browse-close').hidden = !browseGroup;
+    : (all.length ? (city ? `в ${city}` : 'в този изглед') : 'Премести картата или избери град');
+  document.getElementById('browse-close').hidden = !browseGroup && !desktopMap();
+  document.getElementById('open-pins').setAttribute('aria-expanded', String(!browseEl.hidden));
 
   // A resting drawer shows only its title, so its rows wait until it is opened.
   if (!desktopMap() && browseSheet.rest() === 'peek') {
@@ -201,7 +226,7 @@ function renderBrowse() {
   let day = '';
   rows.slice(0, browseLimit).forEach((pin) => {
     const next = dayTitle(pin, now);
-    if (next !== day) {
+    if (next !== day && !(FEED && !pin.starts_at)) {
       day = next;
       const heading = document.createElement('h3');
       heading.textContent = next;
@@ -252,7 +277,6 @@ function openGroup(node) {
   if (!panel.hidden) {
     closePanel();
   }
-  setPinsOpen(false);
   browseGroup = node.pins.map((pin) => pin.id);
   browseCategory = '';
   browseLimit = LIST_STEP;
@@ -277,13 +301,23 @@ function closeGroup() {
   browseGroup = null;
   document.getElementById('browse-zoom').hidden = true;
   if (desktopMap()) {
-    browseEl.hidden = true;
+    browseEl.hidden = !desktopList;
+    renderBrowse();
   }
+}
+
+// On a wide screen the list opens and closes beside the map.
+function toggleDesktopList() {
+  desktopList = browseEl.hidden;
+  browseEl.hidden = !desktopList;
+  browseLook = '';
+  renderBrowse();
 }
 
 function showBrowse(name) {
   if (desktopMap()) {
-    browseEl.hidden = !browseGroup;
+    browseEl.hidden = !browseGroup && !desktopList;
+    renderBrowse();
     return;
   }
   browseSheet.show(name);
@@ -296,6 +330,9 @@ function hideBrowse() {
 }
 
 document.getElementById('browse-close').addEventListener('click', () => {
+  if (!browseGroup) {
+    desktopList = false;
+  }
   closeGroup();
   showBrowse('peek');
 });

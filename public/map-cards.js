@@ -49,7 +49,7 @@ globalThis.KostaaCards = (() => {
     card.className = 'card is-note';
   }
 
-  function create(map, { onPress }) {
+  function create(map, { onPress, nouns }) {
     let tree = null;
     let level = null;
     let known = '';
@@ -57,14 +57,15 @@ globalThis.KostaaCards = (() => {
     let shown = new Map();
 
     function paint(entry) {
-      const { node, spot, stack, badge } = entry;
+      const { node, spot, stack, words } = entry;
       const holds = selectedId != null && node.pins.some((pin) => pin.id === selectedId);
       let cards = KostaaClusters.cover(node);
       if (holds && !cards.some((pin) => pin.id === selectedId)) {
         cards = [node.pins.find((pin) => pin.id === selectedId), ...cards.slice(0, 2)];
       }
       const count = node.pins.length;
-      const look = [count, holds, ...cards.map((pin) => [
+      const { names, more } = KostaaClusters.caption(node, holds ? cards.find((pin) => pin.id === selectedId) : null, nouns);
+      const look = [count, holds, more, ...names, ...cards.map((pin) => [
         pin.id, photoOf(pin), photoOf(pin) ? '' : `${pin.starts_at || ''}${pin.message}`,
       ])].join('|');
       if (entry.look === look) {
@@ -98,13 +99,21 @@ globalThis.KostaaCards = (() => {
         }
       });
       stack.className = `stack has-${next.length}`;
-      badge.hidden = count < 2;
-      badge.textContent = count > 99 ? '99+' : String(count);
+      words.className = names.length === 1 ? 'words is-one' : 'words';
+      words.replaceChildren(...names.map((name) => {
+        const line = document.createElement('span');
+        line.textContent = name;
+        return line;
+      }));
+      if (more) {
+        const rest = document.createElement('small');
+        rest.textContent = more;
+        words.append(rest);
+      }
       spot.classList.toggle('is-selected', holds);
       const label = count > 1 ? `${count} събития на това място` : node.pins[0].message;
       spot.setAttribute('aria-label', label);
-      spot.title = count > 1 ? '' : node.pins[0].message;
-      // The lower card is on top, so it can cover a foot but never a number.
+            // The lower card is on top, so it never covers the words of another.
       entry.element.style.zIndex = String(holds ? 2000000 : Math.round((90 - node.latitude) * 10000));
     }
 
@@ -115,18 +124,15 @@ globalThis.KostaaCards = (() => {
       spot.type = 'button';
       spot.className = 'spot';
       const stack = document.createElement('span');
-      const badge = document.createElement('b');
-      badge.className = 'badge';
-      const tail = document.createElement('i');
-      tail.className = 'spot-tail';
-      spot.append(stack, tail, badge);
+      const words = document.createElement('span');
+      spot.append(stack, words);
       element.append(spot);
-      const entry = { node, element, spot, stack, badge, look: '' };
+      const entry = { node, element, spot, stack, words, look: '' };
       spot.addEventListener('click', (event) => {
         event.stopPropagation();
         onPress(entry.node);
       });
-      entry.marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+      entry.marker = new maplibregl.Marker({ element, anchor: 'center' })
         .setLngLat([node.longitude, node.latitude])
         .addTo(map);
       paint(entry);

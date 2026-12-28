@@ -28,12 +28,27 @@ class PartnerController extends Controller
         return response()->json(['times' => PartnerEvents::times()]);
     }
 
+    public function event(int $event): JsonResponse
+    {
+        $found = PartnerEvents::find($event);
+
+        return $found === null
+            ? response()->json(['message' => 'This event is over or does not exist.'], 404)
+            : response()->json(['data' => $found]);
+    }
+
     public function events(Request $request): JsonResponse
     {
         $data = $request->validate([
             'city' => ['nullable', 'string', 'max:80'],
             'type' => ['nullable', 'string', 'max:40'],
             'time' => ['nullable', 'string', Rule::in(array_keys(PartnerEvents::TIMES))],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
+            'q' => ['nullable', 'string', 'max:80'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'radius' => ['nullable', 'numeric', 'between:0.1,100'],
             'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'between:1,100'],
         ]);
@@ -57,6 +72,12 @@ class PartnerController extends Controller
             'city' => $city,
             'type' => $type,
             'time' => $data['time'] ?? 'all',
+            'from' => $data['from'] ?? null,
+            'to' => $data['to'] ?? null,
+            'q' => $data['q'] ?? null,
+            'latitude' => isset($data['latitude']) ? (float) $data['latitude'] : null,
+            'longitude' => isset($data['longitude']) ? (float) $data['longitude'] : null,
+            'radius' => isset($data['radius']) ? (float) $data['radius'] : null,
             'page' => (int) ($data['page'] ?? 1),
             'limit' => (int) ($data['limit'] ?? 50),
         ]));

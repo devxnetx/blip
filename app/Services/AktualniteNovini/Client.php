@@ -63,7 +63,7 @@ class Client
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'image/jpeg,image/png,image/webp',
             ])->connectTimeout(10)->timeout(25)->get($url);
         } catch (ConnectionException) {
@@ -118,7 +118,7 @@ class Client
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'application/json',
             ])->connectTimeout(10)->timeout(25)->get($url, $query);
         } catch (ConnectionException) {

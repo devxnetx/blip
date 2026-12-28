@@ -42,7 +42,7 @@ class ReportFeedTest extends TestCase
         $this->assertSame('abusive', Report::query()->firstOrFail()->reason);
 
         Http::assertSent(function ($request) use ($pin): bool {
-            return ($request['content'] ?? null) === 'User reported abusive pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+            return ($request['content'] ?? null) === 'User reported abusive pin [#'.$pin->id.'](https://kostaa.bg/map?pin='.$pin->id.')';
         });
 
         $this->withHeader('X-Device-Id', $viewer)
@@ -75,7 +75,7 @@ class ReportFeedTest extends TestCase
             ->assertJsonPath('deleted', false);
 
         Http::assertSent(function ($request) use ($pin): bool {
-            return ($request['content'] ?? null) === 'User reported wrong location pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+            return ($request['content'] ?? null) === 'User reported wrong location pin [#'.$pin->id.'](https://kostaa.bg/map?pin='.$pin->id.')';
         });
     }
 
@@ -99,7 +99,7 @@ class ReportFeedTest extends TestCase
 
         $this->assertSame('wrong_info', Report::query()->firstOrFail()->reason);
         Http::assertSent(function ($request) use ($pin): bool {
-            return ($request['content'] ?? null) === 'User reported wrong info pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+            return ($request['content'] ?? null) === 'User reported wrong info pin [#'.$pin->id.'](https://kostaa.bg/map?pin='.$pin->id.')';
         });
     }
 
@@ -115,7 +115,7 @@ class ReportFeedTest extends TestCase
 
         Http::assertSent(function ($request) use ($pin): bool {
             return $request->url() === 'https://discord.com/api/v10/channels/1577244794885767208/messages'
-                && ($request['content'] ?? null) === 'User reported duplicate pin [#'.$pin->id.'](https://kostaa.space/map?pin='.$pin->id.')';
+                && ($request['content'] ?? null) === 'User reported duplicate pin [#'.$pin->id.'](https://kostaa.bg/map?pin='.$pin->id.')';
         });
     }
 

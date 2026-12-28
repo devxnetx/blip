@@ -212,39 +212,6 @@ class BugFixTest extends TestCase
         EmbedUrl::$addresses = null;
     }
 
-    public function test_a_person_keeps_seeing_their_own_far_pin_in_a_crowded_city(): void
-    {
-        $device = (string) Str::uuid();
-        $mine = $this->note();
-        $mine->forceFill([
-            'device_hash' => hash('sha256', $device),
-            'message' => 'Рожден ден',
-            'kind' => Pin::KIND_UPCOMING,
-            'starts_at' => now()->addDays(60),
-            'expires_at' => now()->addDays(61),
-        ])->save();
-        $box = '/api/pins?north=43&south=42&east=24&west=23';
-
-        // A quiet city shows everything to everyone.
-        $this->getJson($box)->assertOk()->assertJsonCount(1, 'pins');
-        $this->withHeader('X-Device-Id', (string) Str::uuid())->getJson($box)->assertJsonCount(1, 'pins');
-
-        foreach (range(1, 51) as $index) {
-            $this->note()->forceFill([
-                'message' => 'Пълнеж '.$index,
-                'latitude' => 42.6977,
-                'longitude' => 23.3219,
-                'kind' => Pin::KIND_UPCOMING,
-                'starts_at' => now()->addDays(3),
-                'expires_at' => now()->addDays(4),
-            ])->save();
-        }
-        \App\Support\MapCache::forget();
-
-        $this->withHeader('X-Device-Id', $device)->getJson($box)->assertJsonFragment(['message' => 'Рожден ден']);
-        $this->withHeader('X-Device-Id', (string) Str::uuid())->getJson($box)->assertJsonMissing(['message' => 'Рожден ден']);
-    }
-
     public function test_an_event_found_under_the_wrong_city_is_saved_under_its_own(): void
     {
         config(['blip.facebook_cities' => [

@@ -14,7 +14,7 @@ class MapEngineTest extends TestCase
     {
         return [
             'map' => ['/map', 'map.js'],
-            'embed' => ['/embed/pins/makaroon', 'embed.js'],
+            'embed' => ['/embed/makaroon', 'map.js'],
         ];
     }
 
@@ -24,6 +24,7 @@ class MapEngineTest extends TestCase
         $this->get($url)
             ->assertOk()
             ->assertSeeInOrder([
+                'map-style.js',
                 'maplibre-gl.js',
                 'map-engine.js',
                 'data-leaflet=',

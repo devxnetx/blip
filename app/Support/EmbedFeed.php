@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -38,7 +39,7 @@ class EmbedFeed
     }
 
     /**
-     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
      */
     public static function forPartner(string $slug): array
     {
@@ -47,17 +48,17 @@ class EmbedFeed
             throw new EmbedException('Няма такъв партньор.');
         }
 
-        return self::cached('embed:partner:'.$slug, fn (): array => self::pull($partner['source'], $partner['transformer']));
+        return self::cached('embed:2:partner:'.$slug, fn (): array => self::pull($partner['source'], $partner['transformer']));
     }
 
     /**
-     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
      */
     public static function forUrl(string $url): array
     {
         $url = EmbedUrl::publicHttps($url);
 
-        return self::cached('embed:url:'.hash('sha256', $url), fn (): array => self::pull($url, 'standard'));
+        return self::cached('embed:2:url:'.hash('sha256', $url), fn (): array => self::pull($url, 'standard'));
     }
 
     /**
@@ -78,7 +79,7 @@ class EmbedFeed
     }
 
     /**
-     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
      */
     public static function pull(string $url, string $transformer): array
     {
@@ -100,7 +101,7 @@ class EmbedFeed
                 },
             ])->withHeaders([
                 'Accept' => 'application/json, text/plain, */*',
-                'User-Agent' => 'KostaaEmbed/1.0',
+                'User-Agent' => 'KostaaEmbed/1.0 (+https://kostaa.bg/embeds)',
             ])->get($url);
         } catch (EmbedException $exception) {
             throw $exception;
@@ -140,7 +141,7 @@ class EmbedFeed
     }
 
     /**
-     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
      */
     public static function standard(array $payload): array
     {
@@ -169,7 +170,7 @@ class EmbedFeed
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}|null
+     * @return array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}|null
      */
     private static function standardRow(array $row): ?array
     {
@@ -209,12 +210,15 @@ class EmbedFeed
             'image' => self::https($row['image'] ?? null),
             'summary' => self::plain($row['summary'] ?? '', 400),
             'price' => $price !== '' ? $price : null,
+            'category' => self::plain($row['category'] ?? '', 40),
+            'starts_at' => self::moment($row['starts_at'] ?? null),
+            'ends_at' => self::moment($row['ends_at'] ?? null),
             'call_to_action' => $link,
         ];
     }
 
     /**
-     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, call_to_action: ?array{label: string, url: string}}>
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
      */
     public static function makaroon(array $payload): array
     {
@@ -255,6 +259,9 @@ class EmbedFeed
                 'image' => self::https($row['image'] ?? null),
                 'summary' => self::plain($row['meta_description'] ?? '', 400),
                 'price' => $shown,
+                'category' => '',
+                'starts_at' => null,
+                'ends_at' => null,
                 'call_to_action' => $url === null ? null : ['label' => 'Купи', 'url' => $url],
             ];
         }
@@ -266,6 +273,21 @@ class EmbedFeed
     private static function text(mixed $value): string
     {
         return is_scalar($value) ? trim((string) $value) : '';
+    }
+
+    /** An ISO time. One without a zone is read as Sofia time. */
+    private static function moment(mixed $value): ?string
+    {
+        $text = self::text($value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $text) !== 1) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($text, 'Europe/Sofia')->utc()->toIso8601String();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private static function plain(mixed $value, int $limit): string

@@ -4,8 +4,8 @@
     "start_url": "/map",
     "scope": "/",
     "display": "standalone",
-    "background_color": "#e7e4de",
-    "theme_color": "#1c1b19",
+    "background_color": "#0c0c0e",
+    "theme_color": "#0c0c0e",
     "lang": "bg",
     "icons": [
         {

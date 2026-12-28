@@ -20,7 +20,7 @@ class DiscordTodayTest extends TestCase
         parent::setUp();
 
         config([
-            'app.url' => 'https://kostaa.space',
+            'app.url' => 'https://kostaa.bg',
             'blip.discord_bot_token' => 'test-token',
             'blip.discord_guild_id' => '1574875809603133562',
         ]);
@@ -69,8 +69,8 @@ class DiscordTodayTest extends TestCase
                 return false;
             }
 
-            return $request['content'] === "**Събития днес в** [Стара Загора](<https://kostaa.space/map?city=stara-zagora&period=today>)\n"
-                ."Концерт на площада · [повече информация](<https://kostaa.space/map?pin={$concert->id}>)";
+            return $request['content'] === "**Събития днес в** [Стара Загора](<https://kostaa.bg/map?city=stara-zagora&period=today>)\n"
+                ."Концерт на площада · [повече информация](<https://kostaa.bg/map?pin={$concert->id}>)";
         });
     }
 
@@ -104,8 +104,7 @@ class DiscordTodayTest extends TestCase
         $this->get('/map?city=stara-zagora&period=today')
             ->assertOk()
             ->assertDontSee('id="period-today"', false)
-            ->assertSee('id="map-filters"', false)
-            ->assertSee('id="desktop-time"', false)
+            ->assertSee('data-when="today"', false)
             ->assertSee('stara-zagora', false);
     }
 
@@ -125,7 +124,7 @@ class DiscordTodayTest extends TestCase
                 return false;
             }
 
-            return $request['content'] === '**Току-що в Стара Загора:** [Жива бележка](<https://kostaa.space/map?pin='.$id.'>)';
+            return $request['content'] === '**Току-що в Стара Загора:** [Жива бележка](<https://kostaa.bg/map?pin='.$id.'>)';
         });
 
         $posts = fn () => collect(Http::recorded())
@@ -169,7 +168,7 @@ class DiscordTodayTest extends TestCase
                 return false;
             }
 
-            return $request['content'] === '**Току-що в Стара Загора:** [Пин от картата](<https://kostaa.space/map?pin='.$id.'>)';
+            return $request['content'] === '**Току-що в Стара Загора:** [Пин от картата](<https://kostaa.bg/map?pin='.$id.'>)';
         });
     }
 

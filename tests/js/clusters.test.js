@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../public/clusters.js';
 
-const { build, levelFor, cover, STEP, MIN_LEVEL, MAX_LEVEL, RADIUS } = globalThis.KostaaClusters;
+const { build, levelFor, cover, caption, STEP, MIN_LEVEL, MAX_LEVEL, WIDTH, HEIGHT } = globalThis.KostaaClusters;
 
 // Real places of the events in Stara Zagora.
 const TOWN = [
@@ -23,8 +23,8 @@ test('one big group comes apart step by step', () => {
     assert.ok(tree.nodes(level).length >= before);
     before = tree.nodes(level).length;
   }
-  assert.ok(tree.nodes(13 * STEP).length >= 4, `only ${tree.nodes(13 * STEP).length} groups at zoom 13`);
-  assert.ok(tree.nodes(15 * STEP).length >= 7);
+  assert.ok(tree.nodes(14 * STEP).length >= 4, `only ${tree.nodes(14 * STEP).length} groups at zoom 14`);
+  assert.ok(tree.nodes(16 * STEP).length >= 7);
 });
 
 test('cards of one level never cover each other', () => {
@@ -33,7 +33,7 @@ test('cards of one level never cover each other', () => {
     const scale = 512 * 2 ** (level / STEP);
     const nodes = tree.nodes(level);
     nodes.forEach((a, index) => nodes.slice(index + 1).forEach((b) => {
-      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) * scale >= RADIUS - 0.001);
+      assert.ok(Math.abs(a.x - b.x) * scale >= WIDTH - 0.001 || Math.abs(a.y - b.y) * scale >= HEIGHT - 0.001);
     }));
   }
 });
@@ -60,7 +60,7 @@ test('splitLevel finds where a group opens, and events at one address never open
   assert.ok(tree.owner(level, whole.id).pins.length < 14);
   const same = tree.owner(MAX_LEVEL, 2082);
   assert.equal(same.pins.length, 2);
-  assert.equal(tree.splitLevel(32, tree.owner(32, 2082)), null);
+  assert.equal(tree.splitLevel(35, tree.owner(35, 2082)), null);
 });
 
 test('levelFor holds still around the edge of a level', () => {
@@ -80,6 +80,15 @@ test('the stack shows photos first, then the soonest event', () => {
     { id: 3, image_url: 'c', starts_at: '2027-01-02T10:00:00Z' },
   ];
   assert.deepEqual(cover({ pins }).map((pin) => pin.id), [3, 2, 1]);
+});
+
+test('a stack names two events and counts the rest', () => {
+  const pin = (id, message) => ({ id, message, created_at: '2027-01-01T10:00:00Z' });
+  const node = { pins: [pin(1, 'Опера'), pin(2, 'Джаз'), pin(3, 'Кино'), pin(4, 'Театър'), pin(5, 'Базар')] };
+  assert.deepEqual(caption(node), { names: ['Опера', 'Джаз'], more: '+ още 3 събития' });
+  assert.deepEqual(caption({ pins: [pin(1, 'Опера')] }), { names: ['Опера'], more: '' });
+  assert.deepEqual(caption({ pins: [pin(1, 'Опера'), pin(2, 'Опера'), pin(3, 'Опера')] }), { names: ['Опера'], more: '+ още 2 събития' });
+  assert.deepEqual(caption(node, node.pins[3]).names, ['Театър', 'Опера']);
 });
 
 test('two thousand pins are grouped quickly', () => {

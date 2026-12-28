@@ -19,8 +19,8 @@ class EmbedController extends Controller
     {
         return view('embeds', [
             'preview' => LinkPreview::page(
-                'Embeds — Kostaa',
-                'Вгради сивата карта на Kostaa. Подаваш JSON, ние показваме точките.',
+                'Карта за твоя сайт — Kostaa',
+                'Сложи картата на Kostaa в своя сайт с твоите събития и места. Даваш адрес на JSON, а картата прави останалото.',
                 url('/embeds'),
             ),
             'example' => [
@@ -33,6 +33,9 @@ class EmbedController extends Controller
                     'image' => 'https://example.com/photo.jpg',
                     'summary' => 'Кратко описание',
                     'price' => '149.00 €',
+                    'category' => 'sport',
+                    'starts_at' => '2027-06-12T09:00:00+03:00',
+                    'ends_at' => '2027-06-12T12:00:00+03:00',
                     'call_to_action' => [
                         'label' => 'Купи',
                         'url' => 'https://example.com/product',
@@ -42,39 +45,39 @@ class EmbedController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $mode = 'pins'): View|Response|RedirectResponse
-    {
-        return $this->map($request, $mode);
-    }
-
-    public function partner(string $partner, string $mode = 'clusters'): View
-    {
-        $found = EmbedFeed::partner($partner);
-        abort_if($found === null, 404);
-
-        return view('embed', [
-            'title' => $found['name'].' — Kostaa',
-            'itemsUrl' => route('embed.partner.items', ['partner' => $partner]),
-            'error' => null,
-            'mode' => $mode === 'clusters' ? 'clusters' : 'pins',
-        ]);
-    }
-
-    public function legacy(Request $request): RedirectResponse
+    /** The map with the list at ?data=. Without an address it explains itself. */
+    public function show(Request $request): Response|RedirectResponse
     {
         $data = $request->query('data');
         if (! is_string($data) || trim($data) === '') {
             return redirect()->route('embeds');
         }
 
-        return redirect()->route('embed.pins', ['data' => $data]);
+        try {
+            EmbedUrl::publicHttps($data);
+        } catch (EmbedException $exception) {
+            return response()->view('embed-error', ['message' => $exception->getMessage()], 422);
+        }
+
+        return $this->map('Карта — Kostaa', route('embed.items', ['data' => $data]));
     }
 
-    public function legacyPartner(string $partner): RedirectResponse
+    public function partner(string $partner): Response
     {
-        abort_if(EmbedFeed::partner($partner) === null, 404);
+        $found = EmbedFeed::partner($partner);
+        abort_if($found === null, 404);
 
-        return redirect()->route('embed.clusters.partner', ['partner' => $partner]);
+        return $this->map($found['name'].' — Kostaa', route('embed.partner.items', ['partner' => $partner]));
+    }
+
+    /** There were two kinds of maps. Their addresses are already in other sites, so they lead to the one that stayed. */
+    public function old(Request $request, string $kind, ?string $partner = null): RedirectResponse
+    {
+        return redirect()->to(
+            ($partner === null ? route('embed') : route('embed.partner', ['partner' => $partner]))
+                .($request->getQueryString() ? '?'.$request->getQueryString() : ''),
+            301,
+        );
     }
 
     public function items(Request $request): JsonResponse
@@ -96,29 +99,12 @@ class EmbedController extends Controller
         return $this->json($request, fn (): array => EmbedFeed::forPartner($partner));
     }
 
-    private function map(Request $request, string $mode): View|Response|RedirectResponse
+    private function map(string $title, string $items): Response
     {
-        $data = $request->query('data');
-        if (! is_string($data) || trim($data) === '') {
-            return redirect()->route('embeds');
-        }
-
-        try {
-            EmbedUrl::publicHttps($data);
-        } catch (EmbedException $exception) {
-            return response()->view('embed', [
-                'title' => 'Embed — Kostaa',
-                'itemsUrl' => null,
-                'error' => $exception->getMessage(),
-                'mode' => $mode === 'clusters' ? 'clusters' : 'pins',
-            ], 422);
-        }
-
-        return view('embed', [
-            'title' => 'Embed — Kostaa',
-            'itemsUrl' => route('embed.items', ['data' => $data]),
-            'error' => null,
-            'mode' => $mode === 'clusters' ? 'clusters' : 'pins',
+        return response()->view('map', [
+            'preview' => LinkPreview::page($title, LinkPreview::FALLBACK_DESCRIPTION, url()->current()),
+            'noindex' => true,
+            'feed' => ['items' => $items],
         ]);
     }
 

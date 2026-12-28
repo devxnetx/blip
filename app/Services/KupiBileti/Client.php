@@ -69,7 +69,7 @@ class Client
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
                 'Referer' => 'https://kupibileti.bg/',
             ])->connectTimeout(10)->timeout(25)->get($url);

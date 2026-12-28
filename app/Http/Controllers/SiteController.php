@@ -36,9 +36,10 @@ class SiteController extends Controller
     public function how(): View
     {
         return view('how', [
+            'soon' => PinPage::soonest(PinPage::directory(), 4),
             'preview' => $this->preview(
                 'Как работи — Kostaa',
-                'Пин се пуска само там, където стоиш. Предстоящо събитие се вижда веднага и чака часа си.',
+                'Как да намериш какво се случва в града ти, и как да оставиш бележка на картата.',
                 '/how',
             ),
         ]);
@@ -47,12 +48,12 @@ class SiteController extends Controller
     public function contact(): View
     {
         return view('contact', [
-            'social' => SiteLinks::social(),
+            'social' => array_values(array_filter(SiteLinks::social(), fn (array $row): bool => $row['url'] !== null)),
             'reasons' => ContactMessage::REASONS,
             'check' => ContactCheck::current(),
             'preview' => $this->preview(
                 'Контакт — Kostaa',
-                'Пиши ни за картата. Съобщението стига до админ панела.',
+                'Пиши ни за събитие, за грешка на картата или за партньорство.',
                 '/contact',
             ),
         ]);
@@ -63,7 +64,7 @@ class SiteController extends Controller
         if (trim((string) $request->input('company')) !== '') {
             return redirect()
                 ->route('contact')
-                ->with('status', 'Съобщението е изпратено. Ще го прочетем.');
+                ->with('status', 'Съобщението е изпратено. Ще ти отговорим на имейла.');
         }
 
         $request->merge([
@@ -112,7 +113,7 @@ class SiteController extends Controller
 
         return redirect()
             ->route('contact')
-            ->with('status', 'Съобщението е изпратено. Ще го прочетем.');
+            ->with('status', 'Съобщението е изпратено. Ще ти отговорим на имейла.');
     }
 
     public function api(): View
@@ -130,24 +131,31 @@ class SiteController extends Controller
             'starts_at' => '2026-11-27T22:00:00+00:00',
             'ends_at' => '2026-11-28T01:00:00+00:00',
             'image_url' => null,
+            'thumb_url' => null,
             'url' => url('/pins/'.($sofia['slug'] ?? 'sofiia').'/galena-481'),
+            'updated_at' => '2026-11-20T05:00:00+00:00',
         ];
 
         return view('api', [
             'base' => url('/api/v1'),
             'exampleCity' => $sofia['slug'] ?? 'sofiia',
-            'citiesJson' => $this->json(['cities' => PartnerEvents::cities()]),
-            'typesJson' => $this->json(['types' => PartnerEvents::types()]),
-            'timesJson' => $this->json(['times' => PartnerEvents::times()]),
+            'cities' => PartnerEvents::cities(),
+            'types' => PartnerEvents::types(),
+            'times' => PartnerEvents::times(),
+            'citiesJson' => $this->json(['cities' => array_slice(PartnerEvents::cities(), 0, 1)]),
+            'typesJson' => $this->json(['types' => array_slice(PartnerEvents::types(), 0, 2)]),
+            'timesJson' => $this->json(['times' => array_slice(PartnerEvents::times(), 0, 1)]),
             'eventsJson' => $this->json([
                 'data' => [$event],
                 'page' => 1,
+                'pages' => 1,
                 'limit' => 50,
                 'total' => 1,
+                'next' => null,
             ]),
             'preview' => $this->preview(
                 'API — Kostaa',
-                'Събития по град, тип и време. Заявките искат bearer token.',
+                'Събитията в България в JSON: по град, вид, ден, дума и място. Документация с примери.',
                 '/api',
             ),
         ]);
@@ -159,7 +167,7 @@ class SiteController extends Controller
             'groups' => PinPage::guide(),
             'preview' => $this->preview(
                 'Карта — Kostaa',
-                'Страници, градове и категории.',
+                'Всички страници и градове в Kostaa.',
                 '/sitemap',
             ),
         ]);
@@ -195,20 +203,6 @@ class SiteController extends Controller
                 'Условия за ползване — Kostaa',
                 'Правилата за картата, пиновете и събитията в Kostaa.',
                 '/terms',
-            ),
-        ]);
-    }
-
-    public function support(): View
-    {
-        return view('support', [
-            'revolut' => SiteLinks::revolut(),
-            'ethereum' => SiteLinks::ethereum(),
-            'solana' => SiteLinks::solana(),
-            'preview' => $this->preview(
-                'Подкрепи ни — Kostaa',
-                'Kostaa е безплатна. Ако искаш, можеш да помогнеш с Revolut, Ethereum или Solana.',
-                '/support',
             ),
         ]);
     }

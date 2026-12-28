@@ -13,8 +13,9 @@
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         padding-bottom: var(--safe-bottom);
-        background: #1c1b19;
-        color: #a8a196;
+        border-top: 1px solid var(--line);
+        background: var(--card);
+        color: var(--faint);
     }
 
     .phone-bar button,
@@ -45,9 +46,8 @@
         stroke-linejoin: round;
     }
 
-    .phone-bar .is-on { color: #fff; }
-    .phone-bar .is-on svg { color: #ff8552; }
-    .phone-bar :focus-visible { outline: 2px solid #ff8552; outline-offset: -4px; border-radius: 12px; }
+    .phone-bar .is-on { color: var(--ink); }
+    .phone-bar :focus-visible { outline: 2px solid var(--pin); outline-offset: -4px; border-radius: 12px; }
 
     /* Each other page leaves room for the bar. */
     body.has-phone-bar { padding-bottom: calc(58px + var(--safe-bottom)); }

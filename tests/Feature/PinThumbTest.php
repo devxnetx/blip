@@ -25,12 +25,12 @@ class PinThumbTest extends TestCase
         Storage::disk('public')->put('pins/poster.jpg', $this->jpeg(1200, 1600));
         $pin = $this->event('pins/poster.jpg');
 
-        $size = getimagesizefromstring((string) Storage::disk('public')->get('thumbs/pins/poster.jpg.jpg'));
-        $this->assertSame([360, 360], [$size[0], $size[1]]);
+        $size = getimagesizefromstring((string) Storage::disk('public')->get('thumbs/pins/poster.jpg.webp'));
+        $this->assertSame([252, 252], [$size[0], $size[1]]);
 
         $row = $this->getJson('/api/pins/'.$pin->id)->assertOk()->json('pin');
         $this->assertStringEndsWith('/storage/pins/poster.jpg', $row['image_url']);
-        $this->assertStringEndsWith('/storage/thumbs/pins/poster.jpg.jpg', $row['thumb_url']);
+        $this->assertMatchesRegularExpression('#/storage/thumbs/pins/poster\.jpg\.webp\?v=\d+$#', $row['thumb_url']);
 
         $pin->deleteImage();
         $this->assertSame([], Storage::disk('public')->allFiles());
@@ -42,7 +42,7 @@ class PinThumbTest extends TestCase
         $this->assertStringEndsWith('/storage/pins/late.jpg', (string) $pin->thumbUrl());
 
         Storage::disk('public')->put('pins/late.jpg', $this->jpeg(400, 300));
-        Storage::disk('public')->put('thumbs/pins/gone.jpg.jpg', 'x');
+        Storage::disk('public')->put('thumbs/pins/gone.jpg.webp', 'x');
         $this->artisan('pins:make-thumbs')->expectsOutput('Small photos made: 1. Deleted: 1.')->assertSuccessful();
         $this->artisan('pins:make-thumbs')->expectsOutput('Small photos made: 0. Deleted: 0.')->assertSuccessful();
         $this->assertTrue(PinPhoto::hasThumb('pins/late.jpg'));
@@ -75,7 +75,7 @@ class PinThumbTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles());
 
         $small = $this->get('/pin-photo/'.$id.'?size=thumb')->assertOk()->getContent();
-        $this->assertSame(360, getimagesizefromstring($small)[0]);
+        $this->assertSame(252, getimagesizefromstring($small)[0]);
 
         Pin::query()->whereKey($id)->update(['suppressed_at' => now()]);
         $this->get('/pin-photo/'.$id.'?size=thumb')->assertNotFound();

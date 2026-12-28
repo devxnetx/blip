@@ -93,7 +93,7 @@ class Client
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'Accept-Language' => 'bg',
             ])->connectTimeout(10)->timeout($timeout)->get($url);
@@ -131,7 +131,7 @@ class Client
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
                 'Referer' => 'https://bilet.bg/',
             ])->connectTimeout(10)->timeout(25)->get($url);

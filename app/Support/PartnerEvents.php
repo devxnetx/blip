@@ -4,6 +4,9 @@ namespace App\Support;
 
 use App\Models\Category;
 use App\Models\Pin;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 class PartnerEvents
 {
@@ -18,6 +21,14 @@ class PartnerEvents
         'today' => [
             'name' => 'Днес',
             'detail' => 'Прозорецът му застъпва днешния ден по Европа/София.',
+        ],
+        'tomorrow' => [
+            'name' => 'Утре',
+            'detail' => 'Прозорецът му застъпва утрешния ден по Европа/София.',
+        ],
+        'weekend' => [
+            'name' => 'Уикенд',
+            'detail' => 'Застъпва тази събота или неделя. В неделя е само неделята.',
         ],
         '4d' => [
             'name' => 'Тия дни',
@@ -79,8 +90,8 @@ class PartnerEvents
     }
 
     /**
-     * @param  array{city: ?string, type: ?string, time: string, page: int, limit: int}  $filters
-     * @return array{data: list<array<string, mixed>>, page: int, limit: int, total: int}
+     * @param  array{city: ?string, type: ?string, time: string, from?: ?string, to?: ?string, q?: ?string, latitude?: ?float, longitude?: ?float, radius?: ?float, page: int, limit: int}  $filters
+     * @return array{data: list<array<string, mixed>>, page: int, pages: int, limit: int, total: int, next: ?int}
      */
     public static function events(array $filters): array
     {
@@ -105,11 +116,36 @@ class PartnerEvents
 
         if ($filters['time'] === 'now') {
             $query->where('starts_at', '<=', now());
-        } elseif ($filters['time'] === 'today') {
-            $query->occursToday();
+        } elseif (in_array($filters['time'], ['today', 'tomorrow', 'weekend'], true)) {
+            self::between($query, ...self::window($filters['time']));
         } elseif ($until !== null) {
             $query->where('starts_at', '<=', $until);
         }
+
+        // Dates without an hour are whole days in Sofia.
+        if (($filters['from'] ?? null) !== null || ($filters['to'] ?? null) !== null) {
+            self::between(
+                $query,
+                self::day($filters['from'] ?? null)?->startOfDay() ?? now(),
+                self::day($filters['to'] ?? null)?->endOfDay() ?? now()->addYears(5),
+            );
+        }
+
+        if (($filters['q'] ?? null) !== null) {
+            foreach (preg_split('/\s+/u', trim($filters['q'])) ?: [] as $word) {
+                // SQLite does not know capital letters in Cyrillic, so both ways of writing are asked for.
+                $query->where(function ($any) use ($word): void {
+                    foreach (array_unique([$word, mb_strtolower($word), Str::ucfirst(mb_strtolower($word)), mb_strtoupper($word)]) as $form) {
+                        $like = '%'.addcslashes($form, '\\%_').'%';
+                        $any->orWhereRaw("message like ? escape '\\'", [$like])->orWhereRaw("description like ? escape '\\'", [$like]);
+                    }
+                });
+            }
+        }
+
+        $near = isset($filters['latitude'], $filters['longitude'])
+            ? ['latitude' => $filters['latitude'], 'longitude' => $filters['longitude'], 'meters' => ($filters['radius'] ?? 10) * 1000]
+            : null;
 
         if ($city !== null) {
             $boxKm = MapCities::RADIUS_METERS / 1000;
@@ -123,11 +159,19 @@ class PartnerEvents
         $limit = $filters['limit'];
         $query->orderBy('starts_at')->orderBy('id');
 
-        if ($city === null) {
+        if ($city === null && $near === null) {
             $total = (clone $query)->count();
             $shown = $query->forPage($page, $limit)->get();
         } else {
-            $rows = $query->get()->filter(function (Pin $pin) use ($cities, $city): bool {
+            $rows = $query->get()->filter(function (Pin $pin) use ($cities, $city, $near): bool {
+                if ($near !== null && Pin::metersBetween((float) $pin->latitude, (float) $pin->longitude, $near['latitude'], $near['longitude']) > $near['meters']) {
+                    return false;
+                }
+
+                if ($city === null) {
+                    return true;
+                }
+
                 $found = PinPage::cityFor($pin, $cities);
 
                 return $found !== null && $found['slug'] === $city['slug'];
@@ -142,9 +186,48 @@ class PartnerEvents
                 ->values()
                 ->all(),
             'page' => $page,
+            'pages' => max(1, (int) ceil($total / $limit)),
             'limit' => $limit,
             'total' => $total,
+            'next' => $page * $limit < $total ? $page + 1 : null,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function find(int $id): ?array
+    {
+        $pin = Pin::query()->onMap()->whereNotNull('starts_at')->find($id);
+
+        return $pin === null ? null : self::payload($pin, PinPage::directory());
+    }
+
+    /** What is on at any moment between two instants. */
+    private static function between(Builder $query, Carbon $from, Carbon $to): void
+    {
+        $query->where('starts_at', '<=', $to->copy()->utc())->where('expires_at', '>', $from->copy()->utc());
+    }
+
+    private static function day(?string $value): ?Carbon
+    {
+        return $value === null ? null : Carbon::parse($value, 'Europe/Sofia');
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private static function window(string $time): array
+    {
+        $today = Carbon::now('Europe/Sofia')->startOfDay();
+        $first = match ($time) {
+            'tomorrow' => $today->copy()->addDay(),
+            'weekend' => $today->isWeekend() ? $today->copy() : $today->copy()->next(Carbon::SATURDAY),
+            default => $today->copy(),
+        };
+        $last = $time === 'weekend' && ! $first->isSunday() ? $first->copy()->addDay() : $first->copy();
+
+        return [$first, $last->endOfDay()];
     }
 
     /**
@@ -168,7 +251,9 @@ class PartnerEvents
             'starts_at' => $pin->starts_at?->toIso8601String(),
             'ends_at' => $pin->expires_at->toIso8601String(),
             'image_url' => $pin->imageUrl(),
+            'thumb_url' => $pin->thumbUrl(),
             'url' => $path === null ? null : url($path),
+            'updated_at' => $pin->updated_at?->toIso8601String(),
         ];
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
 use App\Models\Pin;
 use App\Models\Reply;
 use App\Support\LinkPreview;
@@ -28,11 +27,15 @@ class PinPageController extends Controller
         $id = self::idFromToken($pin);
         $found = $id === null ? null : Pin::query()->find($id);
 
+        $cities = PinPage::directory();
+
+        // The page of an event that is over shows what comes next in the city, not a dead end.
         if ($found === null || ! $found->isPublic() || $found->suppressed_at !== null) {
-            abort(404);
+            abort_if($id === null || PinPage::cityBySlug($cities, $city) === null, 404);
+
+            return $this->render($request, $city, null, $cities, true)->setStatusCode(404);
         }
 
-        $cities = PinPage::directory();
         $path = PinPage::path($found, $cities);
 
         if ($path === null) {
@@ -85,7 +88,7 @@ class PinPageController extends Controller
     /**
      * @param  list<array{name: string, slug: string, latitude: float, longitude: float, find: string}>|null  $cities
      */
-    private function render(Request $request, ?string $citySlug, ?Pin $pin, ?array $cities = null): Response
+    private function render(Request $request, ?string $citySlug, ?Pin $pin, ?array $cities = null, bool $ended = false): Response
     {
         $cities ??= PinPage::directory();
         $city = null;
@@ -98,31 +101,18 @@ class PinPageController extends Controller
             }
         }
 
-        $category = $request->query('category');
-        $listed = Category::listedOptions();
-        $category = is_string($category) && array_key_exists($category, $listed) ? $category : null;
-        $km = (int) $request->query('km', 18);
-        $km = max(1, min(30, $km));
-
-        $pins = $city === null ? [] : PinPage::pinsInCity($city, $category, $km, $cities, $pin?->id);
+        $pins = $city === null ? [] : PinPage::pinsInCity($city, $cities);
         $replies = $pin === null
             ? collect()
             : Reply::query()->where('pin_id', $pin->id)->where('author_only', false)->oldest()->get();
-
         $root = rtrim($request->getSchemeAndHttpHost(), '/');
-        $map = [
-            'latitude' => $pin?->latitude ?? $city['latitude'] ?? 42.4258,
-            'longitude' => $pin?->longitude ?? $city['longitude'] ?? 25.6345,
-            'zoom' => $pin !== null ? 17 : 12,
-            'marked' => $pin !== null,
-        ];
 
         if ($pin !== null && $city !== null) {
             $url = $root.PinPage::path($pin, $cities);
             $description = trim((string) $pin->description);
             $preview = LinkPreview::page(
-                $pin->message.' — '.$city['name'].' — Kostaa',
-                $description !== '' ? $description : LinkPreview::FALLBACK_DESCRIPTION,
+                $pin->message.($pin->starts_at !== null ? ', '.$pin->starts_at->copy()->timezone('Europe/Sofia')->locale('bg')->translatedFormat('j F') : '').' — '.$city['name'],
+                $description !== '' ? $description : $pin->message.' в '.$city['name'].'. '.PinPage::dateLabel($pin).'. Виж мястото на картата в Kostaa.',
                 $url,
             );
             $image = $pin->imageUrl();
@@ -139,41 +129,33 @@ class PinPageController extends Controller
             $jsonLd = $pin->isAnonymous() ? null : PinPage::jsonLd($pin, $city, $url);
         } elseif ($city !== null) {
             $preview = LinkPreview::page(
-                'Пинове в '.$city['name'].' — Kostaa',
-                'Какво се случва в '.$city['name'].' в момента.',
+                'Събития в '.$city['name'].' днес и тази седмица — Kostaa',
+                'Какво се случва в '.$city['name'].': '.(count($pins) > 0 ? count($pins).' '.(count($pins) === 1 ? 'събитие' : 'събития').' — ' : '').'концерти, театър, спорт и изложби, подредени по ден, с час и място на картата.',
                 $root.'/pins/'.$city['slug'],
             );
-            $jsonLd = null;
+            $jsonLd = $ended || $pins === [] ? null : PinPage::listJsonLd($pins, $city, $root);
         } else {
             $preview = LinkPreview::page(
-                'Пинове — Kostaa',
-                'Пинове по градове. Избери град и отвори бележка или събитие.',
+                'Събития в България по градове — Kostaa',
+                'Концерти, театър, спорт и изложби в София, Пловдив, Варна, Бургас, Стара Загора и още градове. Избери град и виж какво предстои.',
                 $root.'/pins',
             );
             $jsonLd = null;
         }
 
-        $noindex = $pin !== null && $pin->isAnonymous();
-        $response = response()->view('pins', [
-            'wide' => true,
+        $noindex = $ended || ($pin !== null && $pin->isAnonymous());
+        $response = response()->view($pin !== null ? 'pins.show' : ($city !== null ? 'pins.city' : 'pins.index'), [
             'phoneBar' => ['active' => $city === null ? 'cities' : 'list', 'citySlug' => $city['slug'] ?? null],
             'noindex' => $noindex,
             'preview' => $preview,
             'cities' => PinPage::withCounts($cities),
             'city' => $city,
             'pins' => $pins,
+            'soon' => $city === null ? PinPage::soonest($cities, 12) : [],
             'pin' => $pin,
+            'ended' => $ended,
             'replies' => $replies,
-            'listed' => $listed,
-            'category' => $category,
-            'km' => $km,
-            'map' => $map,
             'jsonLd' => $jsonLd,
-            'query' => array_filter([
-                'km' => (string) $km,
-                'category' => $category,
-                'list' => $request->boolean('list') ? '1' : null,
-            ], fn (?string $value): bool => $value !== null && $value !== ''),
         ]);
 
         if ($noindex) {

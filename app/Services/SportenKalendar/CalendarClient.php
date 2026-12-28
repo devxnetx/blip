@@ -35,7 +35,7 @@ class CalendarClient
 
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.space)',
+                'User-Agent' => 'KostaaBot/1.0 (+https://kostaa.bg)',
                 'Accept' => 'text/html,application/xhtml+xml,application/xml,image/*;q=0.8',
             ])->connectTimeout(10)->timeout(25)->get($url);
         } catch (\Throwable) {

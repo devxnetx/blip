@@ -30,29 +30,30 @@
   const MIDDLE = ['secondary', 'tertiary'];
   const MAJOR = ['motorway', 'trunk', 'primary'];
 
-  // The colors match softenGreyMap in map.js.
+  // The same colours as the usual map, from map-style.js.
+  const C = window.KostaaMapStyle.colors();
   const paintRules = () => [
-    area('landuse', 'rgb(214, 214, 210)', is('class', 'residential', 'suburb', 'neighbourhood')),
-    area('landcover', 'rgb(186, 206, 174)', is('class', 'grass'), { opacity: 0.55 }),
-    area('landcover', 'rgb(186, 200, 178)', is('class', 'wood')),
-    area('park', 'rgb(176, 204, 168)', undefined, { opacity: 0.6 }),
-    area('water', 'rgb(176, 186, 190)'),
-    line('waterway', 'rgb(176, 186, 190)', [[8, 0.5], [14, 1.5], [18, 4]]),
-    { minzoom: 14, ...area('building', 'rgb(208, 208, 204)') },
-    { minzoom: 13, ...line('transportation', 'rgb(246, 246, 243)', [[12, 0.6], [15, 4], [19, 18]], is('class', ...MINOR)) },
-    { minzoom: 9, ...line('transportation', 'rgb(252, 252, 250)', [[9, 0.6], [14, 5], [19, 26]], is('class', ...MIDDLE)) },
-    { minzoom: 6, ...line('transportation', 'rgb(255, 255, 255)', [[6, 0.8], [10, 2.2], [14, 6.5], [19, 32]], is('class', ...MAJOR)) },
-    { minzoom: 12, ...line('transportation', 'rgb(190, 190, 186)', [[12, 0.7], [18, 2]], is('class', 'rail')) },
-    line('boundary', 'rgb(150, 150, 150)', [[4, 1], [10, 2]], (zoom, feature) => (
+    area('landuse', C.town, is('class', 'residential', 'suburb', 'neighbourhood')),
+    area('landcover', C.grass, is('class', 'grass'), { opacity: 0.55 }),
+    area('landcover', C.wood, is('class', 'wood')),
+    area('park', C.park, undefined, { opacity: 0.6 }),
+    area('water', C.water),
+    line('waterway', C.water, [[8, 0.5], [14, 1.5], [18, 4]]),
+    { minzoom: 14, ...area('building', C.building) },
+    { minzoom: 13, ...line('transportation', C.minor, [[12, 0.6], [15, 4], [19, 18]], is('class', ...MINOR)) },
+    { minzoom: 9, ...line('transportation', C.street, [[9, 0.6], [14, 5], [19, 26]], is('class', ...MIDDLE)) },
+    { minzoom: 6, ...line('transportation', C.main, [[6, 0.8], [10, 2.2], [14, 6.5], [19, 32]], is('class', ...MAJOR)) },
+    { minzoom: 12, ...line('transportation', C.rail, [[12, 0.7], [18, 2]], is('class', 'rail')) },
+    line('boundary', C.border, [[4, 1], [10, 2]], (zoom, feature) => (
       feature.props.admin_level === 2 && !feature.props.maritime
     )),
   ];
 
   const text = (size, weight, fill, more = {}) => new P.CenteredTextSymbolizer({
-    labelProps: ['name', 'name:latin', 'name_en'],
+    labelProps: ['name:bg', 'name'],
     font: `${weight} ${size}px ${FONT}`,
     fill,
-    stroke: '#f4f4f0',
+    stroke: C.halo,
     width: 2,
     lineHeight: 1.1,
     ...more,
@@ -61,7 +62,7 @@
     dataLayer: 'place',
     minzoom,
     maxzoom,
-    symbolizer: text(size, weight, '#3c3c39'),
+    symbolizer: text(size, weight, C.text),
     filter: is('class', ...classes),
     sort: (left, right) => (left.rank || 99) - (right.rank || 99),
   });
@@ -76,17 +77,17 @@
       dataLayer: 'transportation_name',
       minzoom: 14,
       symbolizer: new P.LineLabelSymbolizer({
-        labelProps: ['name', 'name:latin'],
+        labelProps: ['name:bg', 'name'],
         font: `600 12px ${FONT}`,
-        fill: '#5a5a56',
-        stroke: '#f4f4f0',
+        fill: C.road,
+        stroke: C.halo,
         width: 2,
       }),
     },
     {
       dataLayer: 'poi',
       minzoom: 17,
-      symbolizer: text(11, 500, '#4a4a46'),
+      symbolizer: text(11, 500, C.quiet),
       filter: (zoom, feature) => Number(feature.props.rank) < 20,
     },
   ];
@@ -146,7 +147,7 @@
         P.leafletLayer({
           url: source.tiles[0],
           maxDataZoom: source.maxzoom || 14,
-          backgroundColor: 'rgb(222, 223, 220)',
+          backgroundColor: C.land,
           paintRules: paintRules(),
           labelRules: labelRules(),
           keepBuffer: 1,

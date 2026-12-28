@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Category;
 use App\Models\Pin;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -149,6 +148,67 @@ class PinPage
             : $start->format('H:i');
     }
 
+    /**
+     * The first and the last day of an event, counted from today in Sofia. Today is 0.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function dayRange(Pin $pin): array
+    {
+        $today = now('Europe/Sofia')->startOfDay();
+        $from = $pin->starts_at !== null
+            ? max(0, (int) round($today->diffInDays($pin->starts_at->copy()->timezone('Europe/Sofia')->startOfDay())))
+            : 0;
+        // An event that ends at 02:00 still belongs to the evening before.
+        $last = $pin->expires_at?->copy()->timezone('Europe/Sofia')->subHours(5)->startOfDay();
+
+        return [$from, $last === null ? $from : max($from, (int) round($today->diffInDays($last)))];
+    }
+
+    /**
+     * Two weeks for the strip above the list, each with the number of its events.
+     *
+     * @param  list<array{pin: Pin, meters: float, path: string}>  $rows
+     * @return list<array{day: int, short: string, number: string, title: string, count: int}>
+     */
+    public static function days(array $rows): array
+    {
+        $ranges = array_map(fn (array $row): array => self::dayRange($row['pin']), $rows);
+        $days = [];
+
+        foreach (range(0, 20) as $index) {
+            $date = now('Europe/Sofia')->startOfDay()->addDays($index)->locale('bg');
+            $days[] = [
+                'day' => $index,
+                'short' => $index === 0 ? 'Днес' : Str::ucfirst($date->translatedFormat('D')),
+                'number' => $date->format('j'),
+                'title' => Str::ucfirst($date->translatedFormat('l, j F')),
+                'count' => count(array_filter($ranges, fn (array $range): bool => $range[0] <= $index && $range[1] >= $index)),
+            ];
+        }
+
+        return $days;
+    }
+
+    /**
+     * „Петък, 2 януари, 19:00“, and the last day when an event runs longer.
+     */
+    public static function dateLabel(Pin $pin): string
+    {
+        if ($pin->starts_at === null) {
+            return self::whenLabel($pin);
+        }
+
+        $start = $pin->starts_at->copy()->timezone('Europe/Sofia')->locale('bg');
+        $end = $pin->expires_at?->copy()->timezone('Europe/Sofia')->locale('bg');
+        // Midnight means that the source gave no hour.
+        $text = Str::ucfirst($start->translatedFormat('l, j F')).($start->format('H:i') === '00:00' ? '' : ', '.$start->format('H:i'));
+
+        return $end !== null && $start->diffInHours($end) >= 36
+            ? $text.' до '.$end->translatedFormat('j F')
+            : $text;
+    }
+
     public static function token(Pin $pin): string
     {
         $base = trim(Str::limit(self::slug($pin->message), 70, ''), '-');
@@ -173,9 +233,11 @@ class PinPage
 
     /**
      * @param  array{name: string, slug: string, latitude: float, longitude: float}  $city
+     * Every event of the city. Its size is the number that MapCities::counts() gives, so the two always agree.
+     *
      * @return list<array{pin: Pin, meters: float, path: string}>
      */
-    public static function pinsInCity(array $city, ?string $category, int $km, array $cities, ?int $keepId = null): array
+    public static function pinsInCity(array $city, array $cities): array
     {
         $boxKm = MapCities::RADIUS_METERS / 1000;
         $latPad = $boxKm / 111.32;
@@ -186,30 +248,12 @@ class PinPage
             ->whereNull('suppressed_at')
             ->whereBetween('latitude', [$city['latitude'] - $latPad, $city['latitude'] + $latPad])
             ->whereBetween('longitude', [$city['longitude'] - $lngPad, $city['longitude'] + $lngPad]);
-
-        if ($category !== null) {
-            $query->where('category', $category);
-        }
-
-        $limit = $km * 1000;
-        $crowded = UpcomingHorizon::isCrowded($city['name']);
-        $until = UpcomingHorizon::until();
         $rows = [];
 
         foreach ($query->get() as $pin) {
             $nearest = self::cityFor($pin, $cities);
 
-            if ($nearest === null || $nearest['slug'] !== $city['slug'] || $nearest['meters'] > $limit) {
-                continue;
-            }
-
-            if (
-                $crowded
-                && $pin->id !== $keepId
-                && $pin->kind === Pin::KIND_UPCOMING
-                && $pin->starts_at !== null
-                && $pin->starts_at->gt($until)
-            ) {
+            if ($nearest === null || $nearest['slug'] !== $city['slug']) {
                 continue;
             }
 
@@ -230,7 +274,42 @@ class PinPage
     }
 
     /**
-     * Pages, cities, and categories. External links stay out of the XML file.
+     * The next events of the whole country that have a photo, for the page of all cities.
+     *
+     * @return list<array{pin: Pin, meters: float, path: string, city: string}>
+     */
+    public static function soonest(array $cities, int $limit): array
+    {
+        $rows = [];
+        $seen = [];
+
+        foreach (Pin::query()->onMap()->whereNotNull('image_path')->where('starts_at', '>', now())->orderBy('starts_at')->limit($limit * 6)->get() as $pin) {
+            $city = self::cityFor($pin, $cities);
+            $name = mb_strtolower($pin->message);
+
+            // A tour visits many cities with one poster. It is shown once.
+            if ($city === null || isset($seen[$name]) || $pin->isAnonymous()) {
+                continue;
+            }
+
+            $seen[$name] = true;
+            $rows[] = [
+                'pin' => $pin,
+                'meters' => $city['meters'],
+                'path' => '/pins/'.$city['slug'].'/'.self::token($pin),
+                'city' => $city['name'],
+            ];
+
+            if (count($rows) === $limit) {
+                break;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Pages and cities. External links stay out of the XML file.
      *
      * @return list<array{title: string, links: list<array{label: string, path: string}>}>
      */
@@ -239,26 +318,16 @@ class PinPage
         $pages = [
             ['label' => 'Начало', 'path' => '/'],
             ['label' => 'Картата', 'path' => '/map'],
-            ['label' => 'Пинове', 'path' => '/pins'],
-            ['label' => 'Changelog', 'path' => '/changelog'],
+            ['label' => 'Събития', 'path' => '/pins'],
+            ['label' => 'Новото в Kostaa', 'path' => '/changelog'],
             ['label' => 'Как работи', 'path' => '/how'],
             ['label' => 'Контакт', 'path' => '/contact'],
-            ['label' => 'Подкрепи ни', 'path' => '/support'],
             ['label' => 'Медиа', 'path' => '/media'],
-            ['label' => 'Карта', 'path' => '/sitemap'],
+            ['label' => 'Всички страници', 'path' => '/sitemap'],
             ['label' => 'API', 'path' => '/api'],
-            ['label' => 'Embeds', 'path' => '/embeds'],
+            ['label' => 'Карта за твоя сайт', 'path' => '/embeds'],
             ['label' => 'Discord', 'path' => 'https://discord.com/channels/1574875809603133562'],
         ];
-
-        $categories = [];
-
-        foreach (Category::listedOptions() as $slug => $name) {
-            $categories[] = [
-                'label' => $name,
-                'path' => '/pins?'.http_build_query(['category' => $slug]),
-            ];
-        }
 
         $cities = [];
 
@@ -272,7 +341,6 @@ class PinPage
         return [
             ['title' => 'Страници', 'links' => $pages],
             ['title' => 'Градове', 'links' => $cities],
-            ['title' => 'Категории', 'links' => $categories],
         ];
     }
 
@@ -371,9 +439,46 @@ class PinPage
                     '@type' => 'BreadcrumbList',
                     'itemListElement' => [
                         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Начало', 'item' => $root.'/'],
-                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Пинове', 'item' => $root.'/pins'],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Събития', 'item' => $root.'/pins'],
                         ['@type' => 'ListItem', 'position' => 3, 'name' => $city['name'], 'item' => $root.'/pins/'.self::slug($city['name'])],
                         ['@type' => 'ListItem', 'position' => 4, 'name' => $pin->message, 'item' => $url],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * The events of a city as a list for search engines. Notes from people stay out.
+     *
+     * @param  list<array{pin: Pin, meters: float, path: string}>  $rows
+     * @param  array{name: string, slug: string}  $city
+     * @return array<string, mixed>
+     */
+    public static function listJsonLd(array $rows, array $city, string $root): array
+    {
+        $public = array_values(array_filter($rows, fn (array $row): bool => ! $row['pin']->isAnonymous()));
+
+        return [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'ItemList',
+                    'name' => 'Събития в '.$city['name'],
+                    'numberOfItems' => count($public),
+                    'itemListElement' => array_map(fn (array $row, int $index): array => [
+                        '@type' => 'ListItem',
+                        'position' => $index + 1,
+                        'name' => $row['pin']->message,
+                        'url' => $root.$row['path'],
+                    ], array_slice($public, 0, 50), array_keys(array_slice($public, 0, 50))),
+                ],
+                [
+                    '@type' => 'BreadcrumbList',
+                    'itemListElement' => [
+                        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Начало', 'item' => $root.'/'],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Събития', 'item' => $root.'/pins'],
+                        ['@type' => 'ListItem', 'position' => 3, 'name' => $city['name'], 'item' => $root.'/pins/'.$city['slug']],
                     ],
                 ],
             ],

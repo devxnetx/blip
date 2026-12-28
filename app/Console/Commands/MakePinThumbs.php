@@ -46,9 +46,10 @@ class MakePinThumbs extends Command
             $disk = Storage::disk($name);
 
             foreach ($disk->allFiles($folder.'thumbs') as $thumb) {
-                $source = $folder.substr($thumb, strlen($folder.'thumbs/'), -strlen('.jpg'));
+                $source = $folder.substr($thumb, strlen($folder.'thumbs/'), -strlen('.webp'));
 
-                if (! $disk->exists($source)) {
+                // The first small copies were .jpg files.
+                if (! str_ends_with($thumb, '.webp') || ! $disk->exists($source)) {
                     $disk->delete($thumb);
                     $gone++;
                 }
