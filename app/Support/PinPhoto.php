@@ -179,7 +179,7 @@ class PinPhoto
     /**
      * Cuts the middle square out of a photo. A tall poster keeps its upper part, where the name is.
      */
-    private static function square(string $bytes): ?string
+    public static function square(string $bytes): ?string
     {
         $size = @getimagesizefromstring($bytes);
 

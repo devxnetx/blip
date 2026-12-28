@@ -28,6 +28,12 @@ globalThis.KostaaCards = (() => {
       image.alt = '';
       image.decoding = 'async';
       image.draggable = false;
+      // A small photo that is not there gives way to the full one.
+      image.addEventListener('error', () => {
+        if (pin.image_url && image.src !== pin.image_url) {
+          image.src = pin.image_url;
+        }
+      }, { once: true });
       image.src = url;
       card.replaceChildren(image);
       card.className = 'card';

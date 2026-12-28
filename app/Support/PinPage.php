@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 class PinPage
 {
+    private const NO_HOUR = 'часът не е обявен';
+
     /**
      * How people type a city in Latin letters. The slug alone misses "sofia" and "haskovo".
      *
@@ -142,6 +144,11 @@ class PinPage
         }
 
         $start = $pin->starts_at->copy()->timezone('Europe/Sofia');
+
+        // Midnight means that the source gave no hour.
+        if ($start->format('H:i') === '00:00') {
+            return self::NO_HOUR;
+        }
 
         return $start->isSameDay(now('Europe/Sofia'))
             ? $start->format('H:i').', '.self::whenLabel($pin)
@@ -529,11 +536,9 @@ class PinPage
         $clock = $sofia->format('H:i');
         $days = (int) round(Carbon::parse($today, 'UTC')->diffInDays(Carbon::parse($startDate, 'UTC')));
 
-        if ($days <= 1) {
-            return 'утре в '.$clock;
-        }
+        $at = $clock === '00:00' ? '' : ' в '.$clock;
 
-        return 'след '.$days.' дни в '.$clock;
+        return $days <= 1 ? 'утре'.$at : 'след '.$days.' дни'.$at;
     }
 
     public static function distanceLabel(float $meters): string

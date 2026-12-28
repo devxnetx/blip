@@ -436,9 +436,9 @@ function relativeWhen(iso, now = Date.now()) {
   }
   const days = Math.round((Date.parse(`${startKey}T00:00:00Z`) - Date.parse(`${nowKey}T00:00:00Z`)) / 86400000);
   if (days <= 1) {
-    return `утре в ${clock}`;
+    return clock === '00:00' ? 'утре' : `утре в ${clock}`;
   }
-  return `след ${days} дни в ${clock}`;
+  return clock === '00:00' ? `след ${days} дни` : `след ${days} дни в ${clock}`;
 }
 
 function upcomingSoon(pin, now = Date.now()) {
@@ -727,7 +727,7 @@ function feedPin(item, index) {
     latitude: Number(item.latitude),
     longitude: Number(item.longitude),
     image_url: item.image || null,
-    thumb_url: item.image || null,
+    thumb_url: item.thumb || item.image || null,
     category: item.category || '',
     kind: 'upcoming',
     starts_at: Number.isFinite(start) ? new Date(start).toISOString() : null,
@@ -790,7 +790,10 @@ async function loadPins() {
   }
   const id = ++requestId;
   try {
-    const response = await fetch(`/api/pins?${EVERYWHERE}`, { headers: headers() });
+    // The page asked for the pins before this file was here. Later refreshes ask themselves.
+    const early = window.KOSTAA_FIRST;
+    window.KOSTAA_FIRST = null;
+    const response = (await early) || await fetch(`/api/pins?${EVERYWHERE}`, { headers: headers() });
     if (!response.ok) {
       throw new Error(await readError(response));
     }

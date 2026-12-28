@@ -61,13 +61,19 @@ function dayTitle(pin, now = Date.now()) {
   return days === 1 ? 'Утре' : capital(sofiaText(pin.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }));
 }
 
+// Midnight means that the source gave no hour.
+function hourOf(pin) {
+  const hour = clockInSofia(new Date(pin.starts_at));
+  return hour === '00:00' ? '' : hour;
+}
+
 // The short time in a row. The day already stands above the row.
 function rowWhen(pin, now = Date.now()) {
   if (FEED && !pin.starts_at) {
     return pin.price;
   }
   if (pin.starts_at && Date.parse(pin.starts_at) > now) {
-    return clockInSofia(new Date(pin.starts_at));
+    return hourOf(pin) || 'часът не е обявен';
   }
   return timeLeft(pin.expires_at, now);
 }
@@ -77,7 +83,8 @@ function fullWhen(pin, now = Date.now()) {
   if (!pin.starts_at || Date.parse(pin.starts_at) <= now) {
     return timeLeft(pin.expires_at, now);
   }
-  return `${dayTitle(pin, now)}, ${clockInSofia(new Date(pin.starts_at))}`;
+  const hour = hourOf(pin);
+  return hour ? `${dayTitle(pin, now)}, ${hour}` : dayTitle(pin, now);
 }
 
 function fact(icon, text, hot = false) {

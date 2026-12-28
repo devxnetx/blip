@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Support\EmbedUrl;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class EmbedTest extends TestCase
@@ -141,6 +142,34 @@ class EmbedTest extends TestCase
             ->assertJsonPath('items.0.call_to_action.label', 'Купи')
             ->assertJsonPath('items.0.call_to_action.url', 'https://makaroon.bg/polet-s-balon')
             ->assertJsonPath('items.0.image', 'https://makaroon.bg/image/a.jpg');
+    }
+
+    public function test_the_photos_of_a_partner_get_a_small_copy(): void
+    {
+        Storage::fake('local');
+        $image = imagecreatetruecolor(900, 600);
+        ob_start();
+        imagejpeg($image);
+        Http::fake([
+            'https://makaroon.bg/image/*' => Http::response((string) ob_get_clean()),
+            'https://makaroon.bg/*' => Http::response([[
+                'product_id' => '52',
+                'name' => '&quot;Полет&quot; с балон',
+                'latitude' => '42.15',
+                'longitude' => '24.75',
+                'image' => 'https://makaroon.bg/image/a.jpg',
+            ]]),
+        ]);
+
+        $item = $this->getJson('/embed/makaroon/items')->assertOk()->json('items.0');
+        $this->assertSame('"Полет" с балон', $item['title']);
+
+        $small = $this->get($item['thumb'])->assertOk()->assertHeader('Content-Type', 'image/webp')->getContent();
+        $this->assertSame(252, getimagesizefromstring($small)[0]);
+        $this->get($item['thumb'])->assertOk();
+        // The list once and the photo once. Any other id reads nothing.
+        $this->get('/embed/makaroon/thumb/99')->assertNotFound();
+        Http::assertSentCount(2);
     }
 
     public function test_a_feed_that_redirects_or_is_not_json_is_refused(): void

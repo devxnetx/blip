@@ -19,6 +19,18 @@
     @include('partials.icons')
     <link rel="stylesheet" href="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.css') }}?v=5.15.0" media="print" onload="this.media='all'">
     @include('partials.theme')
+    @if (! $feed)
+        {{-- The pins are on their way while the map engine still loads. map.js picks this answer up. --}}
+        <script>
+            window.KOSTAA_FIRST = (function () {
+                var id = null;
+                try { id = localStorage.getItem('kostaa-device-id'); } catch (e) {}
+                return fetch('/api/pins?north=90&south=-90&east=180&west=-180&short=1', {
+                    headers: id ? { Accept: 'application/json', 'X-Device-Id': id } : { Accept: 'application/json' }
+                }).then(function (answer) { return answer.ok ? answer : null; }, function () { return null; });
+            })();
+        </script>
+    @endif
     @css('map.css')
     @css('phone-bar.css')
 </head>

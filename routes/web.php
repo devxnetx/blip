@@ -56,6 +56,7 @@ Route::get('/embeds', [EmbedController::class, 'docs'])->name('embeds');
 Route::get('/embed/items', [EmbedController::class, 'items'])->middleware('throttle:120,1')->name('embed.items');
 Route::get('/embed/{kind}/{partner?}', [EmbedController::class, 'old'])->whereIn('kind', ['pins', 'clusters'])->where('partner', '[a-z0-9-]+');
 Route::get('/embed', [EmbedController::class, 'show'])->name('embed');
+Route::get('/embed/{partner}/thumb/{id}', [EmbedController::class, 'thumb'])->where('partner', '[a-z0-9-]+')->where('id', '[^/]+')->middleware('throttle:900,1')->name('embed.partner.thumb');
 Route::get('/embed/{partner}/items', [EmbedController::class, 'partnerItems'])->where('partner', '[a-z0-9-]+')->middleware('throttle:120,1')->name('embed.partner.items');
 Route::get('/embed/{partner}', [EmbedController::class, 'partner'])->where('partner', '[a-z0-9-]+')->name('embed.partner');
 Route::get('/pins', [PinPageController::class, 'index'])->name('pins');

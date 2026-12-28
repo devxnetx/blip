@@ -371,6 +371,9 @@ class PinPageTest extends TestCase
             $this->assertSame('след 1 час', PinPage::whenLabel($hour));
             $this->assertSame('утре в 01:15', PinPage::whenLabel($tomorrow));
             $this->assertSame('след 2 дни в 08:00', PinPage::whenLabel($later));
+            $later->starts_at = Carbon::parse('2026-11-27 00:00:00', 'Europe/Sofia')->utc();
+            $this->assertSame('след 2 дни', PinPage::whenLabel($later));
+            $this->assertSame('часът не е обявен', PinPage::hourLabel($later));
 
             $this->get('/pins/stara-zagora')
                 ->assertOk()

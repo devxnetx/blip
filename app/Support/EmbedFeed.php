@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class EmbedFeed
@@ -62,6 +63,33 @@ class EmbedFeed
     }
 
     /**
+     * The small copy of a partner's photo. Only photos in the partner's own list are read.
+     */
+    public static function thumb(string $slug, string $id): ?string
+    {
+        $item = collect(self::forPartner($slug))->firstWhere('id', $id);
+
+        if ($item === null || $item['image'] === null) {
+            return null;
+        }
+
+        $key = 'embed-thumbs/'.hash('sha256', $item['image']).'.webp';
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($key)) {
+            $small = PinPhoto::square(self::fetch($item['image'], 12_000_000, 10, 'image/*'));
+
+            if ($small === null) {
+                return null;
+            }
+
+            $disk->put($key, $small);
+        }
+
+        return $disk->get($key);
+    }
+
+    /**
      * @param  callable(): list<array<string, mixed>>  $load
      * @return list<array<string, mixed>>
      */
@@ -78,10 +106,8 @@ class EmbedFeed
         return $items;
     }
 
-    /**
-     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
-     */
-    public static function pull(string $url, string $transformer): array
+    /** Reads a public https address. The host is looked up once and the answer is used, so it cannot change in between. */
+    private static function fetch(string $url, int $limit, int $seconds, string $accept): string
     {
         $target = EmbedUrl::resolve($url);
         $url = $target['url'];
@@ -91,16 +117,16 @@ class EmbedFeed
             $response = Http::withOptions([
                 'allow_redirects' => false,
                 'curl' => [CURLOPT_RESOLVE => [$target['host'].':443:'.$ip]],
-                'timeout' => 20,
+                'timeout' => $seconds,
                 'connect_timeout' => 8,
-                'on_headers' => function ($incoming): void {
+                'on_headers' => function ($incoming) use ($limit): void {
                     $length = $incoming->getHeaderLine('Content-Length');
-                    if ($length !== '' && (int) $length > self::MAX_BYTES) {
+                    if ($length !== '' && (int) $length > $limit) {
                         throw new EmbedException('Файлът е твърде голям.');
                     }
                 },
             ])->withHeaders([
-                'Accept' => 'application/json, text/plain, */*',
+                'Accept' => $accept,
                 'User-Agent' => 'KostaaEmbed/1.0 (+https://kostaa.bg/embeds)',
             ])->get($url);
         } catch (EmbedException $exception) {
@@ -124,11 +150,19 @@ class EmbedFeed
         }
 
         $body = $response->body();
-        if (strlen($body) > self::MAX_BYTES) {
+        if (strlen($body) > $limit) {
             throw new EmbedException('Файлът е твърде голям.');
         }
 
-        $payload = json_decode($body, true);
+        return $body;
+    }
+
+    /**
+     * @return list<array{id: string, title: string, latitude: float, longitude: float, image: ?string, summary: string, price: ?string, category: string, starts_at: ?string, ends_at: ?string, call_to_action: ?array{label: string, url: string}}>
+     */
+    public static function pull(string $url, string $transformer): array
+    {
+        $payload = json_decode(self::fetch($url, self::MAX_BYTES, 20, 'application/json, text/plain, */*'), true);
         if (! is_array($payload)) {
             throw new EmbedException('Файлът не е JSON.');
         }
@@ -292,7 +326,7 @@ class EmbedFeed
 
     private static function plain(mixed $value, int $limit): string
     {
-        $text = trim(preg_replace('/\s+/u', ' ', strip_tags(self::text($value))) ?? '');
+        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(self::text($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
         if ($text === '') {
             return '';
         }

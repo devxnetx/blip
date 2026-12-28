@@ -472,8 +472,9 @@
             if (!hour || !minute) return '';
             const clock = hour + ':' + minute;
             const days = Math.round((Date.parse(startKey + 'T00:00:00Z') - Date.parse(nowKey + 'T00:00:00Z')) / 86400000);
-            if (days <= 1) return 'утре в ' + clock;
-            return 'след ' + days + ' дни в ' + clock;
+            const at = clock === '00:00' ? '' : ' в ' + clock;
+            if (days <= 1) return 'утре' + at;
+            return 'след ' + days + ' дни' + at;
         }
 
         function meta(pin) {
