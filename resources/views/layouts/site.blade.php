@@ -7,10 +7,10 @@
     @include('partials.icons')
     @include('partials.umami')
     @include('partials.theme')
-    <link rel="stylesheet" href="{{ asset('site.css') }}?v={{ filemtime(public_path('site.css')) }}">
+    @css('site.css')
     @stack('head')
     @isset($phoneBar)
-        <link rel="stylesheet" href="{{ asset('phone-bar.css') }}?v={{ filemtime(public_path('phone-bar.css')) }}">
+        @css('phone-bar.css')
     @endisset
 </head>
 <body @class(['is-wide' => $wide ?? false, 'has-phone-bar' => isset($phoneBar)])>

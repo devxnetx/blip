@@ -158,7 +158,7 @@ class PinTest extends TestCase
             ->assertSee('id="theme-switch"', false)
             ->assertSee('Тъмен режим', false)
             ->assertSee("getItem('kostaa-theme') === 'light'", false)
-            ->assertSee('/theme.css?v=', false)
+            ->assertSee('--solid: #ffffff', false)
             ->assertDontSee('fonts.googleapis.com', false);
     }
 
@@ -200,7 +200,7 @@ class PinTest extends TestCase
             ->assertSee('id="open-list"', false)
             ->assertSee('id="open-cities-mobile"', false)
             ->assertSee('id="sheet-scrim"', false)
-            ->assertSee('map.css', false)
+            ->assertSee('.map-top {', false)
             ->assertSee('id="browse"', false)
             ->assertSee('class="phone-bar"', false)
             ->assertSeeInOrder(['map-style.js', 'map-pins.js', 'clusters.js', 'map-cards.js', 'sheet.js', 'map-browse.js', '/map.js'], false)

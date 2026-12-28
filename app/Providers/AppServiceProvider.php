@@ -13,6 +13,7 @@ use App\Support\MapCache;
 use App\Support\PinPage;
 use App\Support\SqliteLike;
 use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
@@ -33,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Puts a style file from public/ into the page itself. Nothing then waits for a second request,
+        // which on a phone is the longest part of opening a page.
+        Blade::directive('css', fn (string $file): string => "<?php echo '<style>'.preg_replace(['#/\\*.*?\\*/#s', '#\\s+#'], ['', ' '], file_get_contents(public_path({$file}))).'</style>'; ?>");
+
         $record = function ($model): void {
             if (is_string($model->device_hash) && $model->device_hash !== '') {
                 Device::record($model->device_hash);

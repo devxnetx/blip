@@ -23,9 +23,7 @@ html[data-theme="light"] #map { background: #f4f5f4; }
     .bubble small.pair i + i::before { content: "·"; margin-right: 4px; color: var(--faint); }
     .bubble.club-bubble small.pair i + i::before { color: var(--muted); }
 }
-.maplibregl-map,
-.bubble,
-.count { font-family: "Sofia Sans", sans-serif; }
+html .maplibregl-map, html .bubble, html .count { font-family: "Sofia Sans", sans-serif; }
 .tail { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 8px solid var(--fill); }
 .is-flat { font-size: inherit; line-height: inherit; }
 .is-flat .leaflet-control-attribution { font-size: 11px; }
@@ -201,8 +199,8 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
 .share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .share-row button { margin: 0; padding: 8px 14px; border: 1.5px solid var(--pin); border-radius: 999px; background: transparent; color: var(--pin); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .share-row button:hover { background: var(--tint); }
-.maplibregl-ctrl-bottom-left { bottom: 10px; }
-.maplibregl-ctrl-attrib { font-size: 11px; }
+html .maplibregl-ctrl-bottom-left { bottom: 10px; }
+html .maplibregl-ctrl-attrib { font-size: 11px; }
 .admin-actions { display: none; }
 @media (min-width: 801px) {
     .admin-actions { position: fixed; z-index: 600; right: 76px; bottom: 24px; display: flex; align-items: center; gap: 8px; }
@@ -237,12 +235,12 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
 .admin-foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .admin-foot .who { display: block; padding: 0 12px 4px; color: var(--muted); font-weight: 700; }
 @media (pointer: coarse) {
-    .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+    html .maplibregl-ctrl-group button { width: 40px; height: 40px; }
     .is-flat .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
 }
 
 /* The map credit stays readable above the cards. */
-.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { z-index: 3000000; }
+html .maplibregl-ctrl-bottom-left, html .maplibregl-ctrl-bottom-right { z-index: 3000000; }
 
 /* The bar at the top */
 .map-top { position: fixed; z-index: 600; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
@@ -294,12 +292,12 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
 .admin-actions .city-pill { height: 48px; }
 
 /* The zoom buttons and the credit of the map follow the theme too */
-.maplibregl-ctrl-group { overflow: hidden; background: var(--float) !important; box-shadow: var(--shadow) !important; border-radius: 14px !important; }
-.maplibregl-ctrl-group button + button { border-top-color: var(--line) !important; }
-.maplibregl-ctrl button .maplibregl-ctrl-icon { filter: var(--icon-flip); }
-.maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--float); color: var(--muted); }
-.maplibregl-ctrl-attrib a { color: inherit; }
-.maplibregl-ctrl-attrib-button { filter: var(--icon-flip); background-color: transparent !important; }
+html .maplibregl-ctrl-group { overflow: hidden; background: var(--float) !important; box-shadow: var(--shadow) !important; border-radius: 14px !important; }
+html .maplibregl-ctrl-group button + button { border-top-color: var(--line) !important; }
+html .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: var(--icon-flip); }
+html .maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--float); color: var(--muted); }
+html .maplibregl-ctrl-attrib a { color: inherit; }
+html .maplibregl-ctrl-attrib-button { filter: var(--icon-flip); background-color: transparent !important; }
 
 /* Cards on the map. The middle of the photo stands on the place, and the names hang under it. */
 .spot {
@@ -524,7 +522,7 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
     :root { --paper: var(--line); }
 
     .top-search, .top-pins, .home span, .admin-dock, .admin-scrim, .admin-actions,
-    .maplibregl-ctrl-bottom-left { display: none !important; }
+    html .maplibregl-ctrl-bottom-left { display: none !important; }
 
     .map-top { left: 0; right: 0; padding-left: 12px; }
     .home { width: 44px; justify-content: center; padding: 0; }
@@ -537,7 +535,7 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
         height: 48px;
     }
 
-    .maplibregl-ctrl-bottom-right, .is-flat .leaflet-bottom.leaflet-right {
+    html .maplibregl-ctrl-bottom-right, html .is-flat .leaflet-bottom.leaflet-right {
         right: auto;
         left: 0;
         bottom: calc(136px + var(--safe-bottom));

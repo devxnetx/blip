@@ -17,10 +17,10 @@
     <meta name="apple-mobile-web-app-title" content="Kostaa">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     @include('partials.icons')
-    <link rel="stylesheet" href="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.css') }}?v=5.15.0">
+    <link rel="stylesheet" href="{{ asset('vendor/maplibre-gl/5.15.0/maplibre-gl.css') }}?v=5.15.0" media="print" onload="this.media='all'">
     @include('partials.theme')
-    <link rel="stylesheet" href="{{ asset('map.css') }}?v={{ filemtime(public_path('map.css')) }}">
-    <link rel="stylesheet" href="{{ asset('phone-bar.css') }}?v={{ filemtime(public_path('phone-bar.css')) }}">
+    @css('map.css')
+    @css('phone-bar.css')
 </head>
 <body @class(['admin' => $admin, 'is-feed' => (bool) $feed])>
     <div id="map"></div>

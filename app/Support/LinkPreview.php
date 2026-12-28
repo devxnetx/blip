@@ -53,7 +53,7 @@ class LinkPreview
      */
     public static function forVenue(?Venue $venue): array
     {
-        $page = self::page('Карта — Kostaa', self::FALLBACK_DESCRIPTION, self::root().'/map');
+        $page = self::page('Карта на събитията в България — Kostaa', 'Концерти, театър, спорт и изложби на картата. Избери град и ден и виж какво се случва около теб.', self::root().'/map');
 
         if ($venue === null || $venue->closedForever() || $venue->latitude === null || $venue->longitude === null) {
             return $page;
