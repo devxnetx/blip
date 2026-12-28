@@ -65,6 +65,11 @@ Schedule::command('pins:make-thumbs')
     ->everyFiveMinutes()
     ->withoutOverlapping(30);
 
+Schedule::command('embeds:make-thumbs')
+    ->everyTenMinutes()
+    ->withoutOverlapping(30)
+    ->runInBackground();
+
 Schedule::command('pins:discord-today')
     ->dailyAt('08:00')
     ->timezone('Europe/Sofia')

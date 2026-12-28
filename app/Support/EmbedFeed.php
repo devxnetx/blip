@@ -63,30 +63,74 @@ class EmbedFeed
     }
 
     /**
-     * The small copy of a partner's photo. Only photos in the partner's own list are read.
+     * The list with the address of the small copy of each photo, where there is one.
+     * embeds:make-thumbs makes them in the background, so a visitor never waits for it.
+     *
+     * @return list<array<string, mixed>>
      */
-    public static function thumb(string $slug, string $id): ?string
+    public static function withThumbs(string $slug): array
     {
-        $item = collect(self::forPartner($slug))->firstWhere('id', $id);
+        $ready = array_flip(Storage::disk('public')->files('embed-thumbs/'.$slug));
 
-        if ($item === null || $item['image'] === null) {
-            return null;
+        return array_map(function (array $item) use ($ready, $slug): array {
+            $key = $item['image'] === null ? null : self::thumbKey($slug, $item['image']);
+
+            return [...$item, 'thumb' => $key !== null && isset($ready[$key]) ? url('/storage/'.$key).'?v=1' : null];
+        }, self::forPartner($slug));
+    }
+
+    /**
+     * Makes the small copies that are missing and drops the ones that are no longer in the list.
+     *
+     * @return array{made: int, failed: int, left: int, deleted: int}
+     */
+    public static function makeThumbs(string $slug, int $seconds): array
+    {
+        $disk = Storage::disk('public');
+        $have = $disk->files('embed-thumbs/'.$slug);
+        $want = [];
+
+        foreach (self::forPartner($slug) as $item) {
+            if ($item['image'] !== null) {
+                $want[self::thumbKey($slug, $item['image'])] = $item['image'];
+            }
         }
 
-        $key = 'embed-thumbs/'.hash('sha256', $item['image']).'.webp';
-        $disk = Storage::disk('local');
+        $until = microtime(true) + $seconds;
+        $missing = array_diff_key($want, array_flip($have));
+        $made = 0;
+        $failed = 0;
 
-        if (! $disk->exists($key)) {
-            $small = PinPhoto::square(self::fetch($item['image'], 12_000_000, 10, 'image/*'));
+        foreach ($missing as $key => $url) {
+            if (microtime(true) > $until) {
+                break;
+            }
+
+            try {
+                $small = PinPhoto::square(self::fetch($url, 12_000_000, 10, 'image/*'));
+            } catch (EmbedException) {
+                $small = null;
+            }
 
             if ($small === null) {
-                return null;
+                $failed++;
+
+                continue;
             }
 
             $disk->put($key, $small);
+            $made++;
         }
 
-        return $disk->get($key);
+        $old = array_values(array_diff($have, array_keys($want)));
+        $disk->delete($old);
+
+        return ['made' => $made, 'failed' => $failed, 'left' => count($missing) - $made - $failed, 'deleted' => count($old)];
+    }
+
+    private static function thumbKey(string $slug, string $image): string
+    {
+        return 'embed-thumbs/'.$slug.'/'.substr(hash('sha256', $image), 0, 32).'.webp';
     }
 
     /**

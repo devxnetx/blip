@@ -146,7 +146,7 @@ class EmbedTest extends TestCase
 
     public function test_the_photos_of_a_partner_get_a_small_copy(): void
     {
-        Storage::fake('local');
+        Storage::fake('public');
         $image = imagecreatetruecolor(900, 600);
         ob_start();
         imagejpeg($image);
@@ -163,12 +163,17 @@ class EmbedTest extends TestCase
 
         $item = $this->getJson('/embed/makaroon/items')->assertOk()->json('items.0');
         $this->assertSame('"Полет" с балон', $item['title']);
+        $this->assertNull($item['thumb']);
 
-        $small = $this->get($item['thumb'])->assertOk()->assertHeader('Content-Type', 'image/webp')->getContent();
-        $this->assertSame(252, getimagesizefromstring($small)[0]);
-        $this->get($item['thumb'])->assertOk();
-        // The list once and the photo once. Any other id reads nothing.
-        $this->get('/embed/makaroon/thumb/99')->assertNotFound();
+        Storage::disk('public')->put('embed-thumbs/makaroon/old.webp', 'x');
+        $this->artisan('embeds:make-thumbs')->expectsOutput('makaroon: made 1, failed 0, left 0, deleted 1.')->assertSuccessful();
+        $this->artisan('embeds:make-thumbs')->expectsOutput('makaroon: made 0, failed 0, left 0, deleted 0.')->assertSuccessful();
+
+        $thumb = $this->getJson('/embed/makaroon/items')->assertOk()->json('items.0.thumb');
+        $file = Storage::disk('public')->files('embed-thumbs/makaroon')[0];
+        $this->assertStringEndsWith('/storage/'.$file.'?v=1', $thumb);
+        $this->assertSame(252, getimagesizefromstring((string) Storage::disk('public')->get($file))[0]);
+        // The list was read once and the photo once.
         Http::assertSentCount(2);
     }
 

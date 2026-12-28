@@ -28,12 +28,14 @@ globalThis.KostaaCards = (() => {
       image.alt = '';
       image.decoding = 'async';
       image.draggable = false;
-      // A small photo that is not there gives way to the full one.
+      // A small photo that is not there gives way to the full one, and a missing full one to the words.
       image.addEventListener('error', () => {
         if (pin.image_url && image.src !== pin.image_url) {
           image.src = pin.image_url;
+        } else if (image.isConnected) {
+          fillCard(card, { ...pin, thumb_url: '', image_url: '' });
         }
-      }, { once: true });
+      });
       image.src = url;
       card.replaceChildren(image);
       card.className = 'card';

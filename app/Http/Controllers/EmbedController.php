@@ -96,34 +96,7 @@ class EmbedController extends Controller
             abort(404);
         }
 
-        return $this->json($request, fn (): array => array_map(fn (array $item): array => [
-            ...$item,
-            // The name of the photo is in the address, so a new photo is asked for again.
-            'thumb' => $item['image'] === null ? null : route('embed.partner.thumb', [
-                'partner' => $partner,
-                'id' => $item['id'],
-                'v' => substr(hash('sha256', $item['image']), 0, 8),
-            ]),
-        ], EmbedFeed::forPartner($partner)));
-    }
-
-    public function thumb(string $partner, string $id): Response|RedirectResponse
-    {
-        abort_if(EmbedFeed::partner($partner) === null, 404);
-
-        try {
-            $small = EmbedFeed::thumb($partner, $id);
-        } catch (EmbedException) {
-            $small = null;
-        }
-
-        abort_if($small === null, 404);
-
-        return response($small, 200, [
-            'Content-Type' => 'image/webp',
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'public, max-age=31536000, immutable',
-        ]);
+        return $this->json($request, fn (): array => EmbedFeed::withThumbs($partner));
     }
 
     private function map(string $title, string $items): Response
