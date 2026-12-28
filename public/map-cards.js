@@ -156,9 +156,11 @@ globalThis.KostaaCards = (() => {
     const HOME = { x: 0, y: 0, scale: 1, opacity: 1 };
 
     // Cards stay drawn one screen beyond the edge, so a drag never shows an empty border.
+    // The first drawing makes only the ones in sight, so a phone shows them sooner. The rest follow at rest.
+    let reach = 0.15;
     function inReach(node, bounds) {
-      const height = bounds.getNorth() - bounds.getSouth();
-      const width = bounds.getEast() - bounds.getWest();
+      const height = (bounds.getNorth() - bounds.getSouth()) * reach;
+      const width = (bounds.getEast() - bounds.getWest()) * reach;
       return node.latitude <= bounds.getNorth() + height && node.latitude >= bounds.getSouth() - height
         && node.longitude <= bounds.getEast() + width && node.longitude >= bounds.getWest() - width;
     }
@@ -231,6 +233,13 @@ globalThis.KostaaCards = (() => {
         tree = KostaaClusters.build(pins);
         level = KostaaClusters.levelFor(map.getZoom(), level);
         draw(before);
+        if (reach < 1 && pins.length) {
+          const later = window.requestIdleCallback || ((run) => setTimeout(run, 600));
+          setTimeout(() => later(() => {
+            reach = 1;
+            draw({ tree, level });
+          }), 1500);
+        }
       },
       // Cheap enough for every zoom frame: nothing happens until the groups really change.
       zoom() {
