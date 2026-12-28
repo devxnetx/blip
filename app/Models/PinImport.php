@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Discord\ReportChannel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -94,6 +95,56 @@ class PinImport extends Model
     public function fail(array $counts, string $error): void
     {
         $this->close($counts, false, mb_substr($error, 0, 500));
+
+        // One message when it breaks, then one a week. A source failed for two weeks once and nobody saw it.
+        $good = self::lastGood($this->source);
+        $streak = self::query()
+            ->where('source', $this->source)
+            ->where('id', '<=', $this->id)
+            ->when($good !== null, fn ($query) => $query->where('id', '>', $good->id))
+            ->count();
+
+        if ($streak % 7 === 1) {
+            app(ReportChannel::class)->importFailed(
+                $this->sourceLabel(),
+                $error,
+                $good?->started_at?->timezone('Europe/Sofia')->format('d.m.Y'),
+            );
+        }
+    }
+
+    public static function lastGood(string $source): ?self
+    {
+        return self::query()->where('source', $source)->where('successful', true)->latest('id')->first();
+    }
+
+    /**
+     * How each source is doing now, for the top of the admin page.
+     *
+     * @return list<array{label: string, last: self, good: ?self, failing: bool}>
+     */
+    public static function health(): array
+    {
+        $rows = [];
+
+        foreach (self::LABELS as $source => $label) {
+            $last = self::query()->where('source', $source)->whereNotNull('finished_at')->latest('id')->first();
+
+            if ($last === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'label' => $label,
+                'last' => $last,
+                'good' => $last->successful ? $last : self::lastGood($source),
+                'failing' => ! $last->successful,
+            ];
+        }
+
+        usort($rows, fn (array $a, array $b): int => $b['failing'] <=> $a['failing']);
+
+        return $rows;
     }
 
     /**

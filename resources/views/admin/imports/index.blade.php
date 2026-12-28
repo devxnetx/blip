@@ -10,6 +10,25 @@
         </div>
     </div>
 
+    <div class="health">
+        @foreach ($health as $row)
+            <div @class(['card', 'is-failing' => $row['failing']])>
+                <strong>{{ $row['label'] }}</strong>
+                <span @class(['pill', 'off' => $row['failing']])>{{ $row['failing'] ? 'Не работи' : 'Работи' }}</span>
+                <p class="meta">
+                    @if ($row['good'])
+                        Последно успешно: {{ $row['good']->started_at?->timezone('Europe/Sofia')->format('d.m.Y H:i') }}, {{ $row['good']->pins_count }} пина
+                    @else
+                        Още не е успявал
+                    @endif
+                </p>
+                @if ($row['failing'])
+                    <p class="meta">{{ $row['last']->error }}</p>
+                @endif
+            </div>
+        @endforeach
+    </div>
+
     <div class="card wrap">
         @if ($imports->isEmpty())
             <p>Няма импорти.</p>
@@ -51,4 +70,10 @@
             </table>
         @endif
     </div>
+    <style>
+        .health { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .health .card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; margin: 0; }
+        .health .meta { grid-column: 1 / -1; margin: 4px 0 0; }
+        .health .is-failing { box-shadow: inset 0 0 0 1.5px var(--danger); }
+    </style>
 @endsection

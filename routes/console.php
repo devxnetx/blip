@@ -8,38 +8,47 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Imports take from one minute to hours. In the background they do not hold up what is due in the same minute.
 Schedule::command('pins:import-sporten')
     ->dailyAt('04:30')
     ->timezone('Europe/Sofia')
     ->withoutOverlapping(180)
+    ->runInBackground()
     ->appendOutputTo(storage_path('logs/sporten-import.log'));
 
 Schedule::command('pins:import-eventibg')
     ->dailyAt('05:10')
     ->timezone('Europe/Sofia')
     ->withoutOverlapping(180)
+    ->runInBackground()
     ->appendOutputTo(storage_path('logs/eventibg-import.log'));
 
 Schedule::command('pins:import-aktualnitenovini')
     ->dailyAt('05:40')
     ->timezone('Europe/Sofia')
     ->withoutOverlapping(180)
+    ->runInBackground()
     ->appendOutputTo(storage_path('logs/aktualnitenovini-import.log'));
 
 Schedule::command('pins:import-kupibileti')
-    ->weeklyOn(1, '06:00')
+    ->days([1, 4])
+    ->at('06:00')
     ->timezone('Europe/Sofia')
     ->withoutOverlapping(180)
+    ->runInBackground()
     ->appendOutputTo(storage_path('logs/kupibileti-import.log'));
 
 Schedule::command('pins:import-bilet')
-    ->weeklyOn(2, '06:30')
+    ->days([2, 5])
+    ->at('06:30')
     ->timezone('Europe/Sofia')
     ->withoutOverlapping(240)
+    ->runInBackground()
     ->appendOutputTo(storage_path('logs/bilet-import.log'));
 
+// Before the hourly and the morning posts, so Discord never names an event twice.
 Schedule::command('pins:collapse-duplicate-events')
-    ->dailyAt('11:00')
+    ->hourlyAt(50)
     ->timezone('Europe/Sofia')
     ->withoutOverlapping(30)
     ->appendOutputTo(storage_path('logs/duplicate-events.log'));

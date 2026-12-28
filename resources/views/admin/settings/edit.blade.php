@@ -35,14 +35,14 @@
             <i aria-hidden="true"></i>
             <span>Купи билети</span>
         </label>
-        <p class="meta">Всяка нощ в 06:00, българско време. Чете всички предстоящи събития. Ограничението в дни не важи тук. Снимката се записва.</p>
+        <p class="meta">Понеделник и четвъртък в 06:00, българско време. Чете всички предстоящи събития. Ограничението в дни не важи тук. Снимката се записва.</p>
 
         <label class="switch">
             <input type="checkbox" name="import_bilet_enabled" value="1" @checked($bilet)>
             <i aria-hidden="true"></i>
             <span>Билет</span>
         </label>
-        <p class="meta">Всеки вторник в 06:30, българско време. Чете само събитията от търсенето. Ограничението в дни не важи тук. Снимката се записва.</p>
+        <p class="meta">Вторник и петък в 06:30, българско време. Чете само събитията от търсенето. Ограничението в дни не важи тук. Снимката се записва.</p>
 
         <label class="switch">
             <input type="checkbox" name="import_aktualnitenovini_enabled" value="1" @checked($aktualnitenovini)>

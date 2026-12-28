@@ -332,7 +332,7 @@ class BiletImportTest extends TestCase
             ->first(fn ($event) => str_contains((string) $event->command, 'pins:import-bilet'));
 
         $this->assertNotNull($event);
-        $this->assertSame('30 6 * * 2', $event->expression);
+        $this->assertSame('30 6 * * 2,5', $event->expression);
         $this->assertSame('Europe/Sofia', $event->timezone);
     }
 

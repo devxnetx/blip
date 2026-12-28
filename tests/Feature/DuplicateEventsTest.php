@@ -8,7 +8,6 @@ use App\Services\DuplicateEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
@@ -94,37 +93,117 @@ class DuplicateEventsTest extends TestCase
         $this->assertSame($visible->id, $keeper->id);
     }
 
-    public function test_the_job_waits_until_every_import_has_finished(): void
+    public function test_other_quotes_dashes_and_the_city_in_the_name_are_the_same_event(): void
+    {
+        $start = Carbon::parse('2027-01-30 11:00:00', 'Europe/Sofia');
+        $facebook = $this->event('facebook', 'fb', '“ЗМЕЙОВА СВАТБА”- СТАРА ЗАГОРА', $start, 42.4245, 25.6294);
+        $bilet = $this->event('bilet', 'bg', 'ЗМЕЙОВА СВАТБА - Стара Загора', $start, 42.4245, 25.6296);
+        $latin = $this->event('eventibg', 'eb', 'Zmeiova svatba', $start->copy()->addMinutes(30), 42.4246, 25.6295);
+
+        $this->assertSame([[$facebook->id, $bilet->id]], $this->hiddenTogether([$facebook, $bilet, $latin]));
+    }
+
+    public function test_one_festival_from_two_sources_an_hour_apart_is_one_event(): void
+    {
+        $start = Carbon::parse('2027-01-29 10:00:00', 'Europe/Sofia');
+        $eventi = $this->event('eventibg', 'a', 'XXXIII Международен фестивал на маскарадните игри „Сурва“ – Перник 2027', $start, 42.6052, 23.0378, ['expires_at' => $start->copy()->addDays(3)]);
+        $first = $this->event('facebook', 'b', 'XXXIII Международен фестивал на маскарадните игри "Сурва" 2027 г.', $start, 42.6110, 23.0400, ['expires_at' => $start->copy()->addDays(3)]);
+        $second = $this->event('facebook', 'c', 'XXXIII Международен фестивал на маскарадните игри СУРВА ПЕРНИК 2027', $start->copy()->addHour(), 42.6052, 23.0378, ['expires_at' => $start->copy()->addDays(3)]);
+
+        $this->assertCount(1, $this->hiddenTogether([$eventi, $first, $second]));
+    }
+
+    public function test_a_night_without_an_hour_gives_way_to_the_one_that_has_it(): void
+    {
+        $night = Carbon::parse('2027-02-05 00:00:00', 'Europe/Sofia');
+        $unknown = $this->event('aktualnitenovini', 'a', 'Ирина Флорин', $night, 42.697, 23.322, ['image_path' => 'pins/a.jpg']);
+        $known = $this->event('bilet', 'b', 'Ирина Флорин', $night->copy()->addHours(22), 42.690, 23.320);
+
+        $this->artisan('pins:collapse-duplicate-events')->assertSuccessful();
+
+        $this->assertNotNull($unknown->fresh()->suppressed_at);
+        $this->assertNull($known->fresh()->suppressed_at);
+    }
+
+    public function test_a_name_inside_a_longer_one_counts_only_at_one_place_and_hour(): void
+    {
+        $start = Carbon::parse('2027-02-06 19:00:00', 'Europe/Sofia');
+        $short = $this->event('bilet', 'a', 'Лешникотрошачката', $start, 42.6950, 23.3300);
+        $long = $this->event('kupibileti', 'b', 'Балет „Лешникотрошачката“ | Софийска опера', $start, 42.6951, 23.3302);
+        $elsewhere = $this->event('kupibileti', 'c', 'Лешникотрошачката на лед', $start, 42.6540, 23.3700);
+
+        $this->assertSame([[$short->id, $long->id]], $this->hiddenTogether([$short, $long, $elsewhere]));
+    }
+
+    public function test_events_that_only_look_alike_all_stay(): void
+    {
+        $morning = Carbon::parse('2027-02-07 10:00:00', 'Europe/Sofia');
+        $night = Carbon::parse('2026-12-31 22:30:00', 'Europe/Sofia');
+
+        // Two shows of one play, for two ages, and the same two shows at another seller.
+        $pairs = [
+            $this->event('bilet', 'a1', 'Пепеляшка', $morning, 42.6970, 23.3300),
+            $this->event('bilet', 'a2', 'Пепеляшка', $morning->copy()->addMinutes(90), 42.6970, 23.3300),
+            $this->event('kupibileti', 'b1', 'Пепеляшка', $morning, 42.6970, 23.3300),
+            $this->event('kupibileti', 'b2', 'Пепеляшка', $morning->copy()->addMinutes(90), 42.6970, 23.3300),
+        ];
+        $kids = $this->event('bilet', 'c1', 'Аз рисувам като ... Анри Матис - ателие за деца', $morning, 42.70, 23.32);
+        $adults = $this->event('bilet', 'c2', 'Аз рисувам като ... Анри Матис - ателие за възрастни', $morning, 42.70, 23.32);
+        $small = $this->event('bilet', 'd1', 'Главная Ёлка Ланжерона, для детей 6 - 10 лет', $morning, 42.71, 23.32);
+        $big = $this->event('bilet', 'd2', 'Главная Ёлка Ланжерона, для детей 3 - 6 лет', $morning, 42.71, 23.32);
+        $club = $this->event('bilet', 'e1', "Stochna New Year's EVE 2027", $night, 42.7050, 23.3240);
+        $other = $this->event('kupibileti', 'e2', "Blender Club New Year's Eve 2027 @ Чистилището", $night, 42.7050, 23.3240);
+        $hall = $this->event('bilet', 'f1', 'Новогодишен концерт', $morning, 42.6850, 23.3190);
+        $theatre = $this->event('kupibileti', 'f2', 'Новогодишен концерт', $morning->copy()->addMinutes(30), 42.7200, 23.3500);
+
+        $this->artisan('pins:collapse-duplicate-events')
+            ->expectsOutputToContain('Hid 2 duplicate pins across 2 events.')
+            ->assertSuccessful();
+
+        $this->assertNull($pairs[0]->fresh()->suppressed_at);
+        $this->assertNull($pairs[1]->fresh()->suppressed_at);
+
+        foreach ([$kids, $adults, $small, $big, $club, $other, $hall, $theatre] as $pin) {
+            $this->assertNull($pin->fresh()->suppressed_at, $pin->message);
+        }
+    }
+
+    public function test_a_running_import_does_not_put_the_job_off(): void
     {
         $start = Carbon::parse('2027-06-03 20:00:00', 'Europe/Sofia');
-        $pin = $this->event('bilet', 'one', 'Двубой', $start, 42.70, 23.33);
+        $this->event('bilet', 'one', 'Двубой', $start, 42.70, 23.33);
         $this->event('kupibileti', 'two', 'Двубой', $start, 42.69, 23.32);
         $lock = Cache::lock('pins-import-bilet', 60);
         $this->assertTrue($lock->get());
 
         try {
-            $this->artisan('pins:collapse-duplicate-events')
-                ->expectsOutputToContain('still running')
-                ->assertSuccessful();
+            $this->artisan('pins:collapse-duplicate-events')->assertSuccessful();
         } finally {
             $lock->release();
         }
 
-        $this->assertNull($pin->fresh()->suppressed_at);
-        $this->assertSame(0, Pin::query()->whereNotNull('suppressed_at')->count());
+        $this->assertSame(1, Pin::query()->whereNotNull('suppressed_at')->count());
     }
 
-    public function test_collapse_runs_at_eleven_after_the_importers(): void
+    public function test_collapse_runs_every_hour(): void
     {
         $event = collect(app(Schedule::class)->events())
             ->first(fn ($event) => str_contains((string) $event->command, 'pins:collapse-duplicate-events'));
 
         $this->assertNotNull($event);
-        $this->assertSame('0 11 * * *', $event->expression);
-        $this->assertSame('Europe/Sofia', $event->timezone);
+        $this->assertSame('50 * * * *', $event->expression);
+    }
 
-        Artisan::call('schedule:list');
-        $this->assertStringContainsString('pins:collapse-duplicate-events', Artisan::output());
+    /**
+     * @param  list<Pin>  $pins
+     * @return list<list<int>>
+     */
+    private function hiddenTogether(array $pins): array
+    {
+        return array_map(
+            fn ($group) => $group->pluck('id')->sort()->values()->take(2)->all(),
+            DuplicateEvents::groups(collect($pins)),
+        );
     }
 
     /**
@@ -146,9 +225,9 @@ class DuplicateEventsTest extends TestCase
             'category' => 'event',
             'latitude' => $latitude,
             'longitude' => $longitude,
-            'starts_at' => $start,
+            'starts_at' => $start->copy()->utc(),
             'duration_minutes' => 180,
-            'expires_at' => $start->copy()->addHours(3),
+            'expires_at' => $start->copy()->utc()->addHours(3),
             'source' => $source,
             'external_id' => $externalId,
             'source_url' => 'https://example.test/'.$externalId,

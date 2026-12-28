@@ -4,34 +4,16 @@ namespace App\Console\Commands;
 
 use App\Services\DuplicateEvents;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 
 class CollapseDuplicateEvents extends Command
 {
     protected $signature = 'pins:collapse-duplicate-events';
 
-    protected $description = 'Hide imported events that share a city, a name, and a start time';
-
-    /**
-     * @var list<string>
-     */
-    private array $importLocks = [
-        'pins-import-sporten',
-        'pins-import-eventibg',
-        'pins-import-aktualnitenovini',
-        'pins-import-kupibileti',
-        'pins-import-bilet',
-        'pins-import-facebook',
-    ];
+    protected $description = 'Hide the second copy of an event that was read from two places';
 
     public function handle(): int
     {
-        if ($this->importIsRunning()) {
-            $this->warn('An import is still running.');
-
-            return self::SUCCESS;
-        }
-
+        // An import that is running does not matter. It never opens a hidden pin again, and the next hour catches the rest.
         $folded = DuplicateEvents::collapse();
         $hidden = 0;
 
@@ -58,30 +40,5 @@ class CollapseDuplicateEvents extends Command
         }
 
         return self::SUCCESS;
-    }
-
-    private function importIsRunning(): bool
-    {
-        $held = [];
-
-        foreach ($this->importLocks as $name) {
-            $lock = Cache::lock($name, 10);
-
-            if (! $lock->get()) {
-                foreach ($held as $open) {
-                    $open->release();
-                }
-
-                return true;
-            }
-
-            $held[] = $lock;
-        }
-
-        foreach ($held as $open) {
-            $open->release();
-        }
-
-        return false;
     }
 }

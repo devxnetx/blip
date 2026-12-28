@@ -58,6 +58,7 @@ class PinController extends Controller
     public function imports(): View
     {
         return view('admin.imports.index', [
+            'health' => PinImport::health(),
             'imports' => PinImport::query()->orderByDesc('started_at')->orderByDesc('id')->limit(50)->get(),
         ]);
     }

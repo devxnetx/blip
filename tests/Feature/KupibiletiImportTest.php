@@ -345,7 +345,7 @@ class KupibiletiImportTest extends TestCase
             ->first(fn ($event) => str_contains((string) $event->command, 'pins:import-kupibileti'));
 
         $this->assertNotNull($event);
-        $this->assertSame('0 6 * * 1', $event->expression);
+        $this->assertSame('0 6 * * 1,4', $event->expression);
         $this->assertSame('Europe/Sofia', $event->timezone);
     }
 

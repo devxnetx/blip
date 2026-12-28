@@ -11,7 +11,7 @@ class ReportChannel
     public function pin(int $pinId, string $reason): void
     {
         $phrase = Report::PHRASES[$reason] ?? $reason;
-        $url = 'https://kostaa.space/map?pin='.$pinId;
+        $url = 'https://kostaa.bg/map?pin='.$pinId;
         $this->send('User reported '.$phrase.' pin [#'.$pinId.']('.$url.')');
     }
 
@@ -24,6 +24,12 @@ class ReportChannel
         }
 
         $this->send('App crashed: '.$line);
+    }
+
+    public function importFailed(string $source, string $error, ?string $lastGood): void
+    {
+        $this->send('Import failed: '.$source.'. '.mb_substr($error, 0, 200).' '
+            .($lastGood !== null ? 'Last good run: '.$lastGood.'.' : 'It has never succeeded.'));
     }
 
     private function send(string $content): void

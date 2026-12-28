@@ -129,14 +129,15 @@ class Client
             throw new RuntimeException('Aktualnite Novini asked us to slow down. The import stopped.');
         }
 
+        // 403 means that the site refuses the server or its name. Only they can change that.
         if (! $response->successful()) {
-            throw new RuntimeException('Aktualnite Novini did not return the event list. The import stopped.');
+            throw new RuntimeException('Aktualnite Novini did not return the event list (HTTP '.$response->status().'). The import stopped.');
         }
 
         $body = $response->json();
 
         if (! is_array($body)) {
-            throw new RuntimeException('Aktualnite Novini did not return the event list. The import stopped.');
+            throw new RuntimeException('Aktualnite Novini sent a page instead of the event list. The import stopped.');
         }
 
         return $body;
