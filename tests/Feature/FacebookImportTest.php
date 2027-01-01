@@ -94,6 +94,7 @@ class FacebookImportTest extends TestCase
         $this->facebook('17004', 'Скрит от екипа', '2027-01-06 19:00', '');
         $this->facebook('17005', 'Умопомрачение - Стара Загора', '2027-01-06 19:00', '');
         $this->facebook('17006', 'Онлайн курс', '2027-01-06 19:00', '', ['online' => true]);
+        $this->facebook('17015', 'Тьрсим обекти теракот фаянс', '2027-01-06 19:00', '');
         $this->facebookPin('17003', 'Запазен', 'Текст', $start->copy()->utc(), 120, null);
         $this->facebookPin('17004', 'Скрит от екипа', 'Текст', $start->copy()->utc(), 120, null)
             ->forceFill(['suppressed_at' => now(), 'expires_at' => now()])->save();
@@ -103,7 +104,7 @@ class FacebookImportTest extends TestCase
 
         $this->import()->assertSuccessful();
 
-        foreach (['17003', '17004', '17006', '17007'] as $id) {
+        foreach (['17003', '17004', '17006', '17007', '17015'] as $id) {
             $this->assertSame(0, $this->asked($id), $id);
         }
 

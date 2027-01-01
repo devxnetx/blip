@@ -40,6 +40,9 @@ class Importer
 
     private const ABROAD = '/\b(greece|romania|serbia|macedonia|turkey|türkiye|germany|austria|spain|italy|france|united kingdom|united states|usa|cyprus|hungary|croatia|albania|гърция|румъния|сърбия|македония|турция|германия|кипър)\b/ui';
 
+    /** „Търсим обекти, теракот, фаянс“ is an advert that somebody posted as an event. */
+    private const ADVERT = '/^\P{L}*(т[ъь]рс(я|им|и се)|продава(м|ме)?|купува(м|ме)|предлага(м|ме)|под наем|дава(м|ме)? под наем)(?!\p{L})/ui';
+
     public function __construct(private Client $events, private NominatimGeocoder $geocoder) {}
 
     private string $hash = '';
@@ -332,8 +335,8 @@ class Importer
             return true;
         }
 
-        if ($row['online']) {
-            $this->remember($row['id'], $start, 'online');
+        if ($row['online'] || preg_match(self::ADVERT, (string) $row['name']) === 1) {
+            $this->remember($row['id'], $start, $row['online'] ? 'online' : 'advert');
 
             return true;
         }
