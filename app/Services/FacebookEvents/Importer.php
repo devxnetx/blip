@@ -230,13 +230,14 @@ class Importer
 
         $day = (int) $today->format('z');
         $week = $today->copy()->addDays(7 * (1 + $day % self::LATER_WEEKS));
-        $this->search((string) $city['name'], $city, $today, $today->copy()->addDays(6));
-        $this->search((string) $city['name'], $city, $week, $week->copy()->addDays(6));
+        // „Varna“ finds more than „Варна“, and each of them finds what the other does not.
+        $this->search($latin, $city, $today, $today->copy()->addDays(6));
+        $this->search($latin, $city, $week, $week->copy()->addDays(6));
 
         if ($day % 2 === 0) {
-            $this->search($latin, $city, $today, $today->copy()->addDays(30));
+            $this->search((string) $city['name'], $city, $today, $today->copy()->addDays(13));
         } else {
-            $this->search((string) $city['name'], null, $today, $today->copy()->addDays(30), $city);
+            $this->search((string) $city['name'], null, $today, $today->copy()->addDays(13), $city);
         }
     }
 
