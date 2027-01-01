@@ -40,8 +40,10 @@ class CheckAtlas extends Command
         }
 
         $body = (array) $response->json();
-        $events = is_array($body['events'] ?? null) ? $body['events'] : [];
-        $this->line(json_encode([...$body, 'events' => count($events), 'cursor' => isset($body['cursor']) ? 'yes' : 'no', 'data' => isset($body['data']) ? 'yes' : 'no'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $data = is_array($body['data'] ?? null) ? $body['data'] : [];
+        $events = $body['events'] ?? $data['events'] ?? (array_is_list($data) ? $data : [$data]);
+        $this->line('Data: '.implode(', ', array_slice(array_keys($data), 0, 60)));
+        $this->line(json_encode([...$body, 'events' => count($events), 'cursor' => isset($body['cursor']) ? 'yes' : 'no', 'data' => count($data)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         foreach ($events as $index => $row) {
             $this->line($index < 2
