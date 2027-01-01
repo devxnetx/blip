@@ -198,6 +198,19 @@ class DuplicateEventsTest extends TestCase
         $this->assertSame('2027-02-27', $page->endsAt->toDateString());
     }
 
+    public function test_one_workshop_posted_twice_on_facebook_is_one_event(): void
+    {
+        $start = Carbon::parse('2027-01-23 10:00:00', 'Europe/Sofia');
+        $one = $this->event('facebook', '1', 'Ателие Регенерация на клетката от Емоционална Интелигентност', $start, 42.4258, 25.6345);
+        $two = $this->event('facebook', '2', 'Ателие практика Регенерация на клетката от Емоционална интелигентност', $start, 42.4258, 25.6345);
+        $other = $this->event('facebook', '3', 'Семейни констелации', $start, 42.4258, 25.6345);
+
+        $this->artisan('pins:collapse-duplicate-events')->assertSuccessful();
+
+        $this->assertSame(1, Pin::query()->whereKey([$one->id, $two->id])->whereNull('suppressed_at')->count());
+        $this->assertNull($other->fresh()->suppressed_at);
+    }
+
     public function test_a_renamed_address_is_the_same_event(): void
     {
         $start = Carbon::parse('2027-02-10 19:00:00', 'Europe/Sofia');

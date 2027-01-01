@@ -218,6 +218,12 @@ class DuplicateEvents
             }
         }
 
+        // An organiser posts one workshop three times, with a word more or less in the name.
+        if (! $sameName && $a->source === 'facebook' && $b->source === 'facebook' && $gap === 0 && $meters <= 100
+            && count(array_intersect($left['words'], $right['words'])) >= 0.7 * count(array_unique([...$left['words'], ...$right['words']]))) {
+            return 0;
+        }
+
         if (! $sameName) {
             [$small, $big] = count($left['words']) <= count($right['words'])
                 ? [$left['words'], $right['words']]

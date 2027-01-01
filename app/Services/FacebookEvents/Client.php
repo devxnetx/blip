@@ -26,6 +26,9 @@ class Client
 
     private int $failures = 0;
 
+    /** @var (callable(string): void)|null */
+    public $log = null;
+
     /**
      * One page of the events that Facebook shows for a city.
      *
@@ -116,12 +119,17 @@ class Client
 
         for ($try = 1; $try <= 3; $try++) {
             $this->pause();
+            $from = microtime(true);
 
             try {
                 $response = Http::withHeaders(['x-api-key' => $key])->acceptJson()
                     ->connectTimeout(15)->timeout(90)->get(self::ROOT.$route, $query);
             } catch (ConnectionException) {
                 $response = null;
+            }
+
+            if ($this->log !== null) {
+                ($this->log)(sprintf('   %s %s %d %.1fs', $route, $query['id'] ?? ($query['query'] ?? 'city').' '.($query['date_from'] ?? '').' '.($query['date_to'] ?? ''), $response?->status() ?? 0, microtime(true) - $from));
             }
 
             if ($response !== null) {

@@ -157,6 +157,16 @@ class FacebookImportTest extends TestCase
         $this->assertSame(14, Pin::query()->whereDate('starts_at', '<=', '2027-01-08')->count());
     }
 
+    public function test_cities_are_shared_between_lanes(): void
+    {
+        $this->artisan('pins:import-facebook', ['--lane' => '1/14', '--credits' => 50])
+            ->expectsOutputToContain('CITY Пловдив')
+            ->expectsOutputToContain('CITY Велико Търново')
+            ->expectsOutputToContain('COUNTS {"upcoming":0')
+            ->doesntExpectOutputToContain('CITY София')
+            ->assertSuccessful();
+    }
+
     public function test_it_stops_when_the_credits_or_the_key_are_gone(): void
     {
         Http::swap(new \Illuminate\Http\Client\Factory);
@@ -183,7 +193,7 @@ class FacebookImportTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertSame('10 2 * * *', $event->expression);
-        $this->assertStringEndsWith('pins:import-facebook', $event->command);
+        $this->assertStringEndsWith('pins:import-facebook --lanes=3', $event->command);
     }
 
     public function test_a_placed_pin_stays_where_the_team_put_it(): void

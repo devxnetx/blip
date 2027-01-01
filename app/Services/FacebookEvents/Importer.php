@@ -62,16 +62,21 @@ class Importer
      * @param  string|null  $slug  One city, or every city
      * @param  int  $credits  The most that this run may spend
      * @param  bool  $deep  Read the whole coming year, not the daily part of it
+     * @param  array{0: int, 1: int}  $lane  Every n-th city, counted from the first number
      * @param  (callable(string): void)|null  $progress
      * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
      */
-    public function run(?string $slug, int $credits, bool $deep = false, ?callable $progress = null): array
+    public function run(?string $slug, int $credits, bool $deep = false, ?callable $progress = null, array $lane = [0, 1]): array
     {
         $this->begin($credits, $progress);
         $cities = $slug === null || $slug === '' ? $this->cities() : [$this->cityBySlug($slug)];
 
         try {
-            foreach ($cities as $city) {
+            foreach ($cities as $index => $city) {
+                if ($index % $lane[1] !== $lane[0]) {
+                    continue;
+                }
+
                 if (! $this->canSpend()) {
                     $this->say(sprintf('BUDGET %s and the rest wait for the next run', $city['name']));
 
@@ -133,6 +138,7 @@ class Importer
         $this->eventCategory();
         $this->credits = $credits;
         $this->progress = $progress;
+        $this->events->log = $progress;
         $this->counts = ['upcoming' => 0, 'current' => 0, 'unassigned' => 0, 'skipped' => 0, 'hidden' => 0];
         $this->seen = [];
         $this->elsewhere = null;
@@ -198,7 +204,8 @@ class Importer
     private function searches(array $city, bool $deep): void
     {
         $today = now(self::ZONE)->startOfDay();
-        $latin = trim((string) preg_replace('/,?\s*bulgaria$/i', '', (string) $city['query']));
+        // „veliko-tarnovo-bulgaria“ in the address is the name that Facebook itself uses.
+        $latin = preg_match('#/explore/(.+)-bulgaria/#', (string) $city['url'], $match) === 1 ? ucwords(str_replace('-', ' ', $match[1])) : (string) $city['query'];
 
         if ($deep) {
             $until = $today->copy()->addDays(self::DEEP_DAYS);
