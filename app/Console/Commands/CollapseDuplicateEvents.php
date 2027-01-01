@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\DuplicateEvents;
 use App\Services\EventRuns;
+use App\Services\EventSeries;
 use Illuminate\Console\Command;
 
 class CollapseDuplicateEvents extends Command
@@ -49,6 +50,8 @@ class CollapseDuplicateEvents extends Command
                 count($folded) === 1 ? 'event' : 'events',
             ));
         }
+
+        $this->line(sprintf('%d events are on more than one date.', EventSeries::label()));
 
         return self::SUCCESS;
     }

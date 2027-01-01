@@ -568,6 +568,9 @@ class Pin extends Model
             'starts_at' => $this->starts_at?->toIso8601String(),
             'duration_minutes' => $this->duration_minutes,
             'expires_at' => $this->expires_at->toIso8601String(),
+            // Pins with one key are dates of one event, and a list shows one card for them.
+            'series' => $this->series_key,
+            'series_name' => $this->series_name,
             'created_at' => $this->created_at->toIso8601String(),
             'mine' => $mine,
             'replied' => $replied,

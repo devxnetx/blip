@@ -211,6 +211,39 @@ class DuplicateEventsTest extends TestCase
         $this->assertNull($other->fresh()->suppressed_at);
     }
 
+    public function test_the_films_of_a_festival_and_the_dates_of_a_play_share_one_card(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-02 09:00', 'Europe/Sofia'));
+        $at = fn (string $time): Carbon => Carbon::parse($time, 'Europe/Sofia');
+        $films = [
+            $this->event('facebook', '1', 'Водопроводчикът | МЕНАР 2027 | Стара Загора', $at('2027-01-16 16:00'), 42.4245, 25.6294),
+            $this->event('facebook', '2', 'Кой е още жив? | МЕНАР 2027 | Стара Загора', $at('2027-01-19 18:00'), 42.4245, 25.6294),
+            $this->event('facebook', '3', 'Последният турист | МЕНАР 2027 | Стара Загора', $at('2027-01-16 14:00'), 42.4245, 25.6294),
+            $this->event('facebook', '4', 'МЕНАР филм фест 2027 | Стара Загора | 15-30 януари', $at('2027-01-15 18:00'), 42.4245, 25.6294),
+        ];
+        $play = [
+            $this->event('bilet', '5', 'Хамлет', $at('2027-01-28 19:00'), 42.4245, 25.6294),
+            $this->event('bilet', '6', 'Хамлет', $at('2027-02-17 19:00'), 42.4245, 25.6294),
+        ];
+        $alone = $this->event('facebook', '7', 'Не питай как | Стара Загора', $at('2027-01-29 19:00'), 42.4245, 25.6294);
+
+        $this->artisan('pins:collapse-duplicate-events')->expectsOutputToContain('2 events are on more than one date.')->assertSuccessful();
+
+        $keys = array_unique(array_map(fn (Pin $pin): ?string => $pin->fresh()->series_key, $films));
+        $this->assertCount(1, $keys);
+        $this->assertNotNull($keys[0]);
+        $this->assertSame('МЕНАР 2027', $films[0]->fresh()->series_name);
+        $this->assertSame($play[0]->fresh()->series_key, $play[1]->fresh()->series_key);
+        $this->assertNotNull($play[0]->fresh()->series_key);
+        $this->assertNull($alone->fresh()->series_key);
+        $this->assertSame(0, Pin::query()->whereNotNull('suppressed_at')->count());
+
+        $this->get('/pins/stara-zagora')->assertOk()->assertSee('3 събития')->assertSee('МЕНАР 2027')->assertSee('още 3 дати')->assertDontSee('<strong>Водопроводчикът', false);
+        $this->assertSame(3, collect(\App\Support\MapCities::counts())->firstWhere('name', 'Стара Загора')['count']);
+        $page = \App\Support\PinPage::path($films[0]->fresh(), \App\Support\PinPage::directory());
+        $this->get($page)->assertOk()->assertSee('МЕНАР 2027, всички дати')->assertSee('Кой е още жив?');
+    }
+
     public function test_a_renamed_address_is_the_same_event(): void
     {
         $start = Carbon::parse('2027-02-10 19:00:00', 'Europe/Sofia');

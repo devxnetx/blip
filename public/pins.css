@@ -145,3 +145,9 @@
 }
 
 @media (hover: none) { .event:hover, .city-tiles a:hover { background: none; } .city-tiles a:hover { background: var(--card); } }
+
+.dates { display: grid; gap: 2px; margin: 10px 0 0; padding: 0; list-style: none; max-height: 420px; overflow-y: auto; }
+.dates a { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; color: var(--ink); text-decoration: none; }
+.dates a:hover, .dates a[aria-current] { background: var(--fill); }
+.dates time { font-weight: 600; }
+.dates span { color: var(--muted); font-size: 15px; line-height: 1.35; }

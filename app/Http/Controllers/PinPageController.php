@@ -102,6 +102,7 @@ class PinPageController extends Controller
         }
 
         $pins = $city === null ? [] : PinPage::pinsInCity($city, $cities);
+        $cards = PinPage::cards($pins);
         $replies = $pin === null
             ? collect()
             : Reply::query()->where('pin_id', $pin->id)->where('author_only', false)->oldest()->get();
@@ -130,7 +131,7 @@ class PinPageController extends Controller
         } elseif ($city !== null) {
             $preview = LinkPreview::page(
                 'Събития в '.$city['name'].' днес и тази седмица — Kostaa',
-                'Какво се случва в '.$city['name'].': '.(count($pins) > 0 ? count($pins).' '.(count($pins) === 1 ? 'събитие' : 'събития').' — ' : '').'концерти, театър, спорт и изложби, подредени по ден, с час и място на картата.',
+                'Какво се случва в '.$city['name'].': '.($cards !== [] ? count($cards).' '.(count($cards) === 1 ? 'събитие' : 'събития').' — ' : '').'концерти, театър, спорт и изложби, подредени по ден, с час и място на картата.',
                 $root.'/pins/'.$city['slug'],
             );
             $jsonLd = $ended || $pins === [] ? null : PinPage::listJsonLd($pins, $city, $root);
@@ -151,6 +152,7 @@ class PinPageController extends Controller
             'cities' => PinPage::withCounts($cities),
             'city' => $city,
             'pins' => $pins,
+            'cards' => $cards,
             'soon' => $city === null ? PinPage::soonest($cities, 12) : [],
             'pin' => $pin,
             'ended' => $ended,

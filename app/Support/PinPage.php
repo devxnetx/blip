@@ -240,7 +240,7 @@ class PinPage
 
     /**
      * @param  array{name: string, slug: string, latitude: float, longitude: float}  $city
-     * Every event of the city. Its size is the number that MapCities::counts() gives, so the two always agree.
+     * Every event of the city, each date for itself. cards() of it has the size that MapCities::counts() gives.
      *
      * @return list<array{pin: Pin, meters: float, path: string}>
      */
@@ -278,6 +278,27 @@ class PinPage
         usort($rows, fn (array $a, array $b): int => [$time($a), $a['meters'], $a['pin']->id] <=> [$time($b), $b['meters'], $b['pin']->id]);
 
         return $rows;
+    }
+
+    /**
+     * One row for an event on many dates. The first date leads, and all of them are in „dates“.
+     *
+     * @template T of array{pin: Pin, meters: float, path: string}
+     *
+     * @param  list<T>  $rows
+     * @return list<T>
+     */
+    public static function cards(array $rows): array
+    {
+        $cards = [];
+
+        foreach ($rows as $row) {
+            $key = $row['pin']->series_key ?? '#'.$row['pin']->id;
+            $cards[$key] ??= [...$row, 'dates' => []];
+            $cards[$key]['dates'][] = $row;
+        }
+
+        return array_values($cards);
     }
 
     /**

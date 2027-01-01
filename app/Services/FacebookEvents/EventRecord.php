@@ -65,6 +65,10 @@ class EventRecord
         }
 
         if ($end === null || ! $end->greaterThan($startsAt)) {
+            $end = self::endFromTitle(self::text($event['name'] ?? ''), $startsAt);
+        }
+
+        if ($end === null || ! $end->greaterThan($startsAt)) {
             $end = self::endFromDuration(self::text($schedule['duration'] ?? ''), $startsAt);
         }
 
@@ -107,6 +111,22 @@ class EventRecord
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * „МЕНАР филм фест | 15-30 януари“ says more than an organiser who gave no end.
+     */
+    public static function endFromTitle(string $title, Carbon $startsAt): ?Carbon
+    {
+        $start = $startsAt->copy()->timezone(self::ZONE);
+        $month = $start->copy()->locale('bg')->translatedFormat('F');
+
+        if (preg_match('/(?<![\d.])'.$start->day.'\s*[–—-]\s*(\d{1,2})\s+'.$month.'/ui', $title, $match) !== 1
+            || (int) $match[1] <= $start->day || (int) $match[1] > $start->daysInMonth) {
+            return null;
+        }
+
+        return $start->setDay((int) $match[1])->setTime(23, 59)->utc();
     }
 
     /**

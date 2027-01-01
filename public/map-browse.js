@@ -122,6 +122,9 @@ function eventRow(pin, now) {
   if (when) {
     facts.append(fact(FEED && !pin.starts_at ? '' : CALENDAR_ICON, when, timeHot(pin, now)));
   }
+  if (pin.dates > 1) {
+    facts.append(fact('', `${pin.dates} дати`));
+  }
   const kind = categoryLabel(pin.category);
   const place = listCity() ? '' : cityNameFor(pin);
   if (place) {
@@ -224,7 +227,7 @@ function renderBrowse() {
   const now = Date.now();
   paintCategories(all);
   const rows = browseCategory ? all.filter((pin) => pin.category === browseCategory) : all;
-  const look = [browseCategory, browseLimit, ...rows.map((pin) => `${pin.id}:${pin.message}:${rowWhen(pin, now)}:${pin.thumb_url || ''}`)].join('|');
+  const look = [browseCategory, browseLimit, ...rows.map((pin) => `${pin.id}:${pin.message}:${pin.dates || ''}:${rowWhen(pin, now)}:${pin.thumb_url || ''}`)].join('|');
   if (look === browseLook) {
     return;
   }

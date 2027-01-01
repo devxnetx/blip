@@ -2,11 +2,11 @@
 @include('pins.head')
 
 @php
-    $total = count($pins);
+    $total = count($cards);
     $totalText = $total.' '.($total === 1 ? 'събитие' : 'събития');
-    $kinds = collect($pins)->countBy(fn ($row) => $row['pin']->category)
+    $kinds = collect($cards)->countBy(fn ($row) => $row['pin']->category)
         ->filter(fn ($count, $slug) => ! in_array(\App\Models\Category::label($slug), ['', '—'], true))->sortDesc();
-    $groups = collect($pins)->groupBy(fn ($row) => \App\Support\PinPage::dayLabel($row['pin']));
+    $groups = collect($cards)->groupBy(fn ($row) => \App\Support\PinPage::dayLabel($row['pin']));
     $first = true;
 @endphp
 

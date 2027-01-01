@@ -153,5 +153,25 @@ globalThis.KostaaClusters = (() => {
     return { names, more: node.pins.length > 1 && more > 0 ? `+ още ${more} ${more === 1 ? one : many}` : '' };
   }
 
-  return { STEP, MIN_LEVEL, MAX_LEVEL, WIDTH, HEIGHT, build, levelFor, cover, caption };
+  // Dates of one event, like the films of a festival, share one card: the first date that is shown.
+  // „dates“ is the number of them, and the card has the name that they share.
+  function oneOfSeries(pins, keepId = null) {
+    const at = (pin) => Date.parse(pin.starts_at || pin.created_at) || 0;
+    const series = new Map();
+    pins.forEach((pin) => {
+      if (pin.series) {
+        series.set(pin.series, [...(series.get(pin.series) || []), pin]);
+      }
+    });
+    const lead = new Map();
+    series.forEach((dates, key) => {
+      const first = dates.find((pin) => pin.id === keepId) || [...dates].sort((a, b) => at(a) - at(b) || a.id - b.id)[0];
+      lead.set(key, dates.length === 1 ? first : { ...first, message: first.series_name || first.message, dates: dates.length });
+    });
+    return pins
+      .filter((pin) => !pin.series || lead.get(pin.series).id === pin.id)
+      .map((pin) => (pin.series ? lead.get(pin.series) : pin));
+  }
+
+  return { oneOfSeries, STEP, MIN_LEVEL, MAX_LEVEL, WIDTH, HEIGHT, build, levelFor, cover, caption };
 })();

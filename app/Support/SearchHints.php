@@ -171,11 +171,21 @@ class SearchHints
         $sofia = now()->timezone('Europe/Sofia');
 
         return [
-            'today' => $pins->filter(fn (Pin $pin): bool => self::overlapsDay($pin, $sofia))->count(),
-            'tomorrow' => $pins->filter(fn (Pin $pin): bool => self::overlapsDay($pin, $sofia->copy()->addDay()))->count(),
-            'soon' => $pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(self::SOON_DAYS)))->count(),
-            'days' => $pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(self::SPAN_DAYS)))->count(),
+            'today' => self::events($pins->filter(fn (Pin $pin): bool => self::overlapsDay($pin, $sofia))),
+            'tomorrow' => self::events($pins->filter(fn (Pin $pin): bool => self::overlapsDay($pin, $sofia->copy()->addDay()))),
+            'soon' => self::events($pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(self::SOON_DAYS)))),
+            'days' => self::events($pins->filter(fn (Pin $pin): bool => self::startsBy($pin, now()->addDays(self::SPAN_DAYS)))),
         ];
+    }
+
+    /**
+     * The dates of one play are one event.
+     *
+     * @param  Collection<int, Pin>  $pins
+     */
+    private static function events(Collection $pins): int
+    {
+        return $pins->unique(fn (Pin $pin): string => $pin->series_key ?? '#'.$pin->id)->count();
     }
 
     /**
@@ -192,7 +202,7 @@ class SearchHints
             ->whereNull('suppressed_at')
             ->whereBetween('latitude', [$city['latitude'] - $latPad, $city['latitude'] + $latPad])
             ->whereBetween('longitude', [$city['longitude'] - $lngPad, $city['longitude'] + $lngPad])
-            ->get(['latitude', 'longitude', 'starts_at', 'created_at', 'expires_at'])
+            ->get(['id', 'latitude', 'longitude', 'starts_at', 'created_at', 'expires_at', 'series_key'])
             ->filter(fn (Pin $pin): bool => Pin::metersBetween(
                 (float) $pin->latitude,
                 (float) $pin->longitude,

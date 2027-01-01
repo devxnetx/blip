@@ -194,6 +194,7 @@
             @if ($feed)
                 <p id="panel-price" hidden></p>
             @endif
+            <div class="panel-dates" id="panel-dates" hidden></div>
             <p class="story" id="panel-description" hidden></p>
             @if ($admin)
                 <button class="dark" id="ban-device" type="button">Забрани устройството</button>

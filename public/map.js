@@ -299,7 +299,7 @@ function pinInWindow(pin, now = Date.now()) {
 
 function shownPins() {
   const now = Date.now();
-  return pins.filter((pin) => pinInWindow(pin, now));
+  return KostaaClusters.oneOfSeries(pins.filter((pin) => pinInWindow(pin, now)), selected ? selected.id : null);
 }
 
 function cityBySlug(slug) {
@@ -1183,6 +1183,40 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+// The other dates of the open event, each with its own name when they differ.
+function renderDates() {
+  const box = document.getElementById('panel-dates');
+  const now = Date.now();
+  const dates = selected.series
+    ? pins.filter((pin) => pin.series === selected.series && Date.parse(pin.expires_at) > now).sort(byStart)
+    : [];
+  box.hidden = dates.length < 2;
+  if (box.hidden) {
+    box.replaceChildren();
+    return;
+  }
+  const title = document.createElement('h3');
+  title.textContent = `${selected.series_name}, ${dates.length} дати`;
+  box.replaceChildren(title, ...dates.map((pin) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.disabled = pin.id === selected.id;
+    const time = document.createElement('b');
+    time.textContent = fullWhen(pin, now);
+    button.append(time);
+    if (pin.message.toLowerCase() !== selected.series_name.toLowerCase()) {
+      const name = document.createElement('span');
+      name.textContent = pin.message;
+      button.append(name);
+    }
+    button.addEventListener('click', () => {
+      openPin(pin);
+      focusPin(pin);
+    });
+    return button;
+  }));
+}
+
 function renderPanel() {
   if (!selected) {
     return;
@@ -1223,6 +1257,8 @@ function renderPanel() {
   const story = document.getElementById('panel-description');
   story.hidden = !selected.description;
   story.textContent = selected.description || '';
+
+  renderDates();
 
   const replyBox = document.getElementById('panel-replies');
   replyBox.replaceChildren();
@@ -1335,7 +1371,9 @@ async function loadStory(id) {
   }
 }
 
-async function openPin(pin) {
+async function openPin(card) {
+  // The card of a series has the name of the festival. The open event has its own.
+  const pin = pins.find((item) => item.id === card.id) || card;
   closeVenue();
   closeRelocate();
   // The back button of the phone closes the event instead of leaving the map.

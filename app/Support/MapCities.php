@@ -66,7 +66,8 @@ class MapCities
 
         Pin::query()
             ->onMap()
-            ->get(['latitude', 'longitude'])
+            ->get(['id', 'latitude', 'longitude', 'series_key'])
+            ->unique(fn (Pin $pin): string => $pin->series_key ?? '#'.$pin->id)
             ->each(function (Pin $pin) use ($cities, &$counts): void {
                 $nearest = null;
                 $nearestMeters = self::RADIUS_METERS;

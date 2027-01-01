@@ -4,7 +4,8 @@
 @php
     $stay = \App\Support\Stay22::embedUrl($pin);
     $kind = \App\Models\Category::label($pin->category);
-    $more = array_slice(array_values(array_filter($pins, fn ($row) => ! $row['pin']->is($pin))), 0, 9);
+    $series = $pin->series_key === null ? [] : array_values(array_filter($pins, fn ($row) => $row['pin']->series_key === $pin->series_key));
+    $more = array_slice(array_values(array_filter($cards, fn ($row) => ! $row['pin']->is($pin) && ($pin->series_key === null || $row['pin']->series_key !== $pin->series_key))), 0, 9);
 @endphp
 
 @section('content')
@@ -46,6 +47,14 @@
                     </div>
                     <p class="share-status" id="copy-status" hidden></p>
                 </footer>
+                @if (count($series) > 1)
+                    <h2 class="about">{{ $pin->series_name }}, всички дати</h2>
+                    <ul class="dates">
+                        @foreach ($series as $row)
+                            <li><a href="{{ $row['path'] }}" @if ($row['pin']->is($pin)) aria-current="page" @endif><time datetime="{{ $row['pin']->starts_at->toIso8601String() }}">{{ \App\Support\PinPage::dateLabel($row['pin']) }}</time>@if (mb_strtolower($row['pin']->message) !== mb_strtolower($pin->series_name))<span>{{ $row['pin']->message }}</span>@endif</a></li>
+                        @endforeach
+                    </ul>
+                @endif
                 @if (trim((string) $pin->description) !== '')
                     <h2 class="about">За събитието</h2>
                     <p class="story">{{ $pin->description }}</p>

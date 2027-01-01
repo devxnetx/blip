@@ -78,6 +78,10 @@ class FacebookImportTest extends TestCase
         $this->assertNull($end('Sunday, December 27, 2026 at 7:00 PM EET'));
         $this->assertNull($end('Sunday, December 27, 2026 at 12:00 PM – 2:00 PM EST'));
 
+        $menar = Carbon::parse('2027-01-15 18:00', 'Europe/Sofia')->utc();
+        $this->assertSame('2027-01-30 23:59', EventRecord::endFromTitle('МЕНАР филм фест 2027 | 15-30 януари', $menar)?->timezone('Europe/Sofia')->format('Y-m-d H:i'));
+        $this->assertNull(EventRecord::endFromTitle('Концерт 15 януари', $menar));
+
         // „8 days“ counts the dates, and both the first and the last are in it.
         $this->assertSame('2027-01-03 23:59', EventRecord::endFromDuration('8 days', $start)?->timezone('Europe/Sofia')->format('Y-m-d H:i'));
         $this->assertSame('2026-12-27 20:30', EventRecord::endFromDuration('1 hr 30 min', $start)?->timezone('Europe/Sofia')->format('Y-m-d H:i'));

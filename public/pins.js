@@ -4,6 +4,9 @@ const list = document.getElementById('event-list');
 if (list) {
   const rows = [...list.querySelectorAll('.event')].map((element) => ({
     element, kind: element.dataset.kind, from: Number(element.dataset.from), to: Number(element.dataset.to),
+    // An event on many dates: [first day, last day, address, hour] of each.
+    dates: element.dataset.dates ? JSON.parse(element.dataset.dates) : null,
+    hour: element.querySelector('[data-hour]')?.textContent, path: element.getAttribute('href'),
   }));
   const groups = [...list.querySelectorAll('.event-day')];
   const days = [...document.querySelectorAll('#day-strip button')];
@@ -16,7 +19,8 @@ if (list) {
   let day = params.has('day') && days.some((button) => button.dataset.day === params.get('day')) ? params.get('day') : 'all';
   let kind = chips.some((chip) => chip.dataset.kind === params.get('category')) ? params.get('category') : '';
 
-  const onDay = (row) => day === 'all' || (row.from <= Number(day) && row.to >= Number(day));
+  const dateOn = (row) => row.dates.find(([from, to]) => from <= Number(day) && to >= Number(day));
+  const onDay = (row) => day === 'all' || (row.dates ? Boolean(dateOn(row)) : row.from <= Number(day) && row.to >= Number(day));
 
   const paint = () => {
     const here = rows.filter(onDay);
@@ -30,6 +34,11 @@ if (list) {
     rows.forEach((row) => {
       const on = onDay(row) && (!kind || row.kind === kind);
       row.element.hidden = !on;
+      if (on && row.dates) {
+        const [, , path, hour] = day === 'all' ? [0, 0, row.path, row.hour] : dateOn(row);
+        row.element.setAttribute('href', path);
+        row.element.querySelector('[data-hour]').textContent = hour;
+      }
       shown += on ? 1 : 0;
     });
     groups.forEach((group) => {
