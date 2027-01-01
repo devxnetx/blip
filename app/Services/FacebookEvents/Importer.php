@@ -111,11 +111,13 @@ class Importer
      * @param  (callable(string): void)|null  $progress
      * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
      */
-    public function refresh(int $credits, ?callable $progress = null): array
+    public function refresh(int $credits, ?callable $progress = null, bool $old = false): array
     {
         $this->begin($credits, $progress);
         $pins = Pin::query()->where('source', self::SOURCE)->whereNull('suppressed_at')
-            ->where('expires_at', '>', now())->orderBy('starts_at')->get();
+            ->where('expires_at', '>', now())
+            ->when($old, fn ($query) => $query->whereNotIn('external_id', FacebookRead::query()->where('outcome', '!=', 'known')->select('external_id')))
+            ->orderBy('starts_at')->get();
 
         try {
             foreach ($pins as $pin) {

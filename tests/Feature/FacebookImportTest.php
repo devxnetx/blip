@@ -210,6 +210,8 @@ class FacebookImportTest extends TestCase
         $pin = Pin::query()->where('external_id', '17011')->firstOrFail();
         $pin->forceFill(['latitude' => 42.43, 'longitude' => 25.61, 'placed_manually' => true])->save();
 
+        $this->artisan('pins:import-facebook', ['--refresh' => true, '--old' => true])->assertSuccessful();
+        $this->assertSame(1, $this->asked('17011'));
         $this->artisan('pins:import-facebook', ['--refresh' => true])->assertSuccessful();
 
         $this->assertSame(2, $this->asked('17011'));

@@ -21,6 +21,7 @@ class ImportFacebookEvents extends Command
         {--deep : Read the next eight months, not only the daily part}
         {--refresh : Read the saved events again instead of looking for new ones}
         {--lanes=1 : Read this many cities at the same time. ScrapeAtlas allows four}
+        {--old : With --refresh, only events that this importer has never read in full}
         {--stopped : The run was ended from outside. Let the next one start}
         {--lane= : Used by a run with lanes, like 0/3}';
 
@@ -57,7 +58,7 @@ class ImportFacebookEvents extends Command
         $credits = max(1, (int) ($this->option('credits') ?: config('blip.facebook_daily_credits', 250)));
         try {
             $counts = $this->option('refresh')
-                ? $importer->refresh($credits, $this->say(...))
+                ? $importer->refresh($credits, $this->say(...), (bool) $this->option('old'))
                 : ((int) $this->option('lanes') > 1 && (string) $this->argument('city') === ''
                     ? $this->lanes(min(4, (int) $this->option('lanes')), $credits)
                     : $importer->run((string) $this->argument('city'), $credits, (bool) $this->option('deep'), $this->say(...)));
