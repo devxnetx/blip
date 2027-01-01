@@ -42,8 +42,9 @@ return [
         'token' => env('SCRAPELY_TOKEN'),
     ],
 
-    'apify' => [
-        'token' => env('APIFY_TOKEN'),
+    // ScrapeAtlas reads the public Facebook events. One credit for a page of a city, one for a single event.
+    'atlas' => [
+        'key' => env('ATLAS'),
     ],
 
 ];
