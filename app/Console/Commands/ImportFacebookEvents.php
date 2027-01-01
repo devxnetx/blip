@@ -21,12 +21,19 @@ class ImportFacebookEvents extends Command
         {--deep : Read the next eight months, not only the daily part}
         {--refresh : Read the saved events again instead of looking for new ones}
         {--lanes=1 : Read this many cities at the same time. ScrapeAtlas allows four}
+        {--stopped : The run was ended from outside. Let the next one start}
         {--lane= : Used by a run with lanes, like 0/3}';
 
     protected $description = 'Save the new public Facebook events of every map city';
 
     public function handle(Importer $importer): int
     {
+        if ($this->option('stopped')) {
+            Cache::lock('pins-import-facebook')->forceRelease();
+
+            return self::SUCCESS;
+        }
+
         if ((string) $this->option('lane') !== '') {
             return $this->lane($importer);
         }
@@ -88,7 +95,7 @@ class ImportFacebookEvents extends Command
         $failed = null;
         $rest = array_fill(0, $lanes, '');
 
-        $results = Process::pool(function (Pool $pool) use ($lanes, $credits): void {
+        $pool = Process::pool(function (Pool $pool) use ($lanes, $credits): void {
             foreach (range(0, $lanes - 1) as $lane) {
                 $pool->path(base_path())->forever()->command(array_filter([
                     PHP_BINARY, 'artisan', 'pins:import-facebook', '--lane='.$lane.'/'.$lanes,
@@ -110,7 +117,14 @@ class ImportFacebookEvents extends Command
 
                 $this->output->writeln($line, OutputInterface::OUTPUT_RAW);
             }
-        })->wait();
+        });
+
+        // Every lane is read in turn. One that nobody reads stops when its pipe is full.
+        while ($pool->running()->isNotEmpty()) {
+            usleep(200_000);
+        }
+
+        $results = $pool->wait();
 
         if ($failed !== null || $results->collect()->contains(fn ($result): bool => $result->failed())) {
             throw new ImportHalted($failed ?? 'A part of the import stopped. Its last lines are in the log.', $counts);

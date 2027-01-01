@@ -185,7 +185,7 @@ class Importer
         for ($page = 1; $page <= ($deep ? 40 : 12) && $this->canSpend(); $page++) {
             $answer = $this->events->city($city, $cursor);
             $found += count($answer['rows']);
-            $dry = $this->take($answer['rows'], $city) > 0 ? 0 : $dry + 1;
+            $dry = $this->take($answer['rows'], $city, true) > 0 ? 0 : $dry + 1;
             $cursor = $answer['cursor'];
 
             if ($cursor === null || $dry >= ($deep ? 4 : 2)) {
@@ -246,7 +246,7 @@ class Importer
         }
 
         $answer = $this->events->search($words, $from->toDateString(), $to->toDateString(), $in);
-        $this->take($answer['rows'], $in ?? $city);
+        $this->take($answer['rows'], $in ?? $city, $in !== null);
         $days = (int) round($from->diffInDays($to));
 
         if ($answer['cursor'] === null || $answer['rows'] === [] || $days < 1) {
@@ -261,9 +261,10 @@ class Importer
     /**
      * @param  list<array<string, mixed>>  $rows
      * @param  array<string, mixed>  $city
+     * @param  bool  $there  Facebook itself put these in the city
      * @return int How many were not known
      */
-    private function take(array $rows, array $city): int
+    private function take(array $rows, array $city, bool $there): int
     {
         $new = 0;
 
@@ -284,7 +285,7 @@ class Importer
 
             $this->seen[$row['id']] = true;
             $new++;
-            $this->read($row, $city);
+            $this->read($row, $city, $there);
         }
 
         return $new;
@@ -376,7 +377,7 @@ class Importer
      * @param  array<string, mixed>  $row
      * @param  array<string, mixed>|null  $city
      */
-    private function read(array $row, ?array $city): void
+    private function read(array $row, ?array $city, bool $there = false): void
     {
         $data = $this->events->event($row['id']);
         $event = $data === null ? null : EventRecord::from($data, $row);
@@ -393,7 +394,7 @@ class Importer
 
         if ($event->online) {
             $outcome = 'online';
-        } elseif (! $this->inBulgaria($event, $city)) {
+        } elseif (! $this->inBulgaria($event, $city, $there)) {
             $outcome = 'elsewhere';
         } else {
             $this->locate($event, $city);
@@ -424,7 +425,7 @@ class Importer
     /**
      * @param  array<string, mixed>|null  $city
      */
-    private function inBulgaria(ParsedEvent $event, ?array $city): bool
+    private function inBulgaria(ParsedEvent $event, ?array $city, bool $there): bool
     {
         $label = trim(($event->cityLabel ?? '').' | '.($event->address ?? '').' | '.($event->venue ?? ''), ' |');
 
@@ -445,7 +446,7 @@ class Importer
 
         // No place at all: the city has to be in the name or in the text. The team puts such a pin on the map by hand.
         return $event->latitude === null && $event->cityLabel === null && $event->address === null
-            && ($city === null || self::names($event->title.' '.$event->description, $city));
+            && ($there || $city === null || self::names($event->title.' '.$event->description, $city));
     }
 
     /**

@@ -19,7 +19,7 @@ class EventRecord
         $schedule = is_array($data['schedule'] ?? null) ? $data['schedule'] : [];
         $location = is_array($data['location'] ?? null) ? $data['location'] : [];
         $id = (string) ($event['eventId'] ?? $listed['id'] ?? '');
-        $title = mb_substr(self::title(self::text($event['name'] ?? $listed['name'] ?? '')), 0, 80);
+        $title = self::short(self::title(self::text($event['name'] ?? $listed['name'] ?? '')));
         $startsAt = self::moment($event['startAt'] ?? $schedule['startAt'] ?? $listed['start'] ?? null);
 
         if (preg_match('/^\d{5,40}$/', $id) !== 1 || $title === '' || $startsAt === null) {
@@ -28,7 +28,7 @@ class EventRecord
 
         $description = mb_substr(self::description(self::text($event['description'] ?? '')), 0, 5000);
         $image = self::text($event['coverPhotoUrl'] ?? '') ?: self::text($listed['image'] ?? '');
-        $online = ($event['isOnline'] ?? false) === true;
+        $online = ($event['isOnline'] ?? false) === true || preg_match('/(?<!\p{L})(online|онлайн|zoom)(?!\p{L})/ui', self::text($location['name'] ?? '')) === 1;
 
         return new ParsedEvent(
             $id,
@@ -191,6 +191,16 @@ class EventRecord
         $value = self::oneLine(self::withoutPhones(self::plain($value)));
 
         return trim((string) preg_replace('/^[\p{So}\p{Cn}\x{FE0F}\x{200D}\s|•·–—-]+|[\p{So}\p{Cn}\x{FE0F}\x{200D}\s|•·–—-]+$/u', '', $value)) ?: $value;
+    }
+
+    /** At most 80 letters, and no word cut in two. */
+    private static function short(string $title): string
+    {
+        if (mb_strlen($title) <= 80) {
+            return $title;
+        }
+
+        return trim((string) preg_replace('/[\s\p{P}|]+\S*$/u', '', mb_substr($title, 0, 80))).'…';
     }
 
     private static function description(string $value): string

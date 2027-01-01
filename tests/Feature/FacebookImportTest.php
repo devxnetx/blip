@@ -197,7 +197,7 @@ class FacebookImportTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertSame('10 2 * * *', $event->expression);
-        $this->assertStringEndsWith('pins:import-facebook --lanes=3', $event->command);
+        $this->assertStringEndsWith('pins:import-facebook --lanes=4', $event->command);
     }
 
     public function test_a_placed_pin_stays_where_the_team_put_it(): void

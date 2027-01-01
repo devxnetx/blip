@@ -29,6 +29,7 @@ jobs:
             printf '%s\n' "${{ inputs.task }}" | tr ';' '\n' | while read -r line; do
               case "$line" in
                 pins:audit*|atlas:check*|*--dry-run*) sudo -u www-data /usr/bin/php8.4 artisan $line < /dev/null ;;
+                stop) sudo -u www-data pkill -f '[p]ins:import-facebook' || true; sudo -u www-data /usr/bin/php8.4 artisan pins:import-facebook --stopped ;;
                 log*) tail -n "$(printf '%s' "$line" | tr -cd 0-9)" storage/logs/facebook-import.log ;;
                 *) echo "Not a check: $line" ;;
               esac

@@ -162,7 +162,7 @@ class EventSeries
      */
     private static function parts(string $title): array
     {
-        $parts = array_map(trim(...), preg_split('/\s*[|•]\s*|\s+[–—-]\s+/u', $title) ?: []);
+        $parts = array_map(trim(...), preg_split('/\s*[|•]\s*|\s+[–—-]\s+|:\s+/u', $title) ?: []);
 
         return count($parts) < 2 ? [] : array_values(array_filter($parts, fn (string $part): bool => $part !== ''));
     }
