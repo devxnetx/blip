@@ -53,6 +53,7 @@ class CheckAtlas extends Command
             foreach ($events as $row) {
                 // The city page and the search give the same event in two shapes.
                 $row = isset($row['post']) ? ['id' => $row['post']['id'], 'name' => $row['post']['content']['text'] ?? '', ...$row['post']['ext']['event'] ?? []] : $row;
+                if (is_string($row['event']['description'] ?? null)) { $row['event']['description'] = mb_substr($row['event']['description'], 0, 60); }
                 unset($row['hosts'], $row['typeaheadProfilePicture'], $row['rsvp_button_renderer'], $row['cover_photo']);
                 $this->line($shown++ < (int) $this->option('full')
                     ? json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
