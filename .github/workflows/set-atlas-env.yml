@@ -1,0 +1,37 @@
+name: Set ATLAS env
+
+on:
+  workflow_dispatch:
+
+jobs:
+  set-env:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write ATLAS into the server env
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          ATLAS: ${{ secrets.ATLAS }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
+          port: 22
+          command_timeout: 5m
+          envs: ATLAS
+          script: |
+            set -eu
+            cd /var/www/kostaa
+            test -f .env
+            python3 - <<'PY'
+            import os
+            from pathlib import Path
+            key = os.environ.get("ATLAS", "")
+            if not key.startswith("sa_live_") or len(key) < 40:
+                raise SystemExit("ATLAS secret is missing")
+            path = Path("/var/www/kostaa/.env")
+            lines = [line for line in path.read_text().splitlines() if not line.startswith("ATLAS=")]
+            lines.append("ATLAS=" + key)
+            path.write_text("\n".join(lines) + "\n")
+            print("ATLAS set, length", len(key))
+            PY
