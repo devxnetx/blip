@@ -244,6 +244,17 @@ class DuplicateEventsTest extends TestCase
         $this->get($page)->assertOk()->assertSee('МЕНАР 2027, всички дати')->assertSee('Кой е още жив?');
     }
 
+    public function test_a_ticket_for_another_country_is_not_put_in_bulgaria(): void
+    {
+        foreach (['Mihaela Marinova Live in Berlin', 'НОВОГОДИШНА ВЕЧЕР - Белград', 'Legion Run Athens 2027', 'Концерт в Лондон'] as $title) {
+            $this->assertTrue(\App\Support\Abroad::named($title), $title);
+        }
+
+        foreach (['От Виена до Ню Йорк', 'Legion Run Bulgaria 2027', 'LEVSKI SOFIA - AC MILAN ULTRAS', 'Paris, Texas'] as $title) {
+            $this->assertFalse(\App\Support\Abroad::named($title), $title);
+        }
+    }
+
     public function test_a_renamed_address_is_the_same_event(): void
     {
         $start = Carbon::parse('2027-02-10 19:00:00', 'Europe/Sofia');

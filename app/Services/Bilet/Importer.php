@@ -8,6 +8,7 @@ use App\Models\Pin;
 use App\Services\EventRuns;
 use App\Services\ImportHalted;
 use App\Services\SportenKalendar\NominatimGeocoder;
+use App\Support\Abroad;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -112,6 +113,12 @@ class Importer
 
         if ($existing?->suppressed_at !== null) {
             return 'skipped';
+        }
+
+        if (Abroad::named($event->title)) {
+            $existing?->forceFill(['expires_at' => now(), 'suppressed_at' => now()])->save();
+
+            return $existing === null ? 'skipped' : 'hidden';
         }
 
         EventRuns::widen($event, $existing);

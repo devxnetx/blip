@@ -208,14 +208,21 @@ class Importer
         $latin = preg_match('#/explore/(.+)-bulgaria/#', (string) $city['url'], $match) === 1 ? ucwords(str_replace('-', ' ', $match[1])) : (string) $city['query'];
 
         if ($deep) {
-            $until = $today->copy()->addDays(self::DEEP_DAYS);
-            $this->search((string) $city['name'], $city, $today, $until);
-            $this->search($latin, $city, $today, $until);
-            // Without the city of Facebook: an event that names its city only in words.
-            $this->search((string) $city['name'], null, $today, $until, $city);
+            // Weeks at first, then months. One answer that Facebook cuts short costs only its own days.
+            $edges = [0, 7, 14, 21, 28, 45, 60, 90, 120, 150, 180, self::DEEP_DAYS];
+
+            foreach (range(0, count($edges) - 2) as $index) {
+                $from = $today->copy()->addDays($edges[$index]);
+                $to = $today->copy()->addDays($edges[$index + 1] - 1);
+                $this->search((string) $city['name'], $city, $from, $to);
+                // Without the city of Facebook: an event that names its city only in words.
+                $this->search((string) $city['name'], null, $from, $to, $city);
+                $this->search($latin, $city, $from, $to);
+            }
 
             foreach (self::MORE_WORDS as $word) {
-                $this->search($word, $city, $today, $until);
+                $this->search($word, $city, $today, $today->copy()->addDays(45));
+                $this->search($word, $city, $today->copy()->addDays(46), $today->copy()->addDays(self::DEEP_DAYS));
             }
 
             return;
@@ -239,15 +246,25 @@ class Importer
      * @param  array<string, mixed>|null  $in
      * @param  array<string, mixed>|null  $city
      */
-    private function search(string $words, ?array $in, Carbon $from, Carbon $to, ?array $city = null): void
+    private function search(string $words, ?array $in, Carbon $from, Carbon $to, ?array $city = null, ?bool $again = null): void
     {
         if (! $this->canSpend()) {
             return;
         }
 
+        // The name of a city has to find something in it. „театър“ in a small town does not.
+        $again ??= ! in_array($words, self::MORE_WORDS, true);
         $answer = $this->events->search($words, $from->toDateString(), $to->toDateString(), $in);
-        $this->take($answer['rows'], $in ?? $city, $in !== null);
         $days = (int) round($from->diffInDays($to));
+
+        // Nothing at all in a week or more is sometimes a hiccup of Facebook.
+        if ($answer['rows'] === [] && $days >= 5 && $again && $this->canSpend()) {
+            $this->search($words, $in, $from, $to, $city, false);
+
+            return;
+        }
+
+        $this->take($answer['rows'], $in ?? $city, $in !== null);
 
         if ($answer['cursor'] === null || $answer['rows'] === [] || $days < 1) {
             return;
@@ -433,7 +450,8 @@ class Importer
             return true;
         }
 
-        if (preg_match(self::ABROAD, $label) === 1) {
+        // „Varna, Illinois“. Facebook writes the country, or the state, after the comma.
+        if (str_contains((string) $event->cityLabel, ',') || preg_match(self::ABROAD, $label) === 1) {
             return false;
         }
 

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Pin;
+use App\Support\Abroad;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -37,6 +38,14 @@ class EventRuns
             ->orderBy('id')
             ->get();
 
+        // Pins that were saved before the sellers' foreign events were left out.
+        foreach ($dry ? [] : $pins->whereIn('source', ['kupibileti', 'bilet']) as $pin) {
+            if (! $pin->placed_manually && Abroad::named((string) $pin->message)) {
+                $pin->forceFill(['expires_at' => now(), 'suppressed_at' => now()])->save();
+            }
+        }
+
+        $pins = $pins->whereNull('suppressed_at')->values();
         $folded = self::foldRenamed($pins, $dry);
         $gone = array_merge([], ...array_column($folded, 'hidden'));
         $pins = $pins->reject(fn (Pin $pin): bool => in_array($pin->id, $gone, true))->values();

@@ -129,6 +129,7 @@ class FacebookImportTest extends TestCase
     public function test_an_event_abroad_is_left_out_and_not_paid_for_twice(): void
     {
         $this->facebook('17009', 'Стара Загора в Солун', '2027-01-06 19:00', '', ['city' => 'Thessaloniki, Greece', 'address' => 'Egnatia 1', 'latitude' => 40.6, 'longitude' => 22.9]);
+        $this->facebook('17014', 'Midland vs Galva Basketball', '2027-01-06 21:00', '', ['city' => 'Varna, Illinois', 'address' => null, 'latitude' => null, 'longitude' => null]);
         $this->facebook('17010', 'Среща Стара Загора', '2027-01-06 12:00', '', ['city' => null, 'address' => null, 'place' => null, 'latitude' => null, 'longitude' => null]);
 
         $this->import()->assertSuccessful();
@@ -136,6 +137,7 @@ class FacebookImportTest extends TestCase
 
         $this->assertNull(Pin::query()->where('external_id', '17009')->first());
         $this->assertSame(1, $this->asked('17009'));
+        $this->assertNull(Pin::query()->where('external_id', '17014')->first());
         $this->assertSame(Pin::KIND_UNASSIGNED, Pin::query()->where('external_id', '17010')->firstOrFail()->kind);
     }
 

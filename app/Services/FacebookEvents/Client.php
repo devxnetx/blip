@@ -212,6 +212,10 @@ class Client
 
         $cursor = $body['cursor'] ?? null;
 
+        if ($this->log !== null) {
+            ($this->log)(sprintf('      %d events%s', count($rows), is_string($cursor) && $cursor !== '' ? ', and more' : ''));
+        }
+
         return ['rows' => $rows, 'cursor' => is_string($cursor) && $cursor !== '' ? $cursor : null];
     }
 
