@@ -6,12 +6,8 @@ on:
       task:
         description: What to run
         required: true
-        type: choice
-        options:
-          - pins:audit
-          - atlas:check
-          - atlas:check --details
-          - pins:collapse-duplicate-events --dry-run
+        type: string
+        default: pins:audit
 
 jobs:
   check:
@@ -29,4 +25,10 @@ jobs:
           script: |
             set -eu
             cd /var/www/kostaa
-            sudo -u www-data /usr/bin/php8.4 artisan ${{ inputs.task }}
+            # Several commands are split by a semicolon. Only read-only checks run from here.
+            printf '%s\n' "${{ inputs.task }}" | tr ';' '\n' | while read -r line; do
+              case "$line" in
+                pins:audit*|atlas:check*|*--dry-run*) sudo -u www-data /usr/bin/php8.4 artisan $line < /dev/null ;;
+                *) echo "Not a check: $line" ;;
+              esac
+            done

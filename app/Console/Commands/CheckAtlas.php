@@ -7,50 +7,62 @@ use Illuminate\Support\Facades\Http;
 
 class CheckAtlas extends Command
 {
-    protected $signature = 'atlas:check {city=stara-zagora} {--details : Ask for the details of every event in the same call} {--event= : Read one event by its id}';
+    protected $signature = 'atlas:check {route=events : events, events/search or event/details} {params?* : name=value pairs; city=slug is turned into its address} {--pages=1} {--full=1 : How many events to show whole}';
 
-    protected $description = 'Ask ScrapeAtlas one question and show the shape of the answer. Costs one credit';
+    protected $description = 'Ask ScrapeAtlas one question and show the answer. Costs one credit a page';
 
     public function handle(): int
     {
         $key = (string) config('services.atlas.key');
-        $this->line('Key: '.($key === '' ? 'missing' : 'set, '.strlen($key).' characters'));
 
         if ($key === '') {
+            $this->error('The ATLAS key is missing.');
+
             return self::FAILURE;
         }
 
-        $event = (string) $this->option('event');
-        $city = collect(config('blip.facebook_cities'))->first(fn (array $row): bool => str_contains($row['url'], '/'.$this->argument('city').'-bulgaria/'));
-        $query = $event !== '' ? ['id' => $event] : ['url' => $city['url'] ?? ''];
+        $query = [];
 
-        if ($this->option('details') && $event === '') {
-            $query['include'] = 'details';
-        }
+        foreach ((array) $this->argument('params') as $pair) {
+            [$name, $value] = explode('=', $pair, 2) + [1 => ''];
 
-        $response = Http::withHeaders(['x-api-key' => $key])->acceptJson()->timeout(90)
-            ->get('https://api.scrapeatlas.com/v1/facebook/'.($event !== '' ? 'event/details' : 'events'), $query);
-
-        $this->line('HTTP '.$response->status());
-
-        foreach ($response->headers() as $name => $value) {
-            if (preg_match('/credit|limit|remain|retry|scrapeatlas/i', $name) === 1) {
-                $this->line($name.': '.implode(', ', $value));
+            if ($name === 'city' || $name === 'in') {
+                $city = collect(config('blip.facebook_cities'))->first(fn (array $row): bool => str_contains($row['url'], '/'.$value.'-bulgaria/'));
+                [$name, $value] = $name === 'city' ? ['url', $city['url'] ?? ''] : ['location_id', $city['city_id'] ?? ''];
             }
+
+            $query[$name] = $value;
         }
 
-        $body = (array) $response->json();
-        $data = is_array($body['data'] ?? null) ? $body['data'] : [];
-        $events = $data['items'] ?? $body['events'] ?? (array_is_list($data) ? $data : [$data]);
-        $this->line('Data: '.implode(', ', array_map(fn ($key): string => $key.'='.(is_scalar($data[$key]) ? mb_substr((string) $data[$key], 0, 60) : gettype($data[$key]).(is_array($data[$key]) ? count($data[$key]) : '')), array_keys($data))));
-        $this->line(json_encode([...$body, 'events' => count($events), 'cursor' => isset($body['cursor']) ? 'yes' : 'no', 'data' => count($data)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $this->line('ASK '.$this->argument('route').' '.json_encode($query, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $shown = 0;
 
-        foreach ($events as $index => $row) {
-            $this->line($index < 2
-                ? json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-                : implode(' | ', [$row['id'] ?? '', $row['name'] ?? '', $row['start_time'] ?? $row['start_timestamp'] ?? '', $row['city'] ?? '', $row['latitude'] ?? '', isset($row['description']) ? 'text' : 'no text']));
+        for ($page = 1; $page <= (int) $this->option('pages'); $page++) {
+            $response = Http::withHeaders(['x-api-key' => $key])->acceptJson()->timeout(90)
+                ->get('https://api.scrapeatlas.com/v1/facebook/'.$this->argument('route'), $query);
+            $body = (array) $response->json();
+            $data = is_array($body['data'] ?? null) ? $body['data'] : [];
+            $events = $data['items'] ?? $body['events'] ?? [];
+            $events = $events === [] && str_contains((string) $this->argument('route'), 'details') ? [$data] : $events;
+            $this->line(sprintf(
+                'page %d HTTP %d events %d cursor %s left %s %s',
+                $page, $response->status(), count($events), empty($body['cursor']) ? 'no' : 'yes', $response->header('X-Credits-Remaining'),
+                json_encode([$body['status'] ?? null, $body['failure'] ?? null, $body['coverage'] ?? null, $body['hydration'] ?? null, $data['page'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ));
+
+            foreach ($events as $row) {
+                $this->line($shown++ < (int) $this->option('full')
+                    ? json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : '  '.implode(' | ', [$row['id'] ?? '', mb_substr((string) ($row['name'] ?? ''), 0, 60), $row['day_time_sentence'] ?? $row['time_text'] ?? '', $row['start_time'] ?? '', $row['location_name'] ?? '', $row['city'] ?? '', $row['latitude'] ?? '', isset($row['description']) ? 'text' : 'no text']));
+            }
+
+            if (empty($body['cursor'])) {
+                break;
+            }
+
+            $query['cursor'] = $body['cursor'];
         }
 
-        return $response->successful() ? self::SUCCESS : self::FAILURE;
+        return self::SUCCESS;
     }
 }
