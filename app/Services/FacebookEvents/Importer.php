@@ -4,327 +4,318 @@ namespace App\Services\FacebookEvents;
 
 use App\Models\Category;
 use App\Models\Device;
+use App\Models\FacebookRead;
 use App\Models\Pin;
-use App\Models\Setting;
+use App\Services\DuplicateEvents;
+use App\Services\EventRuns;
 use App\Services\ImportHalted;
+use App\Services\SportenKalendar\NominatimGeocoder;
+use App\Support\PinPage;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
+/**
+ * Facebook events of every map city. A list costs one credit, and so does one event.
+ *
+ * A list is read first. An event that is already on the map, was looked at before, or came from another source is
+ * left alone. Only a new one, or one whose hour changed, is read in full.
+ */
 class Importer
 {
     public const SOURCE = 'facebook';
 
-    public function __construct(private Client $events) {}
+    private const ZONE = 'Europe/Sofia';
 
-    private bool $openWindow = false;
+    private const NEAR_CITY_METERS = 25000;
 
-    private bool $wideMatch = false;
+    /** How far ahead a full read goes. */
+    private const DEEP_DAYS = 240;
+
+    /** The daily read looks at the coming week, and at one later week, another one each day. */
+    private const LATER_WEEKS = 16;
+
+    private const MORE_WORDS = ['концерт', 'парти', 'театър', 'фестивал', 'работилница', 'изложба'];
+
+    private const ABROAD = '/\b(greece|romania|serbia|macedonia|turkey|türkiye|germany|austria|spain|italy|france|united kingdom|united states|usa|cyprus|hungary|croatia|albania|гърция|румъния|сърбия|македония|турция|германия|кипър)\b/ui';
+
+    public function __construct(private Client $events, private NominatimGeocoder $geocoder) {}
+
+    private string $hash = '';
+
+    private int $credits = 0;
+
+    /** @var array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int} */
+    private array $counts = ['upcoming' => 0, 'current' => 0, 'unassigned' => 0, 'skipped' => 0, 'hidden' => 0];
+
+    /** @var array<string, true> */
+    private array $seen = [];
+
+    /** @var array<string, list<array{words: list<string>, start: int}>>|null */
+    private ?array $elsewhere = null;
+
+    /** @var (callable(string): void)|null */
+    private $progress = null;
 
     /**
+     * @param  string|null  $slug  One city, or every city
+     * @param  int  $credits  The most that this run may spend
+     * @param  bool  $deep  Read the whole coming year, not the daily part of it
      * @param  (callable(string): void)|null  $progress
      * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
      */
-    public function run(?callable $progress = null): array
+    public function run(?string $slug, int $credits, bool $deep = false, ?callable $progress = null): array
     {
-        $hash = hash('sha256', 'kostaa-import:facebook');
-        Device::record($hash, 'Facebook събития');
+        $this->begin($credits, $progress);
+        $cities = $slug === null || $slug === '' ? $this->cities() : [$this->cityBySlug($slug)];
 
-        $counts = [
-            'upcoming' => 0,
-            'current' => 0,
-            'unassigned' => 0,
-            'skipped' => 0,
-            'hidden' => 0,
-        ];
-        $seen = [];
-        $this->openWindow = false;
-        $this->wideMatch = false;
-        $this->eventCategory();
-        $cities = $this->cities();
-        $remaining = max(0, (int) config('blip.facebook_events_max_total', 10000));
-        $extracted = 0;
-        $left = count($cities);
+        try {
+            foreach ($cities as $city) {
+                if (! $this->canSpend()) {
+                    $this->say(sprintf('BUDGET %s and the rest wait for the next run', $city['name']));
 
-        foreach ($cities as $city) {
-            if ($remaining < 1 || $left < 1) {
-                break;
-            }
+                    break;
+                }
 
-            $allowance = intdiv($remaining, $left);
-            $left--;
-
-            if ($allowance < 1) {
-                $allowance = 1;
-            }
-
-            $allowance = min($allowance, $remaining);
-
-            try {
-                $rows = $this->events->events($city, $allowance);
-            } catch (RuntimeException $exception) {
-                throw new ImportHalted($exception->getMessage(), $counts);
-            }
-
-            $returned = count($rows);
-
-            if ($returned > $allowance) {
-                $rows = array_slice($rows, 0, $allowance);
-            }
-
-            $extracted += $returned;
-            $remaining = max(0, $remaining - $returned);
-
-            if ($progress !== null) {
-                $progress(sprintf(
-                    'EXTRACTED %s added=%d total=%d',
+                $before = [$this->events->spent, array_sum($this->counts) - $this->counts['skipped']];
+                $this->cityPage($city, $deep);
+                $this->searches($city, $deep);
+                $this->say(sprintf(
+                    'CITY %s saved=%d credits=%d',
                     $city['name'],
-                    $returned,
-                    $extracted,
+                    array_sum($this->counts) - $this->counts['skipped'] - $before[1],
+                    $this->events->spent - $before[0],
                 ));
             }
-
-            $this->absorb($rows, $city, $hash, $counts, $seen, $progress);
+        } catch (RuntimeException $exception) {
+            throw new ImportHalted($exception->getMessage(), $this->counts);
         }
 
-        return $counts;
+        $this->finish();
+
+        return $this->counts;
     }
 
     /**
-     * One city, with the date window off and both the city page and the keyword search.
+     * Read the saved events again, one credit each. For pins from an older reader.
      *
      * @param  (callable(string): void)|null  $progress
      * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
      */
-    public function runWide(string $slug, ?callable $progress = null): array
+    public function refresh(int $credits, ?callable $progress = null): array
     {
-        $hash = hash('sha256', 'kostaa-import:facebook');
-        Device::record($hash, 'Facebook събития');
-        $this->eventCategory();
-        $this->openWindow = true;
-        $this->wideMatch = true;
-
-        $counts = [
-            'upcoming' => 0,
-            'current' => 0,
-            'unassigned' => 0,
-            'skipped' => 0,
-            'hidden' => 0,
-        ];
-        $seen = [];
-        $city = $this->cityBySlug($slug);
+        $this->begin($credits, $progress);
+        $pins = Pin::query()->where('source', self::SOURCE)->whereNull('suppressed_at')
+            ->where('expires_at', '>', now())->orderBy('starts_at')->get();
 
         try {
-            $rows = $this->events->wide($city, $this->wideQueries($city), 0, $progress);
+            foreach ($pins as $pin) {
+                if (! $this->canSpend()) {
+                    break;
+                }
+
+                $this->read(['id' => (string) $pin->external_id, 'name' => (string) $pin->message, 'start' => null, 'image' => null], null);
+            }
         } catch (RuntimeException $exception) {
-            throw new ImportHalted($exception->getMessage(), $counts);
+            throw new ImportHalted($exception->getMessage(), $this->counts);
         }
 
-        return $this->saveWideRows($city, $rows, $hash, $counts, $seen, $progress, count($rows));
+        $this->finish();
+
+        return $this->counts;
     }
 
-    /**
-     * Wide search for every map city. Stops before the event cap is passed.
-     *
-     * @param  (callable(string): void)|null  $progress
-     * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
-     */
-    public function runWideAll(?callable $progress = null): array
+    private function begin(int $credits, ?callable $progress): void
     {
-        $hash = hash('sha256', 'kostaa-import:facebook');
-        Device::record($hash, 'Facebook събития');
+        $this->hash = hash('sha256', 'kostaa-import:facebook');
+        Device::record($this->hash, 'Facebook събития');
         $this->eventCategory();
-        $this->openWindow = true;
-        $this->wideMatch = true;
-
-        $counts = [
-            'upcoming' => 0,
-            'current' => 0,
-            'unassigned' => 0,
-            'skipped' => 0,
-            'hidden' => 0,
-        ];
-        $seen = [];
-        $cities = $this->cities();
-        $remaining = max(0, (int) config('blip.facebook_events_max_total', 10000));
-        $extracted = 0;
-        $left = count($cities);
-
-        foreach ($cities as $city) {
-            if ($remaining < 1 || $left < 1) {
-                if ($progress !== null) {
-                    $progress(sprintf('BUDGET %s stopped total=%d', $city['name'], $extracted));
-                }
-
-                break;
-            }
-
-            $spent = $this->events->usageUsd();
-            $limit = (float) config('blip.facebook_usd_limit', 18);
-            $each = (float) config('blip.facebook_usd_per_event', 0.003);
-
-            if ($progress !== null) {
-                $progress(sprintf('SPEND usd=%.2f limit=19.00', $spent));
-            }
-
-            if ($spent >= $limit || $each <= 0) {
-                if ($progress !== null) {
-                    $progress(sprintf('BUDGET %s stopped total=%d', $city['name'], $extracted));
-                }
-
-                break;
-            }
-
-            $affordable = (int) floor(($limit - $spent) / $each);
-            $room = min($remaining, max(0, $affordable));
-            $allowance = $left > 0 ? intdiv($room, $left) : 0;
-            $left--;
-
-            if ($allowance < 1 && $room >= 1) {
-                $allowance = 1;
-            }
-
-            $allowance = min($allowance, $room);
-
-            if ($allowance < 1) {
-                if ($progress !== null) {
-                    $progress(sprintf('BUDGET %s stopped total=%d', $city['name'], $extracted));
-                }
-
-                break;
-            }
-
-            try {
-                $rows = $this->events->wide($city, $this->wideQueries($city), $allowance, $progress);
-            } catch (RuntimeException $exception) {
-                throw new ImportHalted($exception->getMessage(), $counts);
-            }
-
-            $returned = count($rows);
-
-            if ($returned > $allowance) {
-                $rows = array_slice($rows, 0, $allowance);
-            }
-
-            $extracted += $returned;
-            $remaining = max(0, $remaining - $returned);
-            $counts = $this->saveWideRows($city, $rows, $hash, $counts, $seen, $progress, $extracted);
-        }
-
-        return $counts;
+        $this->credits = $credits;
+        $this->progress = $progress;
+        $this->counts = ['upcoming' => 0, 'current' => 0, 'unassigned' => 0, 'skipped' => 0, 'hidden' => 0];
+        $this->seen = [];
+        $this->elsewhere = null;
+        $this->events->spent = 0;
     }
 
-    /**
-     * @param  array{query?: string, name?: string}  $city
-     * @return list<string>
-     */
-    private function wideQueries(array $city): array
+    private function finish(): void
     {
-        return array_values(array_unique(array_filter([
-            (string) ($city['query'] ?? ''),
-            (string) ($city['name'] ?? ''),
-            trim((string) ($city['name'] ?? '').' България'),
-        ], fn (string $query): bool => $query !== '')));
+        // What was read long ago and is over says nothing any more.
+        FacebookRead::query()->where('updated_at', '<', now()->subDays(400))->delete();
+        $this->say(sprintf('CREDITS spent=%d left=%s', $this->events->spent, $this->events->left ?? '?'));
+    }
+
+    private function canSpend(): bool
+    {
+        return $this->events->spent < $this->credits
+            && ($this->events->left === null || $this->events->left > 0);
+    }
+
+    private function say(string $line): void
+    {
+        if ($this->progress !== null) {
+            ($this->progress)($line);
+        }
     }
 
     /**
-     * Store rows already collected for one city. Does not start another actor run.
+     * The page „Събития в София“. Facebook fills it for the big cities only, so an empty one is left alone for a week.
      *
-     * @param  (callable(string): void)|null  $progress
-     * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
+     * @param  array<string, mixed>  $city
      */
-    public function saveCollectedRun(string $slug, string $runId, ?callable $progress = null): array
+    private function cityPage(array $city, bool $deep): void
     {
-        $hash = hash('sha256', 'kostaa-import:facebook');
-        Device::record($hash, 'Facebook събития');
-        $this->eventCategory();
-        $this->openWindow = true;
-        $this->wideMatch = true;
+        $key = 'facebook-empty-city:'.$city['city_id'];
 
-        $counts = [
-            'upcoming' => 0,
-            'current' => 0,
-            'unassigned' => 0,
-            'skipped' => 0,
-            'hidden' => 0,
-        ];
-        $seen = [];
-        $city = $this->cityBySlug($slug);
-
-        try {
-            $rows = $this->events->collectRun($runId, $progress);
-        } catch (RuntimeException $exception) {
-            throw new ImportHalted($exception->getMessage(), $counts);
+        if (Cache::get($key) !== null) {
+            return;
         }
 
-        return $this->saveWideRows($city, $rows, $hash, $counts, $seen, $progress, count($rows));
+        $cursor = null;
+        $found = 0;
+        $dry = 0;
+
+        for ($page = 1; $page <= ($deep ? 40 : 12) && $this->canSpend(); $page++) {
+            $answer = $this->events->city($city, $cursor);
+            $found += count($answer['rows']);
+            $dry = $this->take($answer['rows'], $city) > 0 ? 0 : $dry + 1;
+            $cursor = $answer['cursor'];
+
+            if ($cursor === null || $dry >= ($deep ? 4 : 2)) {
+                break;
+            }
+        }
+
+        if ($found === 0) {
+            Cache::put($key, true, now()->addDays(7));
+        }
     }
 
     /**
-     * @param  array{name: string, url: string, query: string, city_id: string, latitude: float, longitude: float, match: list<string>}  $city
+     * @param  array<string, mixed>  $city
+     */
+    private function searches(array $city, bool $deep): void
+    {
+        $today = now(self::ZONE)->startOfDay();
+        $latin = trim((string) preg_replace('/,?\s*bulgaria$/i', '', (string) $city['query']));
+
+        if ($deep) {
+            $until = $today->copy()->addDays(self::DEEP_DAYS);
+            $this->search((string) $city['name'], $city, $today, $until);
+            $this->search($latin, $city, $today, $until);
+            // Without the city of Facebook: an event that names its city only in words.
+            $this->search((string) $city['name'], null, $today, $until, $city);
+
+            foreach (self::MORE_WORDS as $word) {
+                $this->search($word, $city, $today, $until);
+            }
+
+            return;
+        }
+
+        $day = (int) $today->format('z');
+        $week = $today->copy()->addDays(7 * (1 + $day % self::LATER_WEEKS));
+        $this->search((string) $city['name'], $city, $today, $today->copy()->addDays(6));
+        $this->search((string) $city['name'], $city, $week, $week->copy()->addDays(6));
+
+        if ($day % 2 === 0) {
+            $this->search($latin, $city, $today, $today->copy()->addDays(30));
+        } else {
+            $this->search((string) $city['name'], null, $today, $today->copy()->addDays(30), $city);
+        }
+    }
+
+    /**
+     * A search shows seven events and refuses the next page. When there are more, the days are halved.
+     *
+     * @param  array<string, mixed>|null  $in
+     * @param  array<string, mixed>|null  $city
+     */
+    private function search(string $words, ?array $in, Carbon $from, Carbon $to, ?array $city = null): void
+    {
+        if (! $this->canSpend()) {
+            return;
+        }
+
+        $answer = $this->events->search($words, $from->toDateString(), $to->toDateString(), $in);
+        $this->take($answer['rows'], $in ?? $city);
+        $days = (int) round($from->diffInDays($to));
+
+        if ($answer['cursor'] === null || $answer['rows'] === [] || $days < 1) {
+            return;
+        }
+
+        $middle = $from->copy()->addDays(intdiv($days, 2));
+        $this->search($words, $in, $from, $middle, $city);
+        $this->search($words, $in, $middle->copy()->addDay(), $to, $city);
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $rows
-     * @param  array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}  $counts
-     * @param  array<string, true>  $seen
-     * @param  (callable(string): void)|null  $progress
-     * @return array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}
+     * @param  array<string, mixed>  $city
+     * @return int How many were not known
      */
-    private function saveWideRows(array $city, array $rows, string $hash, array &$counts, array &$seen, ?callable $progress, int $total): array
+    private function take(array $rows, array $city): int
     {
-        if ($progress !== null) {
-            $progress(sprintf(
-                'EXTRACTED %s added=%d total=%d',
-                $city['name'],
-                count($rows),
-                $total,
-            ));
-        }
+        $new = 0;
 
-        $this->absorb($rows, $city, $hash, $counts, $seen, $progress);
-
-        return $counts;
-    }
-
-    /**
-     * @return list<array{name: string, url: string, query: string, city_id: string, latitude: float, longitude: float, match: list<string>}>
-     */
-    private function cities(): array
-    {
-        $rows = config('blip.facebook_cities', []);
-        $cities = [];
-
-        foreach (is_array($rows) ? $rows : [] as $row) {
-            if (! is_array($row) || ! is_string($row['url'] ?? null) || ! is_string($row['query'] ?? null)) {
+        foreach ($rows as $row) {
+            if (isset($this->seen[$row['id']])) {
                 continue;
             }
 
-            $cities[] = $row;
+            if ($this->known($row, $city)) {
+                $this->seen[$row['id']] = true;
+
+                continue;
+            }
+
+            if (! $this->canSpend()) {
+                break;
+            }
+
+            $this->seen[$row['id']] = true;
+            $new++;
+            $this->read($row, $city);
         }
 
-        return $cities;
+        return $new;
     }
 
     /**
-     * @param  array{city_id?: string, match?: list<string>}  $city
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $city
      */
-    private function belongs(ParsedEvent $event, array $city): bool
+    private function known(array $row, array $city): bool
     {
-        $cityId = (string) ($city['city_id'] ?? '');
+        $start = $row['start'];
+        $read = FacebookRead::query()->find($row['id']);
+        $same = fn (?Carbon $moment): bool => $start === null || ($moment !== null && abs($moment->getTimestamp() - $start) < 60);
 
-        if ($cityId !== '' && $event->cityId === $cityId) {
+        if ($read !== null) {
+            // An event elsewhere stays there. Another hour, or the next week of a class, is worth a credit.
+            return in_array($read->outcome, ['elsewhere', 'online'], true) || $same($read->starts_at);
+        }
+
+        $pin = Pin::query()->where('source', self::SOURCE)->where('external_id', $row['id'])->first();
+
+        if ($pin !== null && ($pin->suppressed_at !== null || $same($pin->starts_at))) {
+            $this->remember($row['id'], $start, 'known');
+
             return true;
         }
 
-        $label = mb_strtolower(trim(($event->cityLabel ?? '').' '.($event->address ?? '').' '.($event->venue ?? '')));
+        if ($row['online']) {
+            $this->remember($row['id'], $start, 'online');
 
-        foreach ($city['match'] ?? [] as $needle) {
-            $needle = mb_strtolower((string) $needle);
-
-            if ($needle !== '' && preg_match('/(?:^|[^\p{L}\p{N}])'.preg_quote($needle, '/').'(?:$|[^\p{L}\p{N}])/u', $label) === 1) {
-                return true;
-            }
+            return true;
         }
 
-        if ($this->wideMatch && $this->nearCity($event, $city)) {
+        if ($pin === null && $start !== null && $this->fromAnotherSource((string) $row['name'], $start, $city)) {
+            $this->remember($row['id'], $start, 'duplicate');
+            $this->say('duplicate '.$row['id'].' '.$row['name']);
+
             return true;
         }
 
@@ -332,65 +323,181 @@ class Importer
     }
 
     /**
-     * @param  array{latitude?: float, longitude?: float}  $city
+     * The same name in the same city within two hours, from a ticket seller or a calendar.
+     *
+     * @param  array<string, mixed>  $city
      */
-    private function nearCity(ParsedEvent $event, array $city): bool
+    private function fromAnotherSource(string $name, int $start, array $city): bool
     {
-        if ($event->latitude === null || $event->longitude === null) {
+        $places = PinPage::directory();
+
+        if ($this->elsewhere === null) {
+            $this->elsewhere = [];
+            $pins = Pin::query()->whereNotNull('source')->where('source', '!=', '')->where('source', '!=', self::SOURCE)
+                ->whereNull('suppressed_at')->whereNotNull('starts_at')->whereNotNull('latitude')->where('expires_at', '>', now())->get();
+
+            foreach ($pins as $pin) {
+                $place = PinPage::cityFor($pin, $places);
+
+                if ($place !== null) {
+                    $this->elsewhere[$place['name']][] = [
+                        'words' => DuplicateEvents::words((string) $pin->message, $place),
+                        'start' => $pin->starts_at->getTimestamp(),
+                    ];
+                }
+            }
+        }
+
+        $place = collect($places)->firstWhere('name', $city['name']);
+
+        if ($place === null) {
             return false;
         }
 
-        $latitude = $city['latitude'] ?? null;
-        $longitude = $city['longitude'] ?? null;
+        $words = DuplicateEvents::words($name, $place);
 
-        if (! is_numeric($latitude) || ! is_numeric($longitude)) {
+        foreach ($this->elsewhere[$place['name']] ?? [] as $other) {
+            if (count($words) > 1 && $other['words'] === $words && abs($other['start'] - $start) <= 7200) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>|null  $city
+     */
+    private function read(array $row, ?array $city): void
+    {
+        $data = $this->events->event($row['id']);
+        $event = $data === null ? null : EventRecord::from($data, $row);
+
+        if ($event === null) {
+            // Facebook was busy, or the event is not public. It is asked for again another day.
+            $this->counts['skipped']++;
+            $this->say('closed '.$row['id'].' '.$row['name']);
+
+            return;
+        }
+
+        $start = $row['start'] ?? $event->startsAt->getTimestamp();
+
+        if ($event->online) {
+            $outcome = 'online';
+        } elseif (! $this->inBulgaria($event, $city)) {
+            $outcome = 'elsewhere';
+        } else {
+            $this->locate($event, $city);
+            $outcome = $this->store($event, $this->hash) ?? 'skipped';
+        }
+
+        $this->remember($event->id, $start, $outcome);
+        $this->counts[isset($this->counts[$outcome]) ? $outcome : 'skipped']++;
+        $this->say(sprintf(
+            '%s %s %s | %s > %s | %s',
+            $outcome,
+            $event->id,
+            $event->title,
+            $event->startsAt->copy()->timezone(self::ZONE)->format('d.m.Y H:i'),
+            $event->endsAt->copy()->timezone(self::ZONE)->format('d.m.Y H:i'),
+            $event->cityLabel ?? $event->address ?? $event->venue ?? 'no place',
+        ));
+    }
+
+    private function remember(string $id, ?int $start, string $outcome): void
+    {
+        FacebookRead::query()->updateOrCreate(['external_id' => $id], [
+            'starts_at' => $start === null ? null : Carbon::createFromTimestampUTC($start),
+            'outcome' => $outcome,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $city
+     */
+    private function inBulgaria(ParsedEvent $event, ?array $city): bool
+    {
+        $label = trim(($event->cityLabel ?? '').' | '.($event->address ?? '').' | '.($event->venue ?? ''), ' |');
+
+        if (preg_match('/bulgaria|българия/ui', $label) === 1) {
+            return true;
+        }
+
+        if (preg_match(self::ABROAD, $label) === 1) {
             return false;
         }
 
-        return Pin::metersBetween($event->latitude, $event->longitude, (float) $latitude, (float) $longitude) <= 25000;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $rows
-     * @param  array{name?: string, city_id?: string, match?: list<string>, latitude?: float, longitude?: float}  $city
-     * @param  array{upcoming: int, current: int, unassigned: int, skipped: int, hidden: int}  $counts
-     * @param  array<string, true>  $seen
-     * @param  (callable(string): void)|null  $progress
-     */
-    private function absorb(array $rows, array $city, string $hash, array &$counts, array &$seen, ?callable $progress): void
-    {
-        foreach ($rows as $row) {
-            $event = EventRecord::from($row);
-
-            if ($event === null || isset($seen[$event->id])) {
-                continue;
-            }
-
-            if (! $this->belongs($event, $city)) {
-                // Not marked as seen. The event may come back in the list of its own city.
-                $counts['skipped']++;
-
-                continue;
-            }
-
-            $seen[$event->id] = true;
-
-            try {
-                $outcome = $this->store($event, $hash);
-            } catch (RuntimeException $exception) {
-                throw new ImportHalted($exception->getMessage(), $counts);
-            }
-
-            $counts[$outcome ?? 'skipped']++;
-
-            if ($progress !== null) {
-                $progress(($outcome ?? 'skipped').' '.$event->id);
+        foreach ($this->cities() as $known) {
+            if (self::names($label, $known) || ($event->latitude !== null && $event->longitude !== null
+                && Pin::metersBetween($event->latitude, $event->longitude, (float) $known['latitude'], (float) $known['longitude']) <= self::NEAR_CITY_METERS)) {
+                return true;
             }
         }
+
+        // No place at all: the city has to be in the name or in the text. The team puts such a pin on the map by hand.
+        return $event->latitude === null && $event->cityLabel === null && $event->address === null
+            && ($city === null || self::names($event->title.' '.$event->description, $city));
     }
 
     /**
-     * @return array{name: string, url: string, query: string, city_id: string, latitude: float, longitude: float, match: list<string>}
+     * @param  array<string, mixed>  $city
+     */
+    private static function names(string $text, array $city): bool
+    {
+        foreach ($city['match'] ?? [] as $needle) {
+            if ((string) $needle !== '' && preg_match('/(?<![\p{L}\p{N}])'.preg_quote((string) $needle, '/').'(?![\p{L}\p{N}])/ui', $text) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Facebook knows the address of some places, but not where it is.
+     *
+     * @param  array<string, mixed>|null  $city
+     */
+    private function locate(ParsedEvent $event, ?array $city): void
+    {
+        if ($event->latitude !== null && $event->longitude !== null) {
+            return;
+        }
+
+        $event->latitude = $event->longitude = null;
+        $town = trim((string) preg_replace('/,.*$/u', '', $event->cityLabel ?? '')) ?: ($city['name'] ?? '');
+        $bare = fn (?string $text): bool => trim((string) preg_replace('/bulgaria|българия|[\s,.\d]|гр(?=\.)/ui', '', str_ireplace([$town, ...($city['match'] ?? [])], '', (string) $text))) === '';
+
+        // „Стара Загора, България“ is not a place for a pin.
+        if ($town === '' || ($bare($event->address) && $bare($event->venue))) {
+            return;
+        }
+
+        $point = $this->geocoder->locate($bare($event->address) ? $town : $event->address, $bare($event->venue) ? null : $event->venue);
+
+        if ($point === null || ($city !== null && Pin::metersBetween($point['latitude'], $point['longitude'], (float) $city['latitude'], (float) $city['longitude']) > 2 * self::NEAR_CITY_METERS)) {
+            return;
+        }
+
+        $event->latitude = $point['latitude'];
+        $event->longitude = $point['longitude'];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function cities(): array
+    {
+        return array_values(array_filter(
+            (array) config('blip.facebook_cities', []),
+            fn (mixed $row): bool => is_array($row) && is_string($row['url'] ?? null) && is_string($row['city_id'] ?? null),
+        ));
+    }
+
+    /**
+     * @return array<string, mixed>
      */
     private function cityBySlug(string $slug): array
     {
@@ -421,36 +528,29 @@ class Importer
             $joined = $existing !== null;
         }
 
-        if ($existing !== null && $existing->suppressed_at === null && $event->canceled
-            && ! $joined && $existing->external_id === $event->id && ! SameRun::wider($existing, $event)
-            && $existing->expires_at !== null && $existing->expires_at->isFuture()) {
-            $existing->forceFill(['expires_at' => now()])->save();
+        if (! $joined) {
+            EventRuns::widen($event, $existing);
+        }
+
+        $now = now();
+        $run = $existing?->run_ends_at !== null && $existing->run_ends_at->isFuture();
+
+        if ($existing?->suppressed_at !== null || $event->online) {
+            return 'skipped';
+        }
+
+        if ($event->canceled || $event->endsAt->lessThanOrEqualTo($now)) {
+            // One finished or cancelled day does not end a run that still has a later day.
+            if ($existing === null || $joined || $run || $existing->expires_at === null || ! $existing->expires_at->isFuture()) {
+                return 'skipped';
+            }
+
+            $existing->forceFill(['expires_at' => $now])->save();
 
             return 'hidden';
         }
 
-        if ($existing?->suppressed_at !== null || $event->canceled || $event->online) {
-            return 'skipped';
-        }
-
-        $now = now();
-
-        if ($event->endsAt->lessThanOrEqualTo($now)) {
-            // One finished day must not end a run that still has a later day.
-            if ($existing !== null && $existing->expires_at !== null && $existing->expires_at->greaterThan($event->endsAt) && ($existing->external_id !== $event->id || SameRun::wider($existing, $event))) {
-                return 'skipped';
-            }
-
-            if ($existing !== null && $existing->expires_at !== null && $existing->expires_at->isFuture()) {
-                $existing->forceFill(['expires_at' => $event->endsAt])->save();
-
-                return 'hidden';
-            }
-
-            return 'skipped';
-        }
-
-        if (! $this->openWindow && ($event->startsAt->greaterThan($now->copy()->addYear()) || $event->startsAt->greaterThanOrEqualTo(Setting::importUntil()))) {
+        if ($event->startsAt->greaterThan($now->copy()->addYear())) {
             return 'skipped';
         }
 
@@ -461,7 +561,7 @@ class Importer
             ? $event->startsAt->copy()->addMinutes(65535)
             : $event->endsAt->copy();
 
-        if ($existing !== null && ($joined || SameRun::wider($existing, $event))) {
+        if ($joined) {
             if ($existing->starts_at !== null && $existing->starts_at->lt($startsAt)) {
                 $startsAt = $existing->starts_at->copy();
             }
@@ -511,6 +611,11 @@ class Importer
             'external_id' => $existing?->external_id ?? $event->id,
             'source_url' => $existing?->source_url ?? $event->url,
         ];
+
+        if ($joined) {
+            $attributes['run_starts_at'] = $startsAt;
+            $attributes['run_ends_at'] = $expiresAt;
+        }
 
         if ($existing?->placed_manually) {
             $attributes['latitude'] = $existing->latitude;
@@ -590,15 +695,7 @@ class Importer
             return $existing->image_path;
         }
 
-        try {
-            $bytes = $this->events->image($event->imageUrl);
-        } catch (RuntimeException $exception) {
-            if (str_contains($exception->getMessage(), 'slow down')) {
-                throw $exception;
-            }
-
-            return null;
-        }
+        $bytes = $this->events->image($event->imageUrl);
 
         if (! is_string($bytes) || strlen($bytes) < 32 || strlen($bytes) > 5_000_000) {
             return null;

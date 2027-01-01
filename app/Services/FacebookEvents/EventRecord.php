@@ -7,150 +7,211 @@ use Illuminate\Support\Carbon;
 
 class EventRecord
 {
+    private const ZONE = 'Europe/Sofia';
+
     /**
-     * @param  array<string, mixed>  $event
+     * @param  array<string, mixed>  $data  The answer for one event
+     * @param  array<string, mixed>  $listed  The row of the same event in a list
      */
-    public static function from(array $event): ?ParsedEvent
+    public static function from(array $data, array $listed = []): ?ParsedEvent
     {
-        $id = $event['id'] ?? null;
+        $event = is_array($data['event'] ?? null) ? $data['event'] : [];
+        $schedule = is_array($data['schedule'] ?? null) ? $data['schedule'] : [];
+        $location = is_array($data['location'] ?? null) ? $data['location'] : [];
+        $id = (string) ($event['eventId'] ?? $listed['id'] ?? '');
+        $title = mb_substr(self::title(self::text($event['name'] ?? $listed['name'] ?? '')), 0, 80);
+        $startsAt = self::moment($event['startAt'] ?? $schedule['startAt'] ?? $listed['start'] ?? null);
 
-        if (! is_int($id) && ! (is_string($id) && preg_match('/^\d{5,40}$/', $id) === 1)) {
+        if (preg_match('/^\d{5,40}$/', $id) !== 1 || $title === '' || $startsAt === null) {
             return null;
         }
 
-        $title = self::plain(is_string($event['name'] ?? null) ? $event['name'] : '');
-        $title = mb_substr($title, 0, 80);
-
-        if ($title === '') {
-            return null;
-        }
-
-        $startsAt = self::moment($event['start_utc'] ?? $event['start_timestamp'] ?? null);
-
-        if ($startsAt === null) {
-            return null;
-        }
-
-        $description = self::plain(is_string($event['description'] ?? null) ? $event['description'] : '');
-        $description = mb_substr($description, 0, 5000);
-
-        if ($description === '' || $description === $title) {
-            $description = null;
-        }
-
-        $venue = self::plain(is_string($event['location_name'] ?? null) ? $event['location_name'] : '');
-        $address = self::plain(is_string($event['address'] ?? null) ? $event['address'] : '');
-        $cityLabel = self::plain(is_string($event['city'] ?? null) ? $event['city'] : '');
-        $cityId = is_string($event['city_id'] ?? null) || is_int($event['city_id'] ?? null)
-            ? (string) $event['city_id']
-            : null;
-        $image = is_string($event['cover_photo_url'] ?? null) ? $event['cover_photo_url'] : '';
+        $description = mb_substr(self::description(self::text($event['description'] ?? '')), 0, 5000);
+        $image = self::text($event['coverPhotoUrl'] ?? '') ?: self::text($listed['image'] ?? '');
+        $online = ($event['isOnline'] ?? false) === true;
 
         return new ParsedEvent(
-            (string) $id,
+            $id,
             $title,
             $startsAt,
-            self::endsAt($event, $startsAt),
-            self::pageUrl((string) $id, is_string($event['url'] ?? null) ? $event['url'] : ''),
-            $description,
+            self::endsAt($startsAt, $event, $schedule),
+            'https://www.facebook.com/events/'.$id.'/',
+            $description === '' || $description === $title ? null : $description,
             Client::isCoverUrl($image) ? $image : null,
-            $venue !== '' ? $venue : null,
-            $address !== '' ? $address : null,
-            $cityId !== '' ? $cityId : null,
-            $cityLabel !== '' ? $cityLabel : null,
-            self::coordinate($event['latitude'] ?? null, 41.2, 44.3),
-            self::coordinate($event['longitude'] ?? null, 22.3, 28.7),
-            ($event['is_canceled'] ?? false) === true,
-            ($event['is_online'] ?? false) === true,
+            self::line($location['name'] ?? null),
+            self::line($location['address'] ?? null),
+            self::line($location['cityId'] ?? null),
+            self::line($location['city'] ?? null),
+            self::coordinate($location['latitude'] ?? null, 41.2, 44.3),
+            self::coordinate($location['longitude'] ?? null, 22.3, 28.7),
+            ($event['isCanceled'] ?? false) === true,
+            $online,
         );
     }
 
     /**
+     * Facebook gives the end only in words: „Jan 22 at 7:00 AM – Jan 31 at 11:00 PM EET“ or „… at 7:00 PM – 8:30 PM EET“.
+     *
      * @param  array<string, mixed>  $event
+     * @param  array<string, mixed>  $schedule
      */
-    private static function endsAt(array $event, Carbon $startsAt): Carbon
+    private static function endsAt(Carbon $startsAt, array $event, array $schedule): Carbon
     {
-        $end = self::moment($event['end_time'] ?? null);
+        $end = self::moment($schedule['endAt'] ?? null);
+        $sentence = self::text($schedule['dayTimeSentence'] ?? $event['dayTimeSentence'] ?? $schedule['timeText'] ?? '');
 
         if ($end === null || ! $end->greaterThan($startsAt)) {
-            $minutes = self::durationMinutes($event['duration'] ?? null);
-            $end = $minutes !== null
-                ? $startsAt->copy()->addMinutes($minutes)
-                : $startsAt->copy()->addHours(3);
+            $end = self::endFromSentence($sentence, $startsAt);
         }
 
-        return ShowLength::shortenPlaceholder($startsAt, $end);
+        if ($end === null || ! $end->greaterThan($startsAt)) {
+            $end = self::endFromDuration(self::text($schedule['duration'] ?? ''), $startsAt);
+        }
+
+        return ShowLength::shortenPlaceholder($startsAt, $end ?? $startsAt->copy()->addHours(3));
     }
 
-    private static function moment(mixed $value): ?Carbon
+    public static function endFromSentence(string $sentence, Carbon $startsAt): ?Carbon
     {
-        if (is_int($value) || (is_string($value) && preg_match('/^\d{9,}$/', $value) === 1)) {
-            $moment = Carbon::createFromTimestampUTC((int) $value);
+        $sentence = trim((string) preg_replace('/[\x{00A0}\x{202F}\x{2009}\s]+/u', ' ', $sentence));
+        $parts = preg_split('/\s+[–—-]\s+/u', $sentence) ?: [];
 
-            return $moment->year > 2000 ? $moment : null;
+        // The hours are those of the event's own zone. In another zone the length in words is safer.
+        if (count($parts) !== 2 || preg_match('/^(.*?)\s*\b(EET|EEST)$/', $parts[1], $match) !== 1) {
+            return null;
         }
 
-        if (! is_string($value) || trim($value) === '') {
+        if (preg_match('/^(?:(?<day>[A-Z][a-z]{2,8} \d{1,2})(?:, (?<year>\d{4}))?(?: at )?)?(?<hour>\d{1,2}:\d{2} [AP]M)?$/', preg_replace('/^[A-Z][a-z]+day, /', '', $match[1]), $found) !== 1) {
+            return null;
+        }
+
+        $start = $startsAt->copy()->timezone(self::ZONE);
+        $hour = $found['hour'] ?? '';
+        $day = $found['day'] ?? '';
+
+        if ($hour === '' && $day === '') {
             return null;
         }
 
         try {
-            $moment = Carbon::parse($value)->utc();
+            if ($day === '') {
+                $end = Carbon::parse($start->toDateString().' '.$hour, self::ZONE);
+
+                return ($end->lessThanOrEqualTo($start) ? $end->addDay() : $end)->utc();
+            }
+
+            $year = ($found['year'] ?? '') !== '' ? $found['year'] : (string) $start->year;
+            $end = Carbon::parse($day.' '.$year.' '.($hour !== '' ? $hour : '23:59'), self::ZONE);
+
+            return ($end->lessThan($start) && ($found['year'] ?? '') === '' ? $end->addYear() : $end)->utc();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * „1 hr 30 min“ is a length. „10 days“ is a count of dates: the last of them is nine days after the first.
+     */
+    public static function endFromDuration(string $value, Carbon $startsAt): ?Carbon
+    {
+        if (preg_match('/(\d+)\s*(day|week)/i', $value, $match) === 1) {
+            $days = max(1, (int) $match[1]) * (strtolower($match[2]) === 'week' ? 7 : 1);
+
+            return $startsAt->copy()->timezone(self::ZONE)->addDays($days - 1)->setTime(23, 59)->utc();
+        }
+
+        $minutes = 0;
+
+        if (preg_match('/(\d+)\s*(?:hr|hour)/i', $value, $match) === 1) {
+            $minutes += (int) $match[1] * 60;
+        }
+
+        if (preg_match('/(\d+)\s*min/i', $value, $match) === 1) {
+            $minutes += (int) $match[1];
+        }
+
+        return $minutes > 0 ? $startsAt->copy()->addMinutes($minutes) : null;
+    }
+
+    private static function moment(mixed $value): ?Carbon
+    {
+        try {
+            $moment = match (true) {
+                is_int($value), is_string($value) && preg_match('/^\d{9,11}$/', $value) === 1 => Carbon::createFromTimestampUTC((int) $value),
+                is_string($value) && trim($value) !== '' => Carbon::parse($value)->utc(),
+                default => null,
+            };
         } catch (\Throwable) {
             return null;
         }
 
-        return $moment->year > 2000 ? $moment : null;
-    }
-
-    private static function durationMinutes(mixed $value): ?int
-    {
-        if (! is_string($value) || ! preg_match('/(\d+)\s*(day|hr|hour|min)/i', $value, $match)) {
-            return null;
-        }
-
-        $count = max(1, (int) $match[1]);
-
-        return match (strtolower($match[2])) {
-            'day' => $count * 24 * 60,
-            'min' => $count,
-            default => $count * 60,
-        };
+        return $moment !== null && $moment->year > 2000 ? $moment : null;
     }
 
     private static function coordinate(mixed $value, float $min, float $max): ?float
     {
-        if (! is_int($value) && ! is_float($value) && ! (is_string($value) && is_numeric($value))) {
-            return null;
-        }
-
-        $number = (float) $value;
-
-        if ($number < $min || $number > $max) {
-            return null;
-        }
-
-        return $number;
+        return is_numeric($value) && (float) $value >= $min && (float) $value <= $max ? (float) $value : null;
     }
 
-    private static function pageUrl(string $id, string $url): string
+    private static function text(mixed $value): string
     {
-        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-        $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+        return is_string($value) ? $value : '';
+    }
 
-        if (in_array($host, ['facebook.com', 'www.facebook.com'], true) && str_contains($path, '/events/'.$id)) {
-            return 'https://www.facebook.com/events/'.$id.'/';
-        }
+    private static function line(mixed $value): ?string
+    {
+        $line = is_scalar($value) ? self::oneLine(self::plain((string) $value)) : '';
 
-        return 'https://www.facebook.com/events/'.$id.'/';
+        return $line === '' ? null : $line;
+    }
+
+    /** „📍 Стара Загора | 𝟐𝟑.𝟎𝟐.𝟐𝟎𝟐𝟕 ➢ …“ has digits that no phone reads aloud and no search finds. */
+    private static function title(string $value): string
+    {
+        $value = self::oneLine(self::withoutPhones(self::plain($value)));
+
+        return trim((string) preg_replace('/^[\p{So}\p{Cn}\x{FE0F}\x{200D}\s|•·–—-]+|[\p{So}\p{Cn}\x{FE0F}\x{200D}\s|•·–—-]+$/u', '', $value)) ?: $value;
+    }
+
+    private static function description(string $value): string
+    {
+        $value = self::withoutPhones(self::plain($value));
+        $value = (string) preg_replace('/[^\S\n]+/u', ' ', $value);
+        $value = (string) preg_replace('/ ?\n ?/u', "\n", $value);
+
+        return trim((string) preg_replace('/\n{3,}/u', "\n\n", $value));
     }
 
     private static function plain(string $value): string
     {
-        $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $value = (string) preg_replace('/(?:(?:\/|\|)\s*)?(?:(?<![\p{L}\p{N}])(?:тел|телефон|phone)\.?\s*[:.]?\s*)?(?:\+?\d[\d\s().-]{6,}\d)/ui', ' ', $value);
-        $value = trim((string) preg_replace('/\s+/u', ' ', $value));
+        $value = html_entity_decode(strip_tags(str_replace(["\r\n", "\r"], "\n", $value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-        return trim($value);
+        // Bold and script letters from the maths block are ordinary letters in costume.
+        return (string) preg_replace_callback(
+            '/[\x{1D400}-\x{1D7FF}]+/u',
+            fn (array $match): string => \Normalizer::normalize($match[0], \Normalizer::FORM_KC) ?: $match[0],
+            $value,
+        );
+    }
+
+    private static function oneLine(string $value): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $value));
+    }
+
+    /** A number of a person is taken out. A date or a list of hours stays. */
+    private static function withoutPhones(string $value): string
+    {
+        return (string) preg_replace_callback(
+            '/(?:(?<![\p{L}\p{N}])(?:тел|телефон|phone|tel)\.?[^\S\n]*[:.]?[^\S\n]*)?(?<![\d.])(?<number>(?:\+|00|0|359)[\d \x{00A0}().\/-]{6,}\d)/ui',
+            function (array $match): string {
+                $digits = strlen((string) preg_replace('/\D/', '', $match['number']));
+
+                return $digits < 9 || $digits > 14 || preg_match('/(?<!\d)\d{1,2}[.\/-]\d{1,2}[.\/-](?:20)?\d{2}(?!\d)/', $match['number']) === 1
+                    ? $match[0]
+                    : '';
+            },
+            $value,
+        );
     }
 }

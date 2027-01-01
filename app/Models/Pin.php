@@ -528,6 +528,8 @@ class Pin extends Model
             'expires_at' => 'datetime',
             'placed_manually' => 'boolean',
             'suppressed_at' => 'datetime',
+            'run_starts_at' => 'datetime',
+            'run_ends_at' => 'datetime',
         ];
     }
 

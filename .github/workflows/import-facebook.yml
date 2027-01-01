@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       city:
-        description: City slug
-        required: true
-        type: choice
-        options:
-          - stara-zagora
-          - plovdiv
+        description: City slug. Empty reads every city
+        required: false
+        default: ''
+      options:
+        description: "--deep, --refresh, --credits=300"
+        required: false
+        default: ''
 
 jobs:
   import:
@@ -23,8 +24,11 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           fingerprint: ${{ secrets.SSH_FINGERPRINT }}
           port: 22
-          command_timeout: 180m
+          command_timeout: 5m
           script: |
             set -eu
             cd /var/www/kostaa
-            sudo -u www-data /usr/bin/php8.4 artisan pins:import-facebook "${{ inputs.city }}" --wide --enable
+            # The run goes on by itself on the server. Its lines are in storage/logs/facebook-import.log.
+            sudo -u www-data sh -c 'nohup /usr/bin/php8.4 artisan pins:import-facebook ${{ inputs.city }} ${{ inputs.options }} >> storage/logs/facebook-import.log 2>&1 < /dev/null &'
+            sleep 2
+            echo started

@@ -27,11 +27,9 @@ return [
     'stay22_aid' => env('STAY22_AID', 'kostaa'),
 
     // Gap between Facebook event reads. The whole run stops at this many actor results.
-    'facebook_pause_ms' => (int) env('FACEBOOK_PAUSE_MS', 1500),
-    'facebook_events_max_total' => max(0, (int) env('FACEBOOK_EVENTS_MAX_TOTAL', 10000)),
-    // Starter plan hard-stops at $19. $3 per 1,000 events. Leave a dollar of room.
-    'facebook_usd_limit' => 18.0,
-    'facebook_usd_per_event' => 0.003,
+    'facebook_pause_ms' => (int) env('FACEBOOK_PAUSE_MS', 1000),
+    // ScrapeAtlas credits for one daily run. 10 000 of them cost $19 and do not expire.
+    'facebook_daily_credits' => max(1, (int) env('FACEBOOK_DAILY_CREDITS', 250)),
 
     // City Discord channels. The token stays in the server .env.
     'discord_bot_token' => env('DISCORD_BOT_TOKEN'),

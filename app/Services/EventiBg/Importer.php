@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Device;
 use App\Models\Pin;
 use App\Models\Setting;
+use App\Services\EventRuns;
 use App\Services\ImportHalted;
 use App\Services\SportenKalendar\NominatimGeocoder;
 use Illuminate\Support\Facades\Cache;
@@ -84,6 +85,7 @@ class Importer
             return 'skipped';
         }
 
+        EventRuns::widen($event, $existing);
         $now = now();
 
         if ($event->endsAt->lessThanOrEqualTo($now)) {

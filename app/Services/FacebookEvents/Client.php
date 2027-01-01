@@ -3,138 +3,67 @@
 namespace App\Services\FacebookEvents;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
+/**
+ * Public Facebook events, read through ScrapeAtlas. A page of a city, a search, and one event cost a credit each.
+ * A request that fails costs nothing.
+ */
 class Client
 {
-    private const ACTOR = 'https://api.apify.com/v2/acts/unseenuser~fb-events/run-sync-get-dataset-items';
+    private const ROOT = 'https://api.scrapeatlas.com/v1/facebook/';
+
+    /** Facebook was busy, or ScrapeAtlas was. The same question a little later often gets its answer. */
+    private const AGAIN = [429, 500, 502, 503, 504];
+
+    private const GIVE_UP_AFTER = 6;
+
+    public int $spent = 0;
+
+    public ?int $left = null;
+
+    private int $failures = 0;
 
     /**
-     * @param  array{name: string, url: string, query: string, city_id: string, latitude: float, longitude: float, match: list<string>}  $city
-     * @return list<array<string, mixed>>
-     */
-    public function events(array $city, int $limit): array
-    {
-        $this->assertCity($city);
-
-        if ($limit < 1) {
-            return [];
-        }
-
-        $rows = $this->run([
-            'cityUrls' => [$city['url']],
-            'cityTime' => '',
-            'onlyUpcoming' => true,
-            'maxResults' => $limit,
-        ]);
-
-        if ($rows !== []) {
-            return $rows;
-        }
-
-        return $this->run([
-            'queries' => [$city['query']],
-            'onlyUpcoming' => true,
-            'maxResults' => $limit,
-        ]);
-    }
-
-    /**
-     * City page and keyword search together, with the actor's own page cap off.
+     * One page of the events that Facebook shows for a city.
      *
-     * @param  array{name: string, url: string, query: string, city_id: string}  $city
-     * @param  list<string>  $queries
-     * @return list<array<string, mixed>>
+     * @param  array<string, mixed>  $city
+     * @return array{rows: list<array<string, mixed>>, cursor: ?string}
      */
-    public function wide(array $city, array $queries, int $limit = 0, ?callable $progress = null): array
+    public function city(array $city, ?string $cursor = null): array
     {
-        $this->assertCity($city);
-
-        $started = $this->postJson('https://api.apify.com/v2/acts/unseenuser~fb-events/runs?timeout=3600', [
-            'cityUrls' => [$city['url']],
-            'queries' => array_values($queries),
-            'cityTime' => '',
-            'onlyUpcoming' => false,
-            'maxResults' => $limit,
-        ]);
-        $runId = (string) ($started['data']['id'] ?? '');
-
-        if (preg_match('/^[A-Za-z0-9]{10,32}$/', $runId) !== 1) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        $rows = $this->collectRun($runId, $progress);
-        $unique = [];
-
-        foreach ($rows as $row) {
-            $id = $row['id'] ?? null;
-            $key = is_int($id) || (is_string($id) && $id !== '') ? (string) $id : 'row-'.count($unique);
-
-            if (isset($unique[$key])) {
-                continue;
-            }
-
-            $unique[$key] = $row;
-        }
-
-        return array_values($unique);
+        return $this->page($this->ask('events', ['url' => (string) $city['url'], 'cursor' => $cursor]));
     }
 
     /**
-     * Wait for an actor run that is already going, then return every dataset row.
+     * Events found by words between two days. With a city, only events that Facebook puts in it.
+     * The second page of a search is nearly always refused, so the importer asks for fewer days instead.
      *
-     * @param  (callable(string): void)|null  $progress
-     * @return list<array<string, mixed>>
+     * @param  array<string, mixed>|null  $city
+     * @return array{rows: list<array<string, mixed>>, cursor: ?string}
      */
-    public function usageUsd(): float
+    public function search(string $words, string $from, string $to, ?array $city = null): array
     {
-        $body = $this->getJson('https://api.apify.com/v2/users/me/usage/monthly');
-        $data = is_array($body['data'] ?? null) ? $body['data'] : [];
-
-        return (float) ($data['totalUsageCreditsUsdAfterVolumeDiscount'] ?? 0);
+        return $this->page($this->ask('events/search', [
+            'query' => $words,
+            'location_id' => $city['city_id'] ?? null,
+            'date_from' => $from,
+            'date_to' => $to,
+        ]));
     }
 
-    public function collectRun(string $runId, ?callable $progress = null): array
+    /**
+     * Everything public about one event. Null when Facebook does not show it to a visitor.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function event(string $id): ?array
     {
-        if (preg_match('/^[A-Za-z0-9]{10,32}$/', $runId) !== 1) {
-            throw new RuntimeException('The Facebook run id is not valid. The import stopped.');
-        }
+        $body = $this->ask('event/details', ['id' => $id, 'format' => 'camelCase']);
 
-        $deadline = time() + 20 * 60;
-        $lastCount = null;
-
-        while (true) {
-            $run = $this->getJson('https://api.apify.com/v2/actor-runs/'.$runId);
-            $data = is_array($run['data'] ?? null) ? $run['data'] : [];
-            $status = (string) ($data['status'] ?? '');
-            $datasetId = (string) ($data['defaultDatasetId'] ?? '');
-            $count = 0;
-
-            if ($datasetId !== '') {
-                $meta = $this->getJson('https://api.apify.com/v2/datasets/'.$datasetId);
-                $count = (int) ($meta['data']['itemCount'] ?? 0);
-            }
-
-            if ($progress !== null && $count !== $lastCount) {
-                $progress(sprintf('ACTOR %s items=%d', $status !== '' ? $status : 'UNKNOWN', $count));
-                $lastCount = $count;
-            }
-
-            if (in_array($status, ['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'], true)) {
-                if (preg_match('/^[A-Za-z0-9]{10,32}$/', $datasetId) !== 1) {
-                    throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-                }
-
-                return $this->datasetItems($datasetId);
-            }
-
-            if ($status === '' || time() > $deadline) {
-                throw new RuntimeException('The Facebook run did not finish. The import stopped.');
-            }
-
-            sleep(15);
-        }
+        return is_array($body['data']['event'] ?? null) ? $body['data'] : null;
     }
 
     public function image(string $url): ?string
@@ -154,15 +83,7 @@ class Client
             return null;
         }
 
-        if (in_array($response->status(), [429, 503], true)) {
-            throw new RuntimeException('Facebook asked us to slow down. The import stopped.');
-        }
-
-        if (! $response->successful()) {
-            return null;
-        }
-
-        return $response->body();
+        return $response->successful() ? $response->body() : null;
     }
 
     public static function isCoverUrl(string $url): bool
@@ -179,189 +100,134 @@ class Client
     }
 
     /**
-     * @param  array{name: string, url: string, query: string, city_id: string}  $city
-     */
-    private function assertCity(array $city): void
-    {
-        $known = config('blip.facebook_cities', []);
-        $match = false;
-
-        foreach (is_array($known) ? $known : [] as $row) {
-            if (is_array($row) && ($row['url'] ?? null) === $city['url'] && ($row['query'] ?? null) === $city['query']) {
-                $match = true;
-                break;
-            }
-        }
-
-        if (! $match) {
-            throw new RuntimeException('The importer only reads the configured cities.');
-        }
-
-        $host = strtolower((string) parse_url($city['url'], PHP_URL_HOST));
-        $path = (string) (parse_url($city['url'], PHP_URL_PATH) ?? '');
-
-        if (! in_array($host, ['facebook.com', 'www.facebook.com'], true)) {
-            throw new RuntimeException('The importer only reads the configured cities.');
-        }
-
-        if (preg_match('#^/events/explore/[a-z0-9-]+/\d+/?$#', $path) !== 1) {
-            throw new RuntimeException('The importer only reads the configured cities.');
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $input
-     * @return list<array<string, mixed>>
-     */
-    private function run(array $input, int $timeout = 300): array
-    {
-        $token = config('services.apify.token');
-
-        if (! is_string($token) || $token === '') {
-            throw new RuntimeException('The Apify token is missing. The import stopped.');
-        }
-
-        $this->pause();
-
-        try {
-            $response = Http::withToken($token)
-                ->acceptJson()
-                ->asJson()
-                ->connectTimeout(15)
-                ->timeout($timeout + 30)
-                ->post(self::ACTOR.'?timeout='.$timeout, $input);
-        } catch (ConnectionException) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        if (! $response->successful()) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        $body = $response->json();
-
-        if (! is_array($body) || ! array_is_list($body)) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        $rows = [];
-
-        foreach ($body as $row) {
-            if (is_array($row)) {
-                $rows[] = $row;
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
+     * @param  array<string, string|null>  $query
      * @return array<string, mixed>
      */
-    private function getJson(string $url): array
+    private function ask(string $route, array $query): array
     {
-        $token = config('services.apify.token');
+        $key = config('services.atlas.key');
 
-        if (! is_string($token) || $token === '') {
-            throw new RuntimeException('The Apify token is missing. The import stopped.');
+        if (! is_string($key) || $key === '') {
+            throw new RuntimeException('The ATLAS key is missing. The import stopped.');
         }
 
-        if (! str_starts_with($url, 'https://api.apify.com/v2/')) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
+        $query = array_filter($query, fn (?string $value): bool => $value !== null && $value !== '');
+        $response = null;
 
-        try {
-            $response = Http::withToken($token)
-                ->acceptJson()
-                ->connectTimeout(15)
-                ->timeout(60)
-                ->get($url);
-        } catch (ConnectionException) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
+        for ($try = 1; $try <= 3; $try++) {
+            $this->pause();
 
-        if (! $response->successful()) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        $body = $response->json();
-
-        return is_array($body) ? $body : [];
-    }
-
-    /**
-     * @param  array<string, mixed>  $input
-     * @return array<string, mixed>
-     */
-    private function postJson(string $url, array $input): array
-    {
-        $token = config('services.apify.token');
-
-        if (! is_string($token) || $token === '') {
-            throw new RuntimeException('The Apify token is missing. The import stopped.');
-        }
-
-        if (! str_starts_with($url, 'https://api.apify.com/v2/acts/unseenuser~fb-events/runs')) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        $this->pause();
-
-        try {
-            $response = Http::withToken($token)
-                ->acceptJson()
-                ->asJson()
-                ->connectTimeout(15)
-                ->timeout(60)
-                ->post($url, $input);
-        } catch (ConnectionException) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        if (! $response->successful()) {
-            throw new RuntimeException('Facebook events did not return a list. The import stopped.');
-        }
-
-        $body = $response->json();
-
-        return is_array($body) ? $body : [];
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function datasetItems(string $datasetId): array
-    {
-        $rows = [];
-        $offset = 0;
-
-        while (true) {
-            $page = $this->getJson('https://api.apify.com/v2/datasets/'.$datasetId.'/items?clean=1&offset='.$offset.'&limit=1000');
-            $list = array_is_list($page) ? $page : ($page['items'] ?? null);
-
-            if (! is_array($list) || ! array_is_list($list) || $list === []) {
-                break;
+            try {
+                $response = Http::withHeaders(['x-api-key' => $key])->acceptJson()
+                    ->connectTimeout(15)->timeout(90)->get(self::ROOT.$route, $query);
+            } catch (ConnectionException) {
+                $response = null;
             }
 
-            foreach ($list as $row) {
-                if (is_array($row)) {
-                    $rows[] = $row;
+            if ($response !== null) {
+                $this->account($response);
+
+                if (! in_array($response->status(), self::AGAIN, true)) {
+                    break;
                 }
             }
 
-            if (count($list) < 1000) {
-                break;
+            if ($try < 3) {
+                $this->wait($response);
             }
-
-            $offset += count($list);
         }
 
-        return $rows;
+        $status = $response?->status() ?? 0;
+
+        if ($status === 402) {
+            throw new RuntimeException('ScrapeAtlas has no credits left. The import stopped.');
+        }
+
+        if ($status === 401) {
+            throw new RuntimeException('ScrapeAtlas refused the ATLAS key. The import stopped.');
+        }
+
+        if ($response?->successful()) {
+            $this->failures = 0;
+            $body = $response->json();
+
+            return is_array($body) ? $body : [];
+        }
+
+        // A hidden or deleted event is an answer. Anything else, many times in a row, is a service that is down.
+        if (! in_array($status, [400, 403, 404], true) && ++$this->failures >= self::GIVE_UP_AFTER) {
+            throw new RuntimeException('ScrapeAtlas does not answer, last with '.$status.'. The import stopped.');
+        }
+
+        return ['failed' => true, 'gone' => in_array($status, [403, 404], true)];
+    }
+
+    /**
+     * The city page and the search describe an event in two ways. Only what both have is kept.
+     *
+     * @param  array<string, mixed>  $body
+     * @return array{rows: list<array<string, mixed>>, cursor: ?string}
+     */
+    private function page(array $body): array
+    {
+        $items = $body['data']['items'] ?? $body['events'] ?? [];
+        $rows = [];
+
+        foreach (is_array($items) ? $items : [] as $item) {
+            $post = $item['post'] ?? null;
+            $row = is_array($post)
+                ? [
+                    'id' => $post['id'] ?? null,
+                    'name' => $post['content']['text'] ?? null,
+                    'start' => $post['ext']['event']['start_timestamp'] ?? null,
+                    'image' => $post['content']['thumbnail_url'] ?? null,
+                    'online' => $post['ext']['event']['is_online'] ?? false,
+                ]
+                : [
+                    'id' => $item['id'] ?? null,
+                    'name' => $item['name'] ?? null,
+                    'start' => $item['start_timestamp'] ?? null,
+                    'image' => $item['cover_photo']['photo']['focusImage']['uri'] ?? null,
+                    'online' => $item['is_online'] ?? false,
+                ];
+
+            if (is_scalar($row['id']) && preg_match('/^\d{5,40}$/', (string) $row['id']) === 1) {
+                $rows[] = [
+                    'id' => (string) $row['id'],
+                    'name' => is_string($row['name']) ? $row['name'] : '',
+                    'start' => is_numeric($row['start']) ? (int) $row['start'] : null,
+                    'image' => is_string($row['image']) ? $row['image'] : null,
+                    'online' => $row['online'] === true,
+                ];
+            }
+        }
+
+        $cursor = $body['cursor'] ?? null;
+
+        return ['rows' => $rows, 'cursor' => is_string($cursor) && $cursor !== '' ? $cursor : null];
+    }
+
+    private function account(Response $response): void
+    {
+        $this->spent += (int) $response->header('X-Credits-Charged');
+
+        if (is_numeric($response->header('X-Credits-Remaining'))) {
+            $this->left = (int) $response->header('X-Credits-Remaining');
+        }
+    }
+
+    private function wait(?Response $response): void
+    {
+        $seconds = min(90, max((int) ($response?->header('Retry-After') ?? 0), 15));
+
+        if ((int) config('blip.facebook_pause_ms', 1000) > 0) {
+            sleep($seconds);
+        }
     }
 
     private function pause(): void
     {
-        $ms = max(0, (int) config('blip.facebook_pause_ms', 1500));
+        $ms = max(0, (int) config('blip.facebook_pause_ms', 1000));
 
         if ($ms > 0) {
             usleep($ms * 1000);

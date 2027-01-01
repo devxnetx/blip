@@ -44,7 +44,7 @@ class ImportHealthTest extends TestCase
         $imports = collect(app(Schedule::class)->events())
             ->filter(fn ($event): bool => str_contains((string) $event->command, 'pins:import-'));
 
-        $this->assertCount(5, $imports);
+        $this->assertCount(6, $imports);
         $imports->each(fn ($event) => $this->assertTrue($event->runInBackground, (string) $event->command));
     }
 }

@@ -9,6 +9,14 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Imports take from one minute to hours. In the background they do not hold up what is due in the same minute.
+// The new Facebook events of every city, once a day.
+Schedule::command('pins:import-facebook')
+    ->dailyAt('02:10')
+    ->timezone('Europe/Sofia')
+    ->withoutOverlapping(720)
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/facebook-import.log'));
+
 Schedule::command('pins:import-sporten')
     ->dailyAt('04:30')
     ->timezone('Europe/Sofia')

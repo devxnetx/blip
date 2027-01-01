@@ -10,8 +10,6 @@ use App\Models\Reply;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AktualniteNovini\EventRecord;
-use App\Services\FacebookEvents\Client as FacebookClient;
-use App\Services\FacebookEvents\Importer as FacebookImporter;
 use App\Services\KupiBileti\EventPage;
 use App\Support\EmbedException;
 use App\Support\EmbedUrl;
@@ -154,24 +152,6 @@ class BugFixTest extends TestCase
         $this->assertTrue(EventPage::parse($page('EventScheduled'), 'https://kupibileti.bg/events/koncert/')->endsAt->isFuture());
     }
 
-    public function test_a_facebook_event_cancelled_after_import_leaves_the_map(): void
-    {
-        config(['blip.facebook_cities' => [['name' => 'Варна', 'url' => 'https://x', 'query' => 'Varna', 'city_id' => '9', 'latitude' => 43.2, 'longitude' => 27.9, 'match' => ['varna']]]]);
-        $row = [
-            'id' => '55501', 'name' => 'Морски концерт', 'start_utc' => now()->addDays(3)->getTimestamp(), 'city_id' => '9',
-            'latitude' => 43.2, 'longitude' => 27.9, 'is_canceled' => false,
-        ];
-        $client = $this->mock(FacebookClient::class);
-        $client->shouldReceive('events')->andReturn([$row], [[...$row, 'is_canceled' => true]]);
-
-        app(FacebookImporter::class)->run();
-        $pin = Pin::query()->where('external_id', '55501')->firstOrFail();
-        $this->assertTrue($pin->isPublic());
-
-        app(FacebookImporter::class)->run();
-        $this->assertFalse($pin->fresh()->isPublic());
-    }
-
     public function test_a_new_admin_password_signs_out_other_sessions_but_not_this_one(): void
     {
         $admin = User::query()->where('name', 'devxnetx')->firstOrFail();
@@ -210,24 +190,6 @@ class BugFixTest extends TestCase
         }
 
         EmbedUrl::$addresses = null;
-    }
-
-    public function test_an_event_found_under_the_wrong_city_is_saved_under_its_own(): void
-    {
-        config(['blip.facebook_cities' => [
-            ['name' => 'София', 'url' => 'https://x', 'query' => 'Sofia', 'city_id' => '1', 'latitude' => 42.7, 'longitude' => 23.3, 'match' => ['sofia']],
-            ['name' => 'Варна', 'url' => 'https://y', 'query' => 'Varna', 'city_id' => '9', 'latitude' => 43.2, 'longitude' => 27.9, 'match' => ['varna']],
-        ]]);
-        $client = $this->mock(FacebookClient::class);
-        // Facebook answers the search for Sofia with an event in Varna, and then lists it under Varna too.
-        $client->shouldReceive('events')->twice()->andReturn([[
-            'id' => '55502', 'name' => 'Морски концерт', 'start_utc' => now()->addDays(3)->getTimestamp(), 'city_id' => '9',
-            'latitude' => 43.2, 'longitude' => 27.9,
-        ]]);
-
-        app(FacebookImporter::class)->run();
-
-        $this->assertSame(1, Pin::query()->where('external_id', '55502')->count());
     }
 
     public function test_a_silent_discord_does_not_strip_the_trello_labels(): void

@@ -12,7 +12,13 @@ use Illuminate\Support\Collection;
  */
 class SameRun
 {
+    /** An exhibition is open for hours each day, and some of its days may be missing from the list. */
     public const GAP_MINUTES = 14 * 24 * 60;
+
+    public const OPEN_MINUTES = 6 * 60;
+
+    /** A class or a concert is one event only on days that follow each other. Every Sunday is not. */
+    public const SHORT_GAP_MINUTES = 30 * 60;
 
     public const METERS = 300;
 
@@ -143,6 +149,8 @@ class SameRun
             'starts_at' => $start,
             'expires_at' => $end,
             'duration_minutes' => $minutes,
+            'run_starts_at' => $start,
+            'run_ends_at' => $end,
         ];
 
         if (! $pin->placed_manually) {
@@ -156,16 +164,6 @@ class SameRun
         }
 
         $pin->forceFill($attributes)->save();
-    }
-
-    public static function wider(Pin $pin, ParsedEvent $event): bool
-    {
-        if ($pin->starts_at === null || $pin->expires_at === null) {
-            return false;
-        }
-
-        return $pin->starts_at->lt($event->startsAt->copy()->subHour())
-            || $pin->expires_at->gt($event->endsAt->copy()->addHour());
     }
 
     private static function same(
@@ -197,7 +195,9 @@ class SameRun
             return false;
         }
 
-        return self::gapMinutes($leftStart, $leftEnd, $rightStart, $rightEnd) <= self::GAP_MINUTES;
+        $open = min(self::spanMinutes($leftStart, $leftEnd), self::spanMinutes($rightStart, $rightEnd)) >= self::OPEN_MINUTES;
+
+        return self::gapMinutes($leftStart, $leftEnd, $rightStart, $rightEnd) <= ($open ? self::GAP_MINUTES : self::SHORT_GAP_MINUTES);
     }
 
     private static function text(?string $value): string

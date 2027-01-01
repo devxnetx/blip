@@ -207,6 +207,17 @@ class DuplicateEvents
             return null;
         }
 
+        // One source has the festival from its first day to its last, and the other only a part of it.
+        if ($a->source !== $b->source && (self::isLong($a) || self::isLong($b)) && $meters <= self::NEAR_METERS) {
+            [$long, $part] = self::minutes($a) >= self::minutes($b) ? [$a, $b] : [$b, $a];
+            $inside = $part->starts_at->greaterThanOrEqualTo($long->starts_at->copy()->subHours(12))
+                && $part->starts_at->lessThan($long->expires_at);
+
+            if ($inside && ($sameName && count($left['words']) > 1 || self::isLong($part) && self::sameNight($a, $b) && self::contains($left['words'], $right['words']))) {
+                return self::NAME_MINUTES + 2;
+            }
+        }
+
         if (! $sameName) {
             [$small, $big] = count($left['words']) <= count($right['words'])
                 ? [$left['words'], $right['words']]
@@ -256,8 +267,25 @@ class DuplicateEvents
 
     private static function isLong(Pin $pin): bool
     {
-        return $pin->expires_at !== null
-            && $pin->starts_at->diffInMinutes($pin->expires_at, true) >= self::LONG_MINUTES;
+        return self::minutes($pin) >= self::LONG_MINUTES;
+    }
+
+    private static function minutes(Pin $pin): int
+    {
+        return $pin->expires_at === null ? 0 : (int) $pin->starts_at->diffInMinutes($pin->expires_at, true);
+    }
+
+    /**
+     * All words of one name are in the other.
+     *
+     * @param  list<string>  $left
+     * @param  list<string>  $right
+     */
+    private static function contains(array $left, array $right): bool
+    {
+        [$small, $big] = count($left) <= count($right) ? [$left, $right] : [$right, $left];
+
+        return array_diff($small, $big) === [] && mb_strlen(implode('', $small)) >= 5;
     }
 
     private static function withoutHour(Pin $pin): bool

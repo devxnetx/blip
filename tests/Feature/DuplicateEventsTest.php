@@ -168,6 +168,48 @@ class DuplicateEventsTest extends TestCase
         }
     }
 
+    public function test_the_days_of_one_event_become_one_pin_and_stay_one_after_the_next_import(): void
+    {
+        $day = Carbon::parse('2027-02-24 12:30:00', 'Europe/Sofia');
+        $pins = array_map(
+            fn (int $index): Pin => $this->event('kupibileti', 'isu-6637'.$index, 'ISU Figure Skating Junior World Championships', $day->copy()->addDays($index), 42.6528, 23.3153),
+            [0, 1, 2, 3],
+        );
+        $festival = [
+            $this->event('kupibileti', 'exe-1', 'EXE Winter Festival Bansko 2027 – DAY 1', $day, 41.8262, 23.4788),
+            $this->event('kupibileti', 'exe-2', 'EXE Winter Festival Bansko 2027 – DAY 2', $day->copy()->addDay(), 41.8262, 23.4788),
+        ];
+        $march = $this->event('kupibileti', 'isu-90001', 'ISU Figure Skating Junior World Championships', $day->copy()->addDays(20), 42.6528, 23.3153);
+
+        $this->artisan('pins:collapse-duplicate-events')->assertSuccessful();
+
+        $first = $pins[0]->fresh();
+        $this->assertNull($first->suppressed_at);
+        $this->assertSame('2027-02-24', $first->starts_at->toDateString());
+        $this->assertSame('2027-02-27', $first->expires_at->toDateString());
+        $this->assertSame([true, true, true], array_map(fn (Pin $pin): bool => $pin->fresh()->suppressed_at !== null, array_slice($pins, 1)));
+        $this->assertSame('EXE Winter Festival Bansko 2027', $festival[0]->fresh()->message);
+        $this->assertNotNull($festival[1]->fresh()->suppressed_at);
+        $this->assertNull($march->fresh()->suppressed_at);
+
+        // The page of the first day knows only the first day.
+        $page = new \App\Services\KupiBileti\ParsedEvent('isu-66370', 'ISU', $day->copy(), $day->copy()->addHours(3), 'https://kupibileti.bg/events/isu-66370/', 'sport');
+        \App\Services\EventRuns::widen($page, $first);
+        $this->assertSame('2027-02-27', $page->endsAt->toDateString());
+    }
+
+    public function test_a_renamed_address_is_the_same_event(): void
+    {
+        $start = Carbon::parse('2027-02-10 19:00:00', 'Europe/Sofia');
+        $old = $this->event('kupibileti', 'tango-strast-klasicheska-muzika-66454', 'Танго страст и класическа музика', $start, 42.6938, 23.3283);
+        $new = $this->event('kupibileti', 'tango-strast-klasicheski-sazvuchia-66454', 'Танго страст и класически съзвучия', $start, 42.6938, 23.3283);
+
+        $this->assertSame($new->id, \App\Services\EventRuns::renamed('kupibileti', 'tango-66454')?->id);
+        $this->artisan('pins:collapse-duplicate-events')->assertSuccessful();
+        $this->assertNotNull($old->fresh()->suppressed_at);
+        $this->assertNull($new->fresh()->suppressed_at);
+    }
+
     public function test_a_running_import_does_not_put_the_job_off(): void
     {
         $start = Carbon::parse('2027-06-03 20:00:00', 'Europe/Sofia');
