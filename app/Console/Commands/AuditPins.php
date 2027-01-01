@@ -32,6 +32,16 @@ class AuditPins extends Command
         }
 
         $this->line('');
+
+        foreach ($pins->filter(fn (Pin $pin): bool => $pin->duration_minutes > 1440) as $pin) {
+            $this->line(sprintf('long %d %s %s > %s %s', $pin->id, $pin->source, $pin->starts_at?->copy()->timezone('Europe/Sofia')->format('d.m.Y H:i'), $pin->expires_at?->copy()->timezone('Europe/Sofia')->format('d.m.Y H:i'), mb_substr((string) $pin->message, 0, 90)));
+        }
+
+        foreach ($pins->whereNull('latitude') as $pin) {
+            $this->line(sprintf('no place %d %s %s | %s | %s', $pin->id, $pin->source, $pin->starts_at?->format('d.m.Y'), mb_substr((string) $pin->message, 0, 60), mb_substr((string) preg_replace('/\s+/u', ' ', (string) $pin->description), 0, 140)));
+        }
+
+        $this->line('');
         $named = $pins->groupBy(fn (Pin $pin): string => mb_strtolower(trim((string) $pin->message)).'|'.(PinPage::cityFor($pin, $cities)['name'] ?? '-'));
 
         foreach ($named->filter(fn ($rows): bool => $rows->count() > 1)->sortByDesc->count() as $name => $rows) {
