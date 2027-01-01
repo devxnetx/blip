@@ -24,7 +24,7 @@ class CheckAtlas extends Command
         $query = [];
 
         foreach ((array) $this->argument('params') as $pair) {
-            [$name, $value] = explode('=', $pair, 2) + [1 => ''];
+            [$name, $value] = explode('=', str_replace('+', ' ', $pair), 2) + [1 => ''];
 
             if ($name === 'city' || $name === 'in') {
                 $city = collect(config('blip.facebook_cities'))->first(fn (array $row): bool => str_contains($row['url'], '/'.$value.'-bulgaria/'));
@@ -47,13 +47,16 @@ class CheckAtlas extends Command
             $this->line(sprintf(
                 'page %d HTTP %d events %d cursor %s left %s %s',
                 $page, $response->status(), count($events), empty($body['cursor']) ? 'no' : 'yes', $response->header('X-Credits-Remaining'),
-                json_encode([$body['status'] ?? null, $body['failure'] ?? null, $body['coverage'] ?? null, $body['hydration'] ?? null, $data['page'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode([$body['status'] ?? null, $body['failure'] ?? null, $body['coverage'] ?? null, $body['hydration'] ?? null, isset($data['page']['hasMore']) ? $data['page']['hasMore'] : null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ));
 
             foreach ($events as $row) {
+                // The city page and the search give the same event in two shapes.
+                $row = isset($row['post']) ? ['id' => $row['post']['id'], 'name' => $row['post']['content']['text'] ?? '', ...$row['post']['ext']['event'] ?? []] : $row;
+                unset($row['hosts'], $row['typeaheadProfilePicture'], $row['rsvp_button_renderer'], $row['cover_photo']);
                 $this->line($shown++ < (int) $this->option('full')
                     ? json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-                    : '  '.implode(' | ', [$row['id'] ?? '', mb_substr((string) ($row['name'] ?? ''), 0, 60), $row['day_time_sentence'] ?? $row['time_text'] ?? '', $row['start_time'] ?? '', $row['location_name'] ?? '', $row['city'] ?? '', $row['latitude'] ?? '', isset($row['description']) ? 'text' : 'no text']));
+                    : '  '.implode(' | ', [$row['id'] ?? '', mb_substr((string) ($row['name'] ?? ''), 0, 60), $row['day_time_sentence'] ?? $row['time_text'] ?? '', $row['start_time'] ?? '', $row['location_name'] ?? $row['event_place']['contextual_name'] ?? '', $row['city'] ?? '', $row['latitude'] ?? '', isset($row['description']) ? 'text' : 'no text']));
             }
 
             if (empty($body['cursor'])) {
