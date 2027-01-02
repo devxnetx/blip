@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ApiKey;
+use App\Models\Device;
 use App\Models\Pin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,6 +106,55 @@ class PartnerApiTest extends TestCase
         }
     }
 
+    public function test_notes_from_people_are_not_given_to_partners(): void
+    {
+        [, $token] = ApiKey::issue('Радио');
+        $admin = User::query()->where('name', 'devxnetx')->firstOrFail();
+
+        $imported = $this->event('Концерт', 42.6977, 23.3219, 'other', now()->addHour(), now()->addHours(3));
+        $staff = $this->event('Пин от екипа', 42.6977, 23.3219, 'other', now()->addHours(2), now()->addHours(4));
+        $staff->update(['source' => null, 'external_id' => null, 'device_hash' => Device::hashForAdmin($admin->id)]);
+        $note = $this->event('Среща у нас', 42.6977, 23.3219, 'other', now()->addHour(), now()->addHours(3));
+        $note->update(['source' => null, 'external_id' => null]);
+
+        $this->assertSame([$imported->id, $staff->id], array_column($this->withToken($token)->getJson('/api/v1/events')->assertOk()->json('data'), 'id'));
+        $this->withToken($token)->getJson('/api/v1/events?q='.urlencode('Среща'))->assertOk()->assertJsonPath('total', 0);
+        $this->withToken($token)->getJson('/api/v1/events/'.$staff->id)->assertOk();
+        $this->withToken($token)->getJson('/api/v1/events/'.$note->id)->assertNotFound();
+    }
+
+    public function test_search_reads_signs_as_text_and_ignores_empty_words(): void
+    {
+        [, $token] = ApiKey::issue('Радио');
+        $percent = $this->event('Намаление 50% за_всички', 42.6977, 23.3219, 'other', now()->addHour(), now()->addHours(3));
+        $slash = $this->event('Рок\\Метъл вечер', 42.6977, 23.3219, 'other', now()->addHours(2), now()->addHours(3));
+        $ids = fn (string $q): array => array_column($this->withToken($token)->getJson('/api/v1/events?q='.rawurlencode($q))->assertOk()->json('data'), 'id');
+
+        $this->assertSame([$percent->id], $ids('50%'));
+        $this->assertSame([$percent->id], $ids('за_'));
+        $this->assertSame([$slash->id], $ids('рок\\'));
+        $this->assertSame([$percent->id, $slash->id], $ids('   '));
+    }
+
+    public function test_a_place_search_leaves_out_far_pins_in_the_database(): void
+    {
+        [, $token] = ApiKey::issue('Радио');
+        // 9.9 km north, 9.9 km east and 10.1 km north of the centre of Sofia.
+        $north = $this->event('Север', 42.6977 + 9.9 / 111.195, 23.3219, 'other', now()->addHour(), now()->addHours(3));
+        $east = $this->event('Изток', 42.6977, 23.3219 + 9.9 / (111.195 * cos(deg2rad(42.6977))), 'other', now()->addHours(2), now()->addHours(3));
+        $this->event('Извън кръга', 42.6977 + 10.1 / 111.195, 23.3219, 'other', now()->addHour(), now()->addHours(3));
+        $this->event('Варна', 43.2141, 27.9147, 'other', now()->addHour(), now()->addHours(3));
+
+        $loaded = 0;
+        Pin::retrieved(function () use (&$loaded): void {
+            $loaded++;
+        });
+        $found = $this->withToken($token)->getJson('/api/v1/events?latitude=42.6977&longitude=23.3219&radius=10')->assertOk()->json('data');
+
+        $this->assertSame([$north->id, $east->id], array_column($found, 'id'));
+        $this->assertLessThanOrEqual(3, $loaded);
+    }
+
     public function test_an_admin_can_issue_a_key_once(): void
     {
         $admin = User::query()->where('name', 'devxnetx')->firstOrFail();
@@ -136,6 +186,8 @@ class PartnerApiTest extends TestCase
     {
         return Pin::query()->create([
             'device_hash' => hash('sha256', $title),
+            'source' => 'bilet',
+            'external_id' => $title,
             'message' => $title,
             'category' => $type,
             'latitude' => $latitude,

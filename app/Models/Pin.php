@@ -606,6 +606,14 @@ class Pin extends Model
         return ! $this->isImported() && ! $this->placedByStaff();
     }
 
+    /** The same rule as isAnonymous(), for a query. */
+    public function scopeNotAnonymous(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $any) => $any
+            ->where('source', '!=', '')
+            ->orWhereIn('device_hash', self::staffHashes()));
+    }
+
     public function placedByStaff(): bool
     {
         return in_array($this->device_hash, self::staffHashes(), true);
