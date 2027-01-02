@@ -100,3 +100,9 @@ test('two thousand pins are grouped quickly', () => {
   build(pins);
   assert.ok(performance.now() - start < 500);
 });
+
+test('a tapped group that is gone after a refresh opens nothing', () => {
+  const old = build(TOWN).nodes(MIN_LEVEL)[0];
+  assert.equal(old.pins.length, TOWN.length);
+  assert.equal(build([{ id: 1, latitude: 42.6977, longitude: 23.3219 }]).splitLevel(MIN_LEVEL, old), null);
+});
