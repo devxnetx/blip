@@ -30,6 +30,12 @@ jobs:
               case "$line" in
                 pins:audit*|atlas:check*|*--dry-run*) sudo -u www-data /usr/bin/php8.4 artisan $line < /dev/null ;;
                 stop) sudo -u www-data pkill -f '[p]ins:import-facebook' || true; sudo -u www-data /usr/bin/php8.4 artisan pins:import-facebook --stopped ;;
+                disk)
+                  df -h / | tail -n 1
+                  du -sh .git vendor node_modules storage/logs storage/framework database 2>/dev/null || true
+                  find -L storage/app/public -mindepth 1 -maxdepth 1 -type d -exec du -sh {} + 2>/dev/null | sort -h
+                  find storage/app/public -type f | wc -l
+                  sudo -u www-data /usr/bin/php8.4 artisan pins:audit --files ;;
                 log*) tail -n "$(printf '%s' "$line" | tr -cd 0-9)" storage/logs/facebook-import.log ;;
                 *) echo "Not a check: $line" ;;
               esac

@@ -5,15 +5,20 @@ namespace App\Console\Commands;
 use App\Models\Pin;
 use App\Support\PinPage;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 class AuditPins extends Command
 {
-    protected $signature = 'pins:audit';
+    protected $signature = 'pins:audit {--files : Only the photos on the disk, and how many of them a live pin still uses}';
 
     protected $description = 'Show what the imports put on the map: counts by source, and names that are there more than once. Changes nothing';
 
     public function handle(): int
     {
+        if ($this->option('files')) {
+            return $this->files();
+        }
+
         $cities = PinPage::directory();
         $pins = Pin::query()->whereNotNull('source')->where('source', '!=', '')
             ->whereNull('suppressed_at')->where('expires_at', '>', now())->orderBy('starts_at')->get();
@@ -59,6 +64,26 @@ class AuditPins extends Command
                     $pin->external_id,
                 ));
             }
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function files(): int
+    {
+        $live = Pin::query()->whereNotNull('image_path')->whereNull('suppressed_at')->where('expires_at', '>', now())->pluck('image_path')->flip();
+        $known = Pin::query()->whereNotNull('image_path')->pluck('image_path')->flip();
+        $sizes = ['live' => [0, 0], 'over or hidden' => [0, 0], 'no pin' => [0, 0]];
+        $disk = Storage::disk('public');
+
+        foreach ($disk->files('pins') as $path) {
+            $kind = isset($live[$path]) ? 'live' : (isset($known[$path]) ? 'over or hidden' : 'no pin');
+            $sizes[$kind][0]++;
+            $sizes[$kind][1] += $disk->size($path);
+        }
+
+        foreach ($sizes as $kind => [$count, $bytes]) {
+            $this->line(sprintf('pins, %s: %d files, %.1f MB', $kind, $count, $bytes / 1048576));
         }
 
         return self::SUCCESS;
