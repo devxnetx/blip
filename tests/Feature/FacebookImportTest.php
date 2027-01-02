@@ -174,6 +174,20 @@ class FacebookImportTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_a_city_that_had_no_credits_left_is_the_first_one_tomorrow(): void
+    {
+        $this->artisan('pins:import-facebook', ['--lane' => '1/14', '--credits' => 4])
+            ->expectsOutputToContain('CITY Пловдив')
+            ->expectsOutputToContain('BUDGET Велико Търново')
+            ->assertSuccessful();
+
+        $this->travel(1)->days();
+        \Illuminate\Support\Facades\Cache::put('facebook-city-read:110234925673168', now()->getTimestamp());
+        $this->artisan('pins:import-facebook', ['--lane' => '1/14', '--credits' => 4])
+            ->expectsOutputToContain('CITY Велико Търново')
+            ->assertSuccessful();
+    }
+
     public function test_it_stops_when_the_credits_or_the_key_are_gone(): void
     {
         Http::swap(new \Illuminate\Http\Client\Factory);

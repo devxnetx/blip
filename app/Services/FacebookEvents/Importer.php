@@ -75,11 +75,7 @@ class Importer
         $cities = $slug === null || $slug === '' ? $this->cities() : [$this->cityBySlug($slug)];
 
         try {
-            foreach ($cities as $index => $city) {
-                if ($index % $lane[1] !== $lane[0]) {
-                    continue;
-                }
-
+            foreach ($this->longestUnread($cities, $lane) as $city) {
                 if (! $this->canSpend()) {
                     $this->say(sprintf('BUDGET %s and the rest wait for the next run', $city['name']));
 
@@ -89,6 +85,12 @@ class Importer
                 $before = [$this->events->spent, array_sum($this->counts) - $this->counts['skipped']];
                 $this->cityPage($city, $deep);
                 $this->searches($city, $deep);
+
+                // A city that the credits did not finish is not read yet, and is the first one tomorrow.
+                if ($this->canSpend()) {
+                    Cache::put('facebook-city-read:'.$city['city_id'], now()->getTimestamp(), now()->addDays(60));
+                }
+
                 $this->say(sprintf(
                     'CITY %s saved=%d credits=%d',
                     $city['name'],
@@ -134,6 +136,28 @@ class Importer
         $this->finish();
 
         return $this->counts;
+    }
+
+    /**
+     * The cities of one lane, and first the one that waits longest. So the credits of a day never leave out the same city.
+     * A lane owns its cities, because the lanes start together and would sort by what the others change.
+     *
+     * @param  list<array<string, mixed>>  $cities
+     * @param  array{0: int, 1: int}  $lane
+     * @return list<array<string, mixed>>
+     */
+    private function longestUnread(array $cities, array $lane): array
+    {
+        $own = array_values(array_filter($cities, fn (int $index): bool => $index % $lane[1] === $lane[0], ARRAY_FILTER_USE_KEY));
+        $read = [];
+
+        foreach ($own as $city) {
+            $read[$city['city_id']] = (int) Cache::get('facebook-city-read:'.$city['city_id'], 0);
+        }
+
+        usort($own, fn (array $left, array $right): int => $read[$left['city_id']] <=> $read[$right['city_id']]);
+
+        return $own;
     }
 
     private function begin(int $credits, ?callable $progress): void

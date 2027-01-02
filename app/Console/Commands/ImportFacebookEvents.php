@@ -55,7 +55,7 @@ class ImportFacebookEvents extends Command
 
         $import = PinImport::begin(PinImport::SOURCE_FACEBOOK);
         $none = ['upcoming' => 0, 'current' => 0, 'unassigned' => 0];
-        $credits = max(1, (int) ($this->option('credits') ?: config('blip.facebook_daily_credits', 250)));
+        $credits = max(1, (int) ($this->option('credits') ?: config('blip.facebook_daily_credits', 320)));
         try {
             $counts = $this->option('refresh')
                 ? $importer->refresh($credits, $this->say(...), (bool) $this->option('old'))

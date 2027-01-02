@@ -28,8 +28,8 @@ return [
 
     // Gap between Facebook event reads. The whole run stops at this many actor results.
     'facebook_pause_ms' => (int) env('FACEBOOK_PAUSE_MS', 1000),
-    // ScrapeAtlas credits for one daily run. 10 000 of them cost $19 and do not expire.
-    'facebook_daily_credits' => max(1, (int) env('FACEBOOK_DAILY_CREDITS', 250)),
+    // ScrapeAtlas credits for one daily run. All the cities need about 290. 10 000 of them cost $19 and do not expire.
+    'facebook_daily_credits' => max(1, (int) env('FACEBOOK_DAILY_CREDITS', 320)),
 
     // City Discord channels. The token stays in the server .env.
     'discord_bot_token' => env('DISCORD_BOT_TOKEN'),
