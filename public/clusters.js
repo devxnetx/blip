@@ -105,7 +105,12 @@ globalThis.KostaaClusters = (() => {
       // The first closer level where the group comes apart. Null for events at one address, which never do.
       splitLevel(level, node) {
         for (let next = level + 1; next <= MAX_LEVEL; next += 1) {
-          if (this.owner(next, node.id).pins.length < node.pins.length) {
+          const owner = this.owner(next, node.id);
+          // The pins can change between the tap and this answer. A group that is gone opens nothing.
+          if (!owner) {
+            return null;
+          }
+          if (owner.pins.length < node.pins.length) {
             return next;
           }
         }
