@@ -99,10 +99,7 @@ class PartnerEvents
         $city = $filters['city'] === null
             ? null
             : PinPage::cityBySlug($cities, $filters['city']);
-        $query = Pin::query()
-            ->onMap()
-            ->whereNull('suppressed_at')
-            ->whereNotNull('starts_at');
+        $query = self::published();
 
         if ($filters['type'] !== null) {
             $query->where('category', $filters['type']);
@@ -131,16 +128,16 @@ class PartnerEvents
             );
         }
 
-        if (($filters['q'] ?? null) !== null) {
-            foreach (preg_split('/\s+/u', trim($filters['q'])) ?: [] as $word) {
-                // SQLite does not know capital letters in Cyrillic, so both ways of writing are asked for.
-                $query->where(function ($any) use ($word): void {
-                    foreach (array_unique([$word, mb_strtolower($word), Str::ucfirst(mb_strtolower($word)), mb_strtoupper($word)]) as $form) {
-                        $like = '%'.addcslashes($form, '\\%_').'%';
-                        $any->orWhereRaw("message like ? escape '\\'", [$like])->orWhereRaw("description like ? escape '\\'", [$like]);
-                    }
-                });
-            }
+        $words = preg_split('/\s+/u', $filters['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($words as $word) {
+            // SQLite does not know capital letters in Cyrillic, so both ways of writing are asked for.
+            $query->where(function ($any) use ($word): void {
+                foreach (array_unique([$word, mb_strtolower($word), Str::ucfirst(mb_strtolower($word)), mb_strtoupper($word)]) as $form) {
+                    $like = '%'.addcslashes($form, '\\%_').'%';
+                    // The escape sign is bound, because MySQL and SQLite read a backslash in quotes differently.
+                    $any->orWhereRaw('message like ? escape ?', [$like, '\\'])->orWhereRaw('description like ? escape ?', [$like, '\\']);
+                }
+            });
         }
 
         $near = isset($filters['latitude'], $filters['longitude'])
@@ -148,11 +145,11 @@ class PartnerEvents
             : null;
 
         if ($city !== null) {
-            $boxKm = MapCities::RADIUS_METERS / 1000;
-            $latPad = $boxKm / 111.32;
-            $lngPad = $boxKm / (111.32 * max(cos(deg2rad($city['latitude'])), 0.2));
-            $query->whereBetween('latitude', [$city['latitude'] - $latPad, $city['latitude'] + $latPad])
-                ->whereBetween('longitude', [$city['longitude'] - $lngPad, $city['longitude'] + $lngPad]);
+            self::inBox($query, $city['latitude'], $city['longitude'], MapCities::RADIUS_METERS);
+        }
+
+        if ($near !== null) {
+            self::inBox($query, $near['latitude'], $near['longitude'], $near['meters']);
         }
 
         $page = $filters['page'];
@@ -198,9 +195,30 @@ class PartnerEvents
      */
     public static function find(int $id): ?array
     {
-        $pin = Pin::query()->onMap()->whereNotNull('starts_at')->find($id);
+        $pin = self::published()->find($id);
 
         return $pin === null ? null : self::payload($pin, PinPage::directory());
+    }
+
+    /**
+     * Imported events and events placed by the team. A note from a person is never given to partners.
+     *
+     * @return Builder<Pin>
+     */
+    private static function published(): Builder
+    {
+        return Pin::query()->onMap()->whereNotNull('starts_at')->notAnonymous();
+    }
+
+    /** A rough square around a place, so the database leaves out the far pins before the exact distance is measured. */
+    private static function inBox(Builder $query, float $latitude, float $longitude, float $meters): void
+    {
+        // A little wider than the circle, so rounding never drops a pin on its edge.
+        $km = $meters / 1000 * 1.01;
+        $latPad = $km / 111.0;
+        $lngPad = $km / (111.0 * max(cos(deg2rad($latitude)), 0.01));
+        $query->whereBetween('latitude', [$latitude - $latPad, $latitude + $latPad])
+            ->whereBetween('longitude', [$longitude - $lngPad, $longitude + $lngPad]);
     }
 
     /** What is on at any moment between two instants. */
