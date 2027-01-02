@@ -500,6 +500,41 @@
             return card;
         }
 
+        // A card shows itself when its photo is here, never as an empty frame.
+        function photoCard(pin) {
+            const card = document.createElement('a');
+            card.className = 'photo-pin is-waiting';
+            card.href = '/map?pin=' + encodeURIComponent(pin.id);
+            card.setAttribute('aria-label', pin.message || '');
+            const image = document.createElement('img');
+            image.alt = '';
+            image.decoding = 'async';
+            image.width = 56;
+            image.height = 66;
+            image.onload = () => card.classList.remove('is-waiting');
+            // A small photo that is not there gives way to the full one, once.
+            image.onerror = () => {
+                image.onerror = null;
+                if (pin.thumb_url && pin.image_url) {
+                    image.src = pin.image_url;
+                }
+            };
+            image.src = pin.thumb_url || pin.image_url;
+            card.append(image);
+            return card;
+        }
+
+        function lanePart(pins, index) {
+            const part = document.createElement('div');
+            pins.forEach((pin, at) => {
+                const card = photoCard(pin);
+                card.style.marginTop = (52 + ((index * 5 + at * 3) % 7) * 14) + 'px';
+                card.style.setProperty('--tilt', (((index + at) % 5) - 2) * 2.5 + 'deg');
+                part.append(card);
+            });
+            return part;
+        }
+
         // A phone has no room for falling texts. It gets the photo cards of the map, in lanes that never cross.
         // Each lane is one moving layer, so 40 cards cost the phone as little as 5.
         function startPhoneRain(pins) {
@@ -517,7 +552,8 @@
                 return;
             }
             const width = window.innerWidth;
-            const count = Math.max(4, Math.round(width / 84));
+            // Never more lanes than cards, so every lane has something to repeat.
+            const count = Math.min(cards.length, Math.max(4, Math.round(width / 84)));
             for (let index = 0; index < count; index += 1) {
                 const own = cards.filter((_, at) => at % count === index);
                 while (own.length * 150 < window.innerHeight + 200) {
@@ -526,30 +562,8 @@
                 const lane = document.createElement('div');
                 lane.className = 'lane';
                 lane.style.left = ((index + 0.5) * 100 / count) + '%';
-                const half = document.createElement('div');
-                own.slice(0, 12).forEach((pin, at) => {
-                    const card = document.createElement('a');
-                    card.className = 'photo-pin';
-                    card.href = '/map?pin=' + encodeURIComponent(pin.id);
-                    card.setAttribute('aria-label', pin.message || '');
-                    card.style.marginTop = (52 + ((index * 5 + at * 3) % 7) * 14) + 'px';
-                    card.style.setProperty('--tilt', (((index + at) % 5) - 2) * 2.5 + 'deg');
-                    const image = document.createElement('img');
-                    image.alt = '';
-                    image.decoding = 'async';
-                    // A card shows itself when its photo is here, never as an empty frame.
-                    card.classList.add('is-waiting');
-                    image.onload = () => card.classList.remove('is-waiting');
-                    image.width = 56;
-                    image.height = 66;
-                    image.src = pin.thumb_url || pin.image_url;
-                    card.append(image);
-                    half.append(card);
-                });
-                const copy = half.cloneNode(true);
-                copy.querySelectorAll('.is-waiting').forEach((card) => {
-                    card.querySelector('img').onload = () => card.classList.remove('is-waiting');
-                });
+                const half = lanePart(own.slice(0, 12), index);
+                const copy = lanePart(own.slice(0, 12), index);
                 copy.setAttribute('aria-hidden', 'true');
                 copy.querySelectorAll('a').forEach((link) => { link.tabIndex = -1; });
                 lane.append(half, copy);
