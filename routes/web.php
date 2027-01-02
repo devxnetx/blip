@@ -19,6 +19,7 @@ use App\Http\Controllers\TrelloWebhookController;
 use App\Models\Pin;
 use App\Models\Venue;
 use App\Support\LinkPreview;
+use App\Support\PinPage;
 use App\Support\PinPhoto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -27,12 +28,19 @@ Route::match(['HEAD', 'GET', 'POST'], '/trello/webhook', TrelloWebhookController
     ->name('trello.webhook');
 
 Route::get('/', function () {
+    $cities = PinPage::directory();
+
     return view('landing', [
+        'topCities' => collect(PinPage::withCounts($cities))->where('count', '>', 0)->sortByDesc('count')->take(5)->values()->all(),
+        'soon' => array_values(array_filter(
+            PinPage::soonest($cities, 3),
+            fn (array $row): bool => $row['pin']->starts_at->lt(now()->addWeek()),
+        )),
         'appStoreUrl' => config('blip.app_store_url'),
         'playStoreUrl' => config('blip.play_store_url'),
         'preview' => LinkPreview::page(
-            'Kostaa — събитията и бележките около теб, на карта',
-            'Виж какво се случва в твоя град: концерти, театър, спорт и изложби на картата. Остави и кратка бележка там, където стоиш.',
+            'Kostaa — какво има в твоя град тази седмица',
+            'Концерти, театър, спорт и изложби в 28 града, на една карта. Избери град и виж какво предстои.',
             rtrim(request()->getSchemeAndHttpHost(), '/').'/',
         ),
     ]);
