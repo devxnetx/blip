@@ -92,7 +92,7 @@ class PinPageTest extends TestCase
             ->assertOk()
             ->assertSee('<h1>'.$here->message.'</h1>', false)
             ->assertSee('Голям концерт в центъра.')
-            ->assertSee('утре в')
+            ->assertSee('утре')
             ->assertDontSee('Предстоящо')
             ->assertSee('публичен отговор')
             ->assertDontSee($secret->message)
@@ -105,7 +105,7 @@ class PinPageTest extends TestCase
             ->assertSee('https://www.stay22.com/embed/gm?', false)
             ->assertSee('aid=kostaa', false)
             ->assertSee('campaign=pin-'.$here->id, false)
-            ->assertSee('Отвори в картата')
+            ->assertSee('На картата')
             ->assertSee('Копирай адреса')
             ->assertSee('Сподели')
             ->assertSee('Докладвай')
@@ -115,7 +115,7 @@ class PinPageTest extends TestCase
             ->assertSee('id="pin-notice"', false)
             ->assertSee('Докладът е изпратен.')
             ->assertSee('class="pin-head"', false)
-            ->assertSee('class="pin-foot"', false)
+            ->assertSee('class="pin-actions"', false)
             ->assertSee('viewmode=map', false)
             ->assertSee('hotelsapi=booking', false)
             ->assertSee('showhotels=true', false)
@@ -166,7 +166,7 @@ class PinPageTest extends TestCase
         $this->get($path, ['User-Agent' => $android])
             ->assertOk()
             ->assertSee('Концерт на площада')
-            ->assertSee('Отвори в картата')
+            ->assertSee('На картата')
             ->assertSee('id="nav-burger"', false)
             ->assertSee('id="site-menu"', false)
             ->assertSee('class="back-link"', false)
@@ -335,7 +335,7 @@ class PinPageTest extends TestCase
 
             $this->get(PinPage::path($ahead))
                 ->assertOk()
-                ->assertSee('след 2 дни в 19:00', false);
+                ->assertSee('след 2 дни', false);
         } finally {
             Carbon::setTestNow();
         }

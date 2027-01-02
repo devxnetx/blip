@@ -2,10 +2,10 @@
 @php
     $item = $row['pin'];
     [$from, $to] = \App\Support\PinPage::dayRange($item);
-    $kind = \App\Models\Category::label($item->category);
+    $kind = $item->category === 'event' ? '' : \App\Models\Category::label($item->category);
     $dates = $row['dates'] ?? [$row];
     $others = count($dates) - 1;
-    $name = $others > 0 ? $item->series_name : $item->message;
+    $name = $others > 0 ? $item->series_name : $item->title();
     // A chosen day shows the hour and the page of its own date.
     $byDay = $others === 0 ? null : array_map(fn ($date) => [
         ...\App\Support\PinPage::dayRange($date['pin']), $date['path'], \App\Support\PinPage::hourLabel($date['pin']),

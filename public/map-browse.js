@@ -125,7 +125,7 @@ function eventRow(pin, now) {
   if (pin.dates > 1) {
     facts.append(fact('', `${pin.dates} дати`));
   }
-  const kind = categoryLabel(pin.category);
+  const kind = kindLabel(pin.category);
   const place = listCity() ? '' : cityNameFor(pin);
   if (place) {
     facts.append(fact(PLACE_ICON, place));

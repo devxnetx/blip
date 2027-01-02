@@ -90,8 +90,7 @@
         }
 
         .side nav a.on { background: var(--solid); color: var(--on-solid); }
-        .side nav a.map-link { color: var(--pin); }
-
+        
         .nav-count {
             margin-left: auto;
             min-width: 20px;
@@ -188,10 +187,7 @@
 
         .page-head .actions .danger,
         .cell-actions .danger,
-        .button.danger { background: var(--danger); color: var(--on-danger); }
-
-        .page-head .actions .good,
-        .cell-actions .good { background: #1f7a4d; color: #fff; }
+        .button.danger { color: var(--danger); }
 
         .card {
             background: var(--card);
@@ -210,7 +206,7 @@
         .error { background: rgba(255, 90, 80, 0.16); color: var(--danger); }
 
 
-        table { width: 100%; border-collapse: collapse; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
 
         th, td {
             text-align: left;
@@ -247,16 +243,15 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            border: 1.5px solid var(--line);
             border-radius: 999px;
-            color: var(--muted);
+            background: var(--fill);
+            color: var(--ink);
             font-weight: 700;
             text-decoration: none;
             padding: 6px 12px;
         }
 
         .filters a.on {
-            border-color: var(--ink);
             background: var(--solid);
             color: var(--on-solid);
         }

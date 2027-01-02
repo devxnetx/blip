@@ -145,9 +145,8 @@ button.send, button.copy, a.open {
 
 button.copy, a.open {
     margin-top: 12px;
-    background: transparent;
-    color: var(--pin);
-    border: 1.5px solid var(--pin);
+    background: var(--fill);
+    color: var(--ink);
 }
 
 .pays { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
@@ -307,7 +306,6 @@ main.is-wide {
 }
 
 .admin-menu a.on { background: var(--solid); color: var(--on-solid); }
-.admin-menu a.map-link { color: var(--pin); }
 .admin-menu a.on.map-link { color: var(--card); }
 
 .admin-menu .nav-count {

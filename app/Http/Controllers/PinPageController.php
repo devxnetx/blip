@@ -112,8 +112,8 @@ class PinPageController extends Controller
             $url = $root.PinPage::path($pin, $cities);
             $description = trim((string) $pin->description);
             $preview = LinkPreview::page(
-                $pin->message.($pin->starts_at !== null ? ', '.$pin->starts_at->copy()->timezone('Europe/Sofia')->locale('bg')->translatedFormat('j F') : '').' — '.$city['name'],
-                $description !== '' ? $description : $pin->message.' в '.$city['name'].'. '.PinPage::dateLabel($pin).'. Виж мястото на картата в Kostaa.',
+                $pin->title().($pin->starts_at !== null ? ', '.$pin->starts_at->copy()->timezone('Europe/Sofia')->locale('bg')->translatedFormat('j F') : '').' — '.$city['name'],
+                $description !== '' ? $description : $pin->title().' в '.$city['name'].'. '.PinPage::dateLabel($pin).'. Виж мястото на картата в Kostaa.',
                 $url,
             );
             $image = $pin->imageUrl();

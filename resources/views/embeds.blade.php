@@ -6,7 +6,7 @@
         <header class="page-head">
             <h1>Карта за твоя сайт</h1>
             <p>Имаш списък със събития или места? Дай ни адреса му и получаваш картата на Kostaa с твоите неща в нея: купчини, списък, търсене, градове и дни.</p>
-            <p><a class="solid" href="#code">Вземи кода</a> <a class="quiet-button" href="{{ route('embed.partner', 'makaroon') }}" target="_blank" rel="noopener">Виж Makaroon</a></p>
+            <p class="button-row"><a class="solid" href="#code">Вземи кода</a><a class="quiet-button" href="{{ route('embed.partner', 'makaroon') }}" target="_blank" rel="noopener">Виж Makaroon</a></p>
         </header>
 
         <iframe class="embed-live" src="{{ route('embed.partner', 'makaroon') }}" title="Примерна карта с офертите на Makaroon" loading="lazy" allow="geolocation"></iframe>

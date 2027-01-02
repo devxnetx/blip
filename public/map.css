@@ -37,9 +37,9 @@ html .maplibregl-map, html .bubble, html .count { font-family: "Sofia Sans", san
 .bubble.club-bubble small.open,
 .bubble.club-bubble small.pair i.open { color: var(--live); }
 .bubble.club-bubble small.later,
-.bubble.club-bubble small.pair i.later { color: var(--pin); }
+.bubble.club-bubble small.pair i.later { color: var(--muted); }
 #venue-open.open { color: var(--live); }
-#venue-open.later { color: var(--pin); }
+#venue-open.later { color: var(--muted); }
 #venue-open:not([hidden]) + #venue-category:not([hidden])::before { content: "·"; margin-right: 6px; }
 .venue-stage { position: relative; }
 .venue-shift { position: absolute; top: 50%; z-index: 1; width: 34px; height: 34px; border: 0; border-radius: 17px; background: var(--shade); color: #fff; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; transform: translateY(-50%); }
@@ -148,7 +148,6 @@ h2 { margin: 0; font-size: 22px; }
 }
 .pin-scroll { flex: 1; min-height: 0; overflow: auto; margin-top: 14px; }
 .pin-foot { flex: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.pin-foot .share-row { margin-top: 0; }
 .reply { background: var(--fill); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 .reply.mine { background: var(--fill); color: var(--ink); }
 .reply.mine time,
@@ -173,8 +172,8 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
 .dark { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; }
 .primary { background: var(--solid); color: var(--on-solid); }
 .primary:disabled { opacity: 0.45; cursor: default; }
-.dark { background: var(--solid); color: var(--on-solid); }
-.dark.danger { background: var(--danger); }
+.dark { background: var(--fill); color: var(--ink); }
+.dark.danger { color: var(--danger); }
 .text-btn { margin-top: 14px; padding: 6px 0; border: 0; background: none; color: var(--pin); font: inherit; font-weight: 600; cursor: pointer; }
 #report-modal { position: fixed; inset: 0; z-index: 13000; display: grid; place-items: center; padding: 16px; }
 #report-modal[hidden] { display: none; }
@@ -185,20 +184,16 @@ input.when { border: 0; border-radius: 14px; background: var(--fill); padding: 1
 .report-options { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .report-options button,
 #report-cancel { width: 100%; min-height: 48px; border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; }
-.report-options button { border: 1.5px solid var(--line); background: transparent; color: var(--ink); }
-.report-options button:hover { border-color: var(--pin); color: var(--pin); }
+.report-options button { border: 0; background: var(--fill); color: var(--ink); }
+.report-options button:hover { background: var(--fill-on); }
 #report-cancel { margin-top: 8px; border: 0; background: none; color: var(--muted); }
-#reported { align-self: center; color: var(--faint); font-weight: 700; }
 .linkish { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 #admin-pin-form .kicker { margin: 16px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
 #admin-pin-form .filters { margin-bottom: 0; }
 #composer-durations[hidden] { display: none !important; }
-.filters button { border: 1.5px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); padding: 6px 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.filters button.on { border-color: var(--ink); background: var(--solid); color: var(--on-solid); }
-.share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.share-row button { margin: 0; padding: 8px 14px; border: 1.5px solid var(--pin); border-radius: 999px; background: transparent; color: var(--pin); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
-.share-row button:hover { background: var(--tint); }
+.filters button { border: 0; border-radius: 999px; background: var(--fill); color: var(--ink); padding: 6px 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.filters button.on { background: var(--solid); color: var(--on-solid); }
 html .maplibregl-ctrl-bottom-left { bottom: 10px; }
 html .maplibregl-ctrl-attrib { font-size: 11px; }
 .admin-actions { display: none; }
@@ -226,7 +221,6 @@ html .maplibregl-ctrl-attrib { font-size: 11px; }
 .admin-menu a,
 .admin-menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; text-align: left; padding: 10px 12px; cursor: pointer; }
 .admin-menu a.on { background: var(--solid); color: var(--on-solid); }
-.admin-menu a.map-link { color: var(--pin); }
 .admin-menu a.on.map-link { color: var(--card); }
 .admin-menu .nav-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--solid); color: var(--on-solid); font-size: 12px; font-weight: 700; text-align: center; }
 .admin-menu a.on .nav-count { background: var(--card); color: var(--ink); }
@@ -507,12 +501,9 @@ html .maplibregl-ctrl-attrib-button { filter: var(--icon-flip); background-color
 .pin-fact b { font-size: 17px; font-weight: 600; line-height: 1.35; }
 .pin-fact small { color: var(--muted); font-size: 15px; }
 .pin-fact.is-hot small { color: var(--live); font-weight: 600; }
-.pin-fact a { color: var(--pin); font-weight: 600; text-underline-offset: 3px; }
+.pin-fact span:not(:has(small)) { align-self: center; }
 #panel .story { margin-top: 18px; color: var(--muted); font-size: 16px; line-height: 1.5; }
 #panel .pin-foot { margin: 0; padding: 12px 20px 16px; }
-#panel .share-row button { min-height: 44px; padding: 0 16px; border: 0; background: var(--fill); color: var(--ink); font-size: 15px; }
-#panel #share-link { background: var(--solid); color: var(--on-solid); }
-#panel #report { background: none; color: var(--muted); }
 #panel-close { position: absolute; z-index: 3; top: 14px; right: 14px; margin: 0; background: var(--float); box-shadow: var(--shadow); }
 
 .sheet-grip, .sheet-scrim { display: none; }
@@ -584,8 +575,6 @@ html .maplibregl-ctrl-attrib-button { filter: var(--icon-flip); background-color
     #panel.has-photo .sheet-grip::after { background: var(--fill); box-shadow: var(--shadow); }
     #panel:not(.has-photo) .pin-head { padding-top: 34px; }
     .browse-head { min-height: 48px; touch-action: none; }
-    #panel .share-row { gap: 6px; }
-    #panel .share-row button { padding: 0 13px; white-space: nowrap; }
 
     /* Cities open over the whole screen, above the bar's edge. */
     #cities-modal { left: 0; right: 0; top: 0; bottom: calc(58px + var(--safe-bottom)); width: auto; max-height: none; padding: max(12px, env(safe-area-inset-top)) 12px 0; border-radius: 0; box-shadow: none; }
@@ -616,9 +605,9 @@ html .maplibregl-ctrl-attrib-button { filter: var(--icon-flip); background-color
 .days[hidden] { display: none; }
 .is-feed .top-search { margin-left: 0; }
 #panel-price { margin: 16px 20px 0; font-size: 22px; font-weight: 700; }
-.feed-action { display: grid; place-items: center; min-height: 52px; margin-bottom: 10px; border-radius: 16px; background: var(--solid); color: var(--on-solid); font-size: 17px; font-weight: 700; text-decoration: none; }
+.feed-action { display: grid; place-items: center; min-height: 52px; margin-bottom: 10px; border-radius: 999px; background: var(--solid); color: var(--on-solid); font-size: 17px; font-weight: 700; text-decoration: none; }
+.feed-action:not([hidden]) + .pin-actions .is-main { background: var(--fill); color: var(--ink); }
 .feed-action[hidden], .is-feed #report { display: none; }
-.is-feed #panel #share-link { background: var(--fill); color: var(--ink); }
 .feed-error { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; }
 
 .panel-dates { display: grid; gap: 2px; margin-top: 18px; }

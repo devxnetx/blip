@@ -8,6 +8,11 @@ const CATEGORIES = (window.KOSTAA_CATEGORIES && Object.keys(window.KOSTAA_CATEGO
       other: 'Друго',
     };
 
+// „Събитие“ on every row says nothing. Other kinds do.
+function kindLabel(id) {
+  return id === 'event' ? '' : categoryLabel(id);
+}
+
 function categoryLabel(id) {
   // A partner names its own kinds.
   return CATEGORIES[id] || (window.KOSTAA_FEED ? id || '' : '');
@@ -1061,6 +1066,7 @@ function renderVenue(venue) {
     showVenuePhoto(venuePhotoIndex);
   }
   const story = document.getElementById('venue-description');
+  document.getElementById('venue-route').href = `https://www.google.com/maps/dir/?api=1&destination=${Number(venue.latitude)},${Number(venue.longitude)}`;
   story.hidden = !venue.description;
   story.textContent = venue.description || '';
 }
@@ -1071,10 +1077,6 @@ async function openVenue(venue) {
     closePanel();
   }
   selectedVenue = venue;
-  const copyStatus = document.getElementById('venue-copy-status');
-  if (copyStatus) {
-    copyStatus.hidden = true;
-  }
   const venuePanel = document.getElementById('venue-panel');
   venuePanel.hidden = false;
   syncSheetScrim();
@@ -1128,36 +1130,47 @@ function venueUrl(venue) {
   return url.toString();
 }
 
-async function copyVenueLink(venue) {
-  const copied = await copyText(venueUrl(venue));
-  const status = document.getElementById('venue-copy-status');
-  status.hidden = false;
-  status.textContent = copied ? 'Връзката е копирана.' : venueUrl(venue);
+const shareSheet = Boolean(navigator.share) && window.matchMedia('(pointer: coarse)').matches;
+['share-link', 'venue-share'].forEach((id) => { document.getElementById(id).hidden = !shareSheet; });
+['copy-link', 'venue-copy'].forEach((id) => { document.getElementById(id).hidden = shareSheet; });
+
+// The check takes the place of the icon for a moment. The button keeps its size.
+function showDone(button, label) {
+  clearTimeout(Number(button.dataset.timer));
+  button.classList.add('is-done');
+  button.setAttribute('aria-label', label);
+  button.dataset.timer = String(setTimeout(() => {
+    button.classList.remove('is-done');
+    button.setAttribute('aria-label', button.title);
+  }, 1800));
 }
 
-async function shareVenue(venue) {
-  const url = venueUrl(venue);
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: venue.name, text: venue.name, url });
-      return;
-    } catch (error) {
-      if (error && error.name === 'AbortError') {
-        return;
-      }
+async function copyLink(url, button) {
+  if (await copyText(url)) {
+    showDone(button, 'Копирано');
+  } else {
+    showReportNotice('Адресът не се копира. Вземи го от полето горе в браузъра.');
+  }
+}
+
+async function shareUrl(title, url, button) {
+  try {
+    await navigator.share({ title, text: title, url });
+  } catch (error) {
+    if (!error || error.name !== 'AbortError') {
+      await copyLink(url, button);
     }
   }
-  await copyVenueLink(venue);
 }
 
 document.getElementById('venue-copy').addEventListener('click', () => {
   if (selectedVenue) {
-    copyVenueLink(selectedVenue);
+    copyLink(venueUrl(selectedVenue), document.getElementById('venue-copy'));
   }
 });
 document.getElementById('venue-share').addEventListener('click', () => {
   if (selectedVenue) {
-    shareVenue(selectedVenue);
+    shareUrl(selectedVenue.name, venueUrl(selectedVenue), document.getElementById('venue-share'));
   }
 });
 document.getElementById('venue-prev').addEventListener('click', () => showVenuePhoto(venuePhotoIndex - 1));
@@ -1204,9 +1217,11 @@ function renderDates() {
     const time = document.createElement('b');
     time.textContent = fullWhen(pin, now);
     button.append(time);
-    if (pin.message.toLowerCase() !== selected.series_name.toLowerCase()) {
+    // The film without the name of the festival, which is already the heading.
+    const own = pin.message.replace(`, ${selected.series_name}`, '').replace(` ${selected.series_name}`, '') || pin.message;
+    if (own.toLowerCase() !== selected.series_name.toLowerCase()) {
       const name = document.createElement('span');
-      name.textContent = pin.message;
+      name.textContent = own;
       button.append(name);
     }
     button.addEventListener('click', () => {
@@ -1223,12 +1238,12 @@ function renderPanel() {
   }
   document.getElementById('panel-message').textContent = selected.message;
   const category = document.getElementById('panel-category');
-  const label = categoryLabel(selected.category);
+  const label = kindLabel(selected.category);
   category.hidden = !label;
   category.textContent = label;
   const when = document.getElementById('panel-time');
   when.textContent = fullWhen(selected);
-  document.getElementById('panel-soon').textContent = upcomingLabel(selected);
+  document.getElementById('panel-soon').textContent = upcomingLabel(selected).replace(/ в \d{1,2}:\d{2}$/, '');
   if (FEED) {
     document.getElementById('panel-when').hidden = !selected.starts_at;
     const price = document.getElementById('panel-price');
@@ -1292,8 +1307,12 @@ function renderPanel() {
   }
   document.getElementById('panel-sent').hidden = imported || selected.mine || !selected.replied;
   document.getElementById('reply-form').hidden = imported || selected.mine || selected.replied;
-  document.getElementById('report').hidden = Boolean(FEED) || selected.mine || selected.reported;
-  document.getElementById('reported').hidden = selected.mine || !selected.reported;
+  const report = document.getElementById('report');
+  report.hidden = Boolean(FEED) || selected.mine;
+  report.disabled = Boolean(selected.reported);
+  report.classList.toggle('is-done', report.disabled);
+  report.title = report.disabled ? 'Докладвано' : 'Докладвай';
+  report.setAttribute('aria-label', report.title);
   if (reportTarget && reportTarget.id === selected.id && (selected.mine || selected.reported)) {
     closeReport();
   }
@@ -1389,7 +1408,6 @@ async function openPin(card) {
   document.getElementById('reply-private').checked = false;
   document.getElementById('reply-count').textContent = '0/200';
   document.getElementById('reply-form-error').hidden = true;
-  document.getElementById('copy-status').hidden = true;
   if (!browseEl.hidden) {
     hideBrowse();
   }
@@ -1502,46 +1520,14 @@ async function copyText(value) {
   }
 }
 
-async function copyPinLink(pin, button) {
-  const url = pinUrl(pin);
-  const copied = await copyText(url);
-  if (button) {
-    const label = button.dataset.label;
-    button.textContent = copied ? 'Копирано' : 'Не се копира';
-    setTimeout(() => {
-      button.textContent = label;
-    }, 1600);
-    return;
-  }
-  const status = document.getElementById('copy-status');
-  status.hidden = false;
-  status.textContent = copied ? 'Връзката е копирана.' : url;
-}
-
-async function sharePin(pin, button) {
-  const url = pinUrl(pin);
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: pin.message, text: pin.message, url });
-      return;
-    } catch (error) {
-      if (error && error.name === 'AbortError') {
-        return;
-      }
-    }
-  }
-  await copyPinLink(pin, button);
-}
-
-document.getElementById('panel-close').addEventListener('click', closePanel);
 document.getElementById('copy-link').addEventListener('click', () => {
   if (selected) {
-    copyPinLink(selected);
+    copyLink(pinUrl(selected), document.getElementById('copy-link'));
   }
 });
 document.getElementById('share-link').addEventListener('click', () => {
   if (selected) {
-    sharePin(selected);
+    shareUrl(selected.message, pinUrl(selected), document.getElementById('share-link'));
   }
 });
 

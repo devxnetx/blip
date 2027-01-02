@@ -128,11 +128,10 @@
             @endif
         </div>
         <div class="pin-foot">
-            <div class="share-row">
-                <button id="venue-copy" type="button">Копирай връзката към клуба</button>
-                <button id="venue-share" type="button">Сподели</button>
+            <div class="pin-actions">
+                <a class="act is-main" id="venue-route" target="_blank" rel="noopener">Упътване</a>
+                @include('partials.share-actions', ['share' => 'venue-share', 'copy' => 'venue-copy'])
             </div>
-            <p class="faint" id="venue-copy-status" hidden></p>
         </div>
     </aside>
 
@@ -186,7 +185,7 @@
                 <span class="tag" id="panel-category" hidden></span>
                 <h2 id="panel-message"></h2>
                 <p class="pin-fact" id="panel-when"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span><b id="panel-time"></b><small id="panel-soon"></small></span></p>
-                <p class="pin-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10.5c0 5-7 10.5-7 10.5s-7-5.5-7-10.5a7 7 0 0 1 14 0z"/><circle cx="12" cy="10.5" r="2.5"/></svg><span><b id="panel-city"></b><small><a id="panel-route" target="_blank" rel="noopener">Упътване до мястото</a></small></span></p>
+                <p class="pin-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10.5c0 5-7 10.5-7 10.5s-7-5.5-7-10.5a7 7 0 0 1 14 0z"/><circle cx="12" cy="10.5" r="2.5"/></svg><span><b id="panel-city"></b></span></p>
                 @if ($admin)
                     <button class="text-btn" id="open-relocate" type="button">Премести</button>
                 @endif
@@ -219,13 +218,10 @@
             @if ($feed)
                 <a class="feed-action" id="panel-action" target="_blank" rel="noopener" hidden></a>
             @endif
-            <div class="share-row">
-                <button id="share-link" type="button">Сподели</button>
-                <button id="copy-link" type="button">Копирай адреса</button>
-                <button id="report" type="button">Докладвай</button>
-                <span id="reported" hidden>Докладвано</span>
+            <div class="pin-actions">
+                <a class="act is-main" id="panel-route" target="_blank" rel="noopener">Упътване</a>
+                @include('partials.share-actions', ['share' => 'share-link', 'copy' => 'copy-link', 'report' => 'report'])
             </div>
-            <p class="faint" id="copy-status" hidden></p>
         </div>
     </aside>
 

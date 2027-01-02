@@ -241,7 +241,7 @@ class PartnerEvents
 
         return [
             'id' => $pin->id,
-            'title' => $pin->message,
+            'title' => $pin->title(),
             'description' => $pin->description,
             'type' => $pin->category,
             'city' => $city['slug'] ?? null,

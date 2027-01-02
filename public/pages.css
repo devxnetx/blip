@@ -138,3 +138,5 @@ html[data-theme="light"] .scene.is-list { background: var(--card); }
     .docs-body section, .embeds section { margin-top: 48px; }
     .embed-live { height: 560px; }
 }
+
+.button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px !important; }

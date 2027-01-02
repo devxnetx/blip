@@ -435,7 +435,7 @@ class PinPage
         if ($event) {
             $node = [
                 '@type' => 'Event',
-                'name' => $pin->message,
+                'name' => $pin->title(),
                 'description' => $description !== '' ? $description : LinkPreview::FALLBACK_DESCRIPTION,
                 'image' => [$image],
                 'url' => $url,
@@ -453,7 +453,7 @@ class PinPage
             ];
         } else {
             $node = $place;
-            $node['name'] = $pin->message;
+            $node['name'] = $pin->title();
             $node['description'] = $description !== '' ? $description : LinkPreview::FALLBACK_DESCRIPTION;
             $node['image'] = $image;
             $node['url'] = $url;
@@ -469,7 +469,7 @@ class PinPage
                         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Начало', 'item' => $root.'/'],
                         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Събития', 'item' => $root.'/pins'],
                         ['@type' => 'ListItem', 'position' => 3, 'name' => $city['name'], 'item' => $root.'/pins/'.self::slug($city['name'])],
-                        ['@type' => 'ListItem', 'position' => 4, 'name' => $pin->message, 'item' => $url],
+                        ['@type' => 'ListItem', 'position' => 4, 'name' => $pin->title(), 'item' => $url],
                     ],
                 ],
             ],
@@ -497,7 +497,7 @@ class PinPage
                     'itemListElement' => array_map(fn (array $row, int $index): array => [
                         '@type' => 'ListItem',
                         'position' => $index + 1,
-                        'name' => $row['pin']->message,
+                        'name' => $row['pin']->title(),
                         'url' => $root.$row['path'],
                     ], array_slice($public, 0, 50), array_keys(array_slice($public, 0, 50))),
                 ],

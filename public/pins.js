@@ -107,7 +107,6 @@ if (cityPick) {
 
 const copyLink = document.getElementById('copy-link');
 const shareLink = document.getElementById('share-link');
-const copyStatus = document.getElementById('copy-status');
 
 async function copyText(value) {
     try {
@@ -132,36 +131,38 @@ async function copyText(value) {
     }
 }
 
-function showCopyStatus(copied, url) {
-    if (!copyStatus) return;
-    copyStatus.hidden = false;
-    copyStatus.textContent = copied ? 'Връзката е копирана.' : url;
+// The check takes the place of the icon for a moment. The button keeps its size.
+async function copyInto(button) {
+    if (!await copyText(button.dataset.url)) {
+        window.prompt('Копирай адреса:', button.dataset.url);
+        return;
+    }
+    clearTimeout(Number(button.dataset.timer));
+    button.classList.add('is-done');
+    button.setAttribute('aria-label', 'Копирано');
+    button.dataset.timer = String(setTimeout(() => {
+        button.classList.remove('is-done');
+        button.setAttribute('aria-label', button.title);
+    }, 1800));
 }
 
-if (copyLink) {
-    copyLink.addEventListener('click', async () => {
-        showCopyStatus(await copyText(copyLink.dataset.url), copyLink.dataset.url);
-    });
-}
-if (shareLink) {
+if (copyLink && shareLink) {
+    const shareSheet = Boolean(navigator.share) && window.matchMedia('(pointer: coarse)').matches;
+    shareLink.hidden = !shareSheet;
+    copyLink.hidden = shareSheet;
+    copyLink.addEventListener('click', () => copyInto(copyLink));
     shareLink.addEventListener('click', async () => {
-        const url = shareLink.dataset.url;
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: shareLink.dataset.title, text: shareLink.dataset.title, url });
-                return;
-            } catch (error) {
-                if (error && error.name === 'AbortError') return;
-            }
+        try {
+            await navigator.share({ title: shareLink.dataset.title, text: shareLink.dataset.title, url: shareLink.dataset.url });
+        } catch (error) {
+            if (!error || error.name !== 'AbortError') copyInto(shareLink);
         }
-        showCopyStatus(await copyText(url), url);
     });
 }
 
 const reportPin = document.getElementById('report-pin');
 const reportModal = document.getElementById('pin-report-modal');
 if (reportPin && reportModal) {
-    const reportedPin = document.getElementById('reported-pin');
     reportPin.addEventListener('click', () => { reportModal.hidden = false; });
     document.getElementById('pin-report-cancel').addEventListener('click', () => { reportModal.hidden = true; });
     document.getElementById('pin-report-scrim').addEventListener('click', () => { reportModal.hidden = true; });
@@ -209,8 +210,10 @@ if (reportPin && reportModal) {
                 throw new Error((Array.isArray(first) ? first[0] : first) || 'Пинът не можа да бъде докладван.');
             }
             const body = await response.json();
-            reportPin.hidden = true;
-            if (reportedPin) reportedPin.hidden = false;
+            reportPin.disabled = true;
+            reportPin.classList.add('is-done');
+            reportPin.title = 'Докладвано';
+            reportPin.setAttribute('aria-label', 'Докладвано');
             showPinNotice(body.deleted ? 'Докладът е изпратен. Пинът е махнат.' : 'Докладът е изпратен.');
         } catch (error) {
             window.alert(error instanceof TypeError

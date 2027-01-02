@@ -160,7 +160,8 @@
             background: var(--fill);
         }
 
-        .bubble .meta { min-width: 0; }
+        .bubble .meta { min-width: 0; padding: 4px 8px 4px 2px; }
+        .bubble .meta:first-child { padding: 10px 14px; }
 
         .bubble,
         .bubble strong,
@@ -288,10 +289,12 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            height: 38px;
-            border-radius: 8px;
+            height: 46px;
+            border-radius: 999px;
+            background: var(--fill);
+            color: var(--ink);
             text-decoration: none;
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 600;
         }
 
@@ -305,18 +308,10 @@
 
         .discord-link {
             flex: none;
-            width: 38px;
-            background: #5865F2;
-            color: #fff;
+            width: 46px;
         }
 
         .discord-link svg { width: 20px; height: 20px; }
-
-        .pins-link {
-            border: 1px solid var(--line);
-            background: transparent;
-            color: var(--ink);
-        }
 
         .view-map {
             background: var(--solid);
@@ -330,11 +325,12 @@
             margin: 12px 0 0;
         }
 
+        .legal-links a:hover { color: var(--ink); }
+
         .legal-links a {
-            color: var(--pin);
+            color: var(--muted);
             font-size: 14px;
-            font-weight: 600;
-            text-decoration: underline;
+            text-decoration: none;
         }
 
         @media (pointer: coarse) {
@@ -347,7 +343,7 @@
             .center { padding: 56px 14px 48px; }
             h1 { font-size: 26px; }
             .lede { font-size: 16px; }
-            .hero-actions > a { height: 48px; border-radius: 12px; font-size: 15px; white-space: nowrap; }
+            .hero-actions > a { height: 48px; white-space: nowrap; }
             .hero-actions .view-map { flex-grow: 1.35; }
             .discord-link { width: 48px; }
             .street span { font-size: 10px; }
@@ -478,7 +474,7 @@
         }
 
         function meta(pin) {
-            return [categories[pin.category] || '', upcomingLabel(pin) || timeAgo(pin.created_at)].filter(Boolean).join(' · ');
+            return [pin.category === 'event' ? '' : categories[pin.category] || '', upcomingLabel(pin) || timeAgo(pin.created_at)].filter(Boolean).join(', ');
         }
 
         function bubble(pin) {

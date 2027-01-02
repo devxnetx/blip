@@ -23,11 +23,11 @@
                 <div class="scene-bar"><b>София</b><i class="on">Днес</i><i>Утре</i><i>Уикенд</i></div>
                 <div class="scene-stack" style="left: 36%; top: 36%">
                     <span class="fan">@foreach ($faces(0, 3) as $face)<i @if ($face) style="background-image: url('{{ $face }}')" @endif></i>@endforeach</span>
-                    <b>{{ $soon[0]['pin']->message ?? 'Джаз вечер' }}</b><b>{{ $soon[1]['pin']->message ?? 'Изложба' }}</b><small>+ още 3 събития</small>
+                    <b>{{ isset($soon[0]) ? $soon[0]['pin']->title() : 'Джаз вечер' }}</b><b>{{ isset($soon[1]) ? $soon[1]['pin']->title() : 'Изложба' }}</b><small>+ още 3 събития</small>
                 </div>
                 <div class="scene-stack" style="left: 74%; top: 58%">
                     <span class="fan">@foreach ($faces(3, 1) as $face)<i @if ($face) style="background-image: url('{{ $face }}')" @endif></i>@endforeach</span>
-                    <b>{{ $soon[3]['pin']->message ?? 'Кино' }}</b>
+                    <b>{{ isset($soon[3]) ? $soon[3]['pin']->title() : 'Кино' }}</b>
                 </div>
             </div>
         </section>
@@ -41,7 +41,7 @@
             <div class="scene is-list" aria-hidden="true">
                 <div class="scene-days">@foreach (range(0, 5) as $day)<span @class(['on' => $day === 0])><small>{{ \Illuminate\Support\Str::ucfirst(now('Europe/Sofia')->addDays($day)->locale('bg')->translatedFormat('D')) }}</small><b>{{ now('Europe/Sofia')->addDays($day)->format('j') }}</b></span>@endforeach</div>
                 @foreach (array_slice($soon, 0, 3) as $row)
-                    <div class="scene-row"><i style="background-image: url('{{ $row['pin']->thumbUrl() }}')"></i><span><b>{{ $row['pin']->message }}</b><small>{{ \App\Support\PinPage::dayLabel($row['pin']) }}, {{ $row['pin']->starts_at->copy()->timezone('Europe/Sofia')->format('H:i') }}</small></span></div>
+                    <div class="scene-row"><i style="background-image: url('{{ $row['pin']->thumbUrl() }}')"></i><span><b>{{ $row['pin']->title() }}</b><small>{{ \App\Support\PinPage::dayLabel($row['pin']) }}, {{ $row['pin']->starts_at->copy()->timezone('Europe/Sofia')->format('H:i') }}</small></span></div>
                 @endforeach
             </div>
         </section>

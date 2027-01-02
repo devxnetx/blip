@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\EventTitle;
 use App\Support\PinPhoto;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -551,11 +552,25 @@ class Pin extends Model
     /**
      * @return array{id: int, message: string, description?: ?string, category: ?string, kind: string, latitude: ?float, longitude: ?float, image_url: ?string, thumb_url: ?string, starts_at: ?string, duration_minutes: ?int, expires_at: string, created_at: string, mine: bool, replied: bool, reported: bool}
      */
+    /** The name as people read it, without the city and the date that stand beside it. */
+    public function title(): string
+    {
+        return $this->isImported() ? EventTitle::clean((string) $this->message) : (string) $this->message;
+    }
+
+    /** The name inside its series: the film without the name of the festival. */
+    public function titleInSeries(): string
+    {
+        $own = trim((string) preg_replace('/,? '.preg_quote((string) $this->series_name, '/').'(?![\p{L}\p{N}])/u', '', $this->title()), ' ,');
+
+        return $own === '' ? $this->title() : $own;
+    }
+
     public function toApi(bool $mine, bool $replied = false, bool $reported = false, bool $short = false): array
     {
         return [
             'id' => $this->id,
-            'message' => $this->message,
+            'message' => $this->title(),
             // A map of the whole country leaves the long texts out. Opening a pin asks for its own.
             ...($short ? [] : ['description' => $this->description]),
             'category' => $this->category,

@@ -3,7 +3,8 @@
 
 @php
     $stay = \App\Support\Stay22::embedUrl($pin);
-    $kind = \App\Models\Category::label($pin->category);
+    $kind = $pin->category === 'event' ? '' : \App\Models\Category::label($pin->category);
+    $when = \App\Support\PinPage::whenLabel($pin);
     $series = $pin->series_key === null ? [] : array_values(array_filter($pins, fn ($row) => $row['pin']->series_key === $pin->series_key));
     $more = array_slice(array_values(array_filter($cards, fn ($row) => ! $row['pin']->is($pin) && ($pin->series_key === null || $row['pin']->series_key !== $pin->series_key))), 0, 9);
 @endphp
@@ -13,14 +14,14 @@
         <a class="back-link" href="{{ route('pins.city', $city['slug']) }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Събития в {{ $city['name'] }}</a>
         <div @class(['event-hero', 'has-photo' => $pin->imageUrl()])>
             @if ($pin->imageUrl())
-                <div class="hero-photo"><img src="{{ $pin->imageUrl() }}" alt="{{ $pin->message }}" fetchpriority="high"></div>
+                <div class="hero-photo"><img src="{{ $pin->imageUrl() }}" alt="{{ $pin->title() }}" fetchpriority="high"></div>
             @endif
             <div class="hero-copy">
                 <header class="pin-head">
                     @if ($kind !== '' && $kind !== '—')
                         <span class="tag">{{ $kind }}</span>
                     @endif
-                    <h1>{{ $pin->message }}</h1>
+                    <h1>{{ $pin->title() }}</h1>
                 </header>
                 <dl class="facts">
                     <div>
@@ -29,29 +30,24 @@
                             @if ($pin->starts_at)
                                 <time datetime="{{ $pin->starts_at->toIso8601String() }}">{{ \App\Support\PinPage::dateLabel($pin) }}</time>
                             @endif
-                            <small @class(['soon' => \App\Support\PinPage::startsSoon($pin)])>{{ \App\Support\PinPage::whenLabel($pin) }}</small>
+                            <small @class(['soon' => \App\Support\PinPage::startsSoon($pin)])>{{ $pin->starts_at ? preg_replace('/ в \d{1,2}:\d{2}$/u', '', $when) : $when }}</small>
                         </dd>
                     </div>
                     <div>
                         <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10.5c0 5-7 10.5-7 10.5s-7-5.5-7-10.5a7 7 0 0 1 14 0z"/><circle cx="12" cy="10.5" r="2.5"/></svg><span class="hp">Къде</span></dt>
-                        <dd>{{ $city['name'] }}<small><a href="https://www.google.com/maps/dir/?api=1&amp;destination={{ $pin->latitude }},{{ $pin->longitude }}" target="_blank" rel="noopener nofollow">Упътване до мястото</a></small></dd>
+                        <dd>{{ $city['name'] }}</dd>
                     </div>
                 </dl>
-                <a class="solid open-map" href="{{ route('map', ['pin' => $pin->id]) }}">Отвори в картата</a>
-                <footer class="pin-foot">
-                    <div class="share-row">
-                        <button id="share-link" type="button" data-url="{{ url()->current() }}" data-title="{{ $pin->message }}">Сподели</button>
-                        <button id="copy-link" type="button" data-url="{{ url()->current() }}">Копирай адреса</button>
-                        <button id="report-pin" type="button" data-pin="{{ $pin->id }}">Докладвай</button>
-                        <span id="reported-pin" hidden>Докладвано</span>
-                    </div>
-                    <p class="share-status" id="copy-status" hidden></p>
-                </footer>
+                <div class="pin-actions">
+                    <a class="act is-main" href="{{ route('map', ['pin' => $pin->id]) }}">На картата</a>
+                    <a class="act" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ $pin->latitude }},{{ $pin->longitude }}" target="_blank" rel="noopener nofollow">Упътване</a>
+                    @include('partials.share-actions', ['share' => 'share-link', 'copy' => 'copy-link', 'report' => 'report-pin', 'url' => url()->current(), 'title' => $pin->title(), 'pinId' => $pin->id])
+                </div>
                 @if (count($series) > 1)
                     <h2 class="about">{{ $pin->series_name }}, всички дати</h2>
                     <ul class="dates">
                         @foreach ($series as $row)
-                            <li><a href="{{ $row['path'] }}" @if ($row['pin']->is($pin)) aria-current="page" @endif><time datetime="{{ $row['pin']->starts_at->toIso8601String() }}">{{ \App\Support\PinPage::dateLabel($row['pin']) }}</time>@if (mb_strtolower($row['pin']->message) !== mb_strtolower($pin->series_name))<span>{{ $row['pin']->message }}</span>@endif</a></li>
+                            <li><a href="{{ $row['path'] }}" @if ($row['pin']->is($pin)) aria-current="page" @endif><time datetime="{{ $row['pin']->starts_at->toIso8601String() }}">{{ \App\Support\PinPage::dateLabel($row['pin']) }}</time>@if (mb_strtolower($row['pin']->titleInSeries()) !== mb_strtolower($pin->series_name))<span>{{ $row['pin']->titleInSeries() }}</span>@endif</a></li>
                         @endforeach
                     </ul>
                 @endif

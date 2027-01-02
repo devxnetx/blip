@@ -92,18 +92,12 @@
 .hero-photo img { display: block; width: 100%; height: auto; max-height: 620px; object-fit: cover; }
 .tag { display: inline-block; margin-bottom: 12px; padding: 5px 13px; border-radius: 999px; background: var(--fill); font-size: 15px; font-weight: 600; }
 .facts { display: grid; gap: 16px; margin: 24px 0; }
-.facts > div { display: flex; gap: 14px; }
+.facts > div { display: flex; gap: 14px; align-items: flex-start; }
+.pin-actions { max-width: 480px; }
 .facts dt svg { display: block; width: 26px; height: 26px; }
 .facts dd { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
 .facts small { display: block; font-size: 16px; font-weight: 500; }
 .facts small:not(.soon) { color: var(--muted); }
-.facts a { color: var(--pin); text-underline-offset: 3px; }
-.share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.share-row button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--fill); color: var(--ink); font: 600 15px/1 "Sofia Sans", sans-serif; cursor: pointer; }
-.share-row button:hover { background: var(--fill-on); }
-#report-pin { background: none; color: var(--muted); }
-#reported-pin { align-self: center; color: var(--faint); font-weight: 600; }
-.share-status { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
 .story { max-width: 68ch; margin: 12px 0 0; color: var(--muted); font-size: 18px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .stay-map { display: block; width: 100%; height: 420px; margin-top: 14px; border: 0; border-radius: 24px; background: var(--fill); }
 .about { margin: 32px 0 0 !important; }
