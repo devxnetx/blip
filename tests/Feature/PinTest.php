@@ -19,12 +19,14 @@ class PinTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_landing_page_explains_the_pin(): void
+    public function test_landing_page_leads_with_events(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Остави бележка там, където стоиш.')
-            ->assertSee('Пишеш кратко съобщение', false)
+            ->assertSee('Какво има в твоя град тази седмица?')
+            ->assertSee('В приложението можеш да оставиш и кратка бележка', false)
+            ->assertSee('Избери град')
+            ->assertDontSee('class="next"', false)
             ->assertSee('"@type":"WebSite"', false)
             ->assertDontSee('App Store')
             ->assertDontSee('Google Play')
@@ -286,7 +288,7 @@ class PinTest extends TestCase
             ->assertOk()
             ->assertSee('property="og:image"', false)
             ->assertSee('/brand/banner-og.png', false)
-            ->assertSee('Kostaa — събитията и бележките около теб, на карта', false);
+            ->assertSee('Kostaa — какво има в твоя град тази седмица', false);
     }
 
     public function test_an_expired_pin_keeps_its_note_and_drops_the_photo_on_the_schedule(): void
@@ -393,6 +395,35 @@ class PinTest extends TestCase
 
         $this->assertNull(Pin::query()->find($id));
         Storage::disk('local')->assertMissing('pin-photos/'.substr($path, strlen('notes/')));
+    }
+
+    public function test_the_landing_page_shows_cities_and_the_next_events_of_the_week(): void
+    {
+        $pin = fn (string $title, $starts, array $more = []): Pin => Pin::query()->create([
+            'device_hash' => hash('sha256', $title),
+            'source' => 'bilet',
+            'external_id' => $title,
+            'message' => $title,
+            'image_path' => 'pins/'.md5($title).'.jpg',
+            'latitude' => 42.1354,
+            'longitude' => 24.7453,
+            'kind' => Pin::KIND_UPCOMING,
+            'starts_at' => $starts,
+            'expires_at' => $starts->copy()->addHours(3),
+            ...$more,
+        ]);
+        $pin('Концерт в клуба', now()->addDay());
+        $pin('Далечен фестивал', now()->addDays(20));
+        $pin('Среща у нас', now()->addHours(5), ['source' => null, 'external_id' => null]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="'.route('pins.city', 'plovdiv').'"', false)
+            ->assertSee('Още градове')
+            ->assertDontSee('href="'.route('pins.city', 'sofiia').'"', false)
+            ->assertSee('Концерт в клуба')
+            ->assertDontSee('Далечен фестивал')
+            ->assertDontSee('Среща у нас');
     }
 
     public function test_a_store_badge_appears_once_its_listing_exists(): void

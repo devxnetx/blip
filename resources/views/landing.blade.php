@@ -233,6 +233,55 @@
             font-size: 14px;
         }
 
+        .cities {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 14px;
+        }
+
+        .cities a {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 999px;
+            background: var(--fill);
+            color: var(--ink);
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .cities small { color: var(--muted); font-size: 12px; font-weight: 500; }
+
+        .next { display: grid; gap: 2px; margin-top: 12px; text-align: left; }
+
+        .next a {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 5px;
+            border-radius: 12px;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .next a:hover { background: var(--fill); }
+        .next img { flex: none; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--fill); }
+        .next span { min-width: 0; line-height: 1.3; }
+
+        .next strong,
+        .next small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .next strong { font-size: 15px; font-weight: 600; }
+        .next small { color: var(--muted); font-size: 13px; }
+
+        .note-line { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+
         .stores {
             display: flex;
             flex-wrap: wrap;
@@ -390,8 +439,24 @@
     <div id="rain" class="rain"></div>
     <main class="center">
         <div class="hero-pin">
-            <h1>Остави бележка там, където стоиш.</h1>
-            <p class="lede">Пишеш кратко съобщение, слагаш снимка, ако искаш, и избираш колко да стои. А на картата виждаш и какво се случва в града: концерти, театър, спорт.</p>
+            <h1>Какво има в твоя град тази седмица?</h1>
+            <p class="lede">Концерти, театър, спорт и изложби на една карта. Избери град и виж какво предстои.</p>
+            <nav class="cities" aria-label="Градове">
+                @foreach ($topCities as $row)
+                <a href="{{ route('pins.city', $row['slug']) }}">{{ $row['name'] }} <small>{{ $row['count'] }}</small></a>
+                @endforeach
+                <a href="{{ route('pins') }}">{{ $topCities === [] ? 'Избери град' : 'Още градове' }}</a>
+            </nav>
+            @if ($soon !== [])
+            <div class="next" aria-label="Предстои" role="group">
+                @foreach ($soon as $row)
+                <a href="{{ $row['path'] }}">
+                    <img src="{{ $row['pin']->thumbUrl() }}" alt="" width="44" height="44" decoding="async">
+                    <span><strong>{{ $row['pin']->title() }}</strong><small>{{ \App\Support\PinPage::dayLabel($row['pin']) }}, {{ \App\Support\PinPage::hourLabel($row['pin']) }}, {{ $row['city'] }}</small></span>
+                </a>
+                @endforeach
+            </div>
+            @endif
             @if ($appStoreUrl || $playStoreUrl)
             <div class="stores">
                 @if ($appStoreUrl)
@@ -413,6 +478,7 @@
                     <a class="pins-link" href="{{ route('pins') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Събития</a>
                 <a class="view-map" href="{{ route('map') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>Виж картата</a>
             </div>
+            <p class="note-line">В приложението можеш да оставиш и кратка бележка там, където стоиш. Тя изчезва сама.</p>
             <p class="legal-links">
                 <a href="{{ route('privacy') }}">Поверителност</a>
                 <a href="{{ route('terms') }}">Условия за ползване</a>
