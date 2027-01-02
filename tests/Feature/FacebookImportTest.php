@@ -188,6 +188,30 @@ class FacebookImportTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_big_cities_are_read_every_night_and_the_others_every_second(): void
+    {
+        $nights = [];
+
+        foreach (range(0, 4) as $night) {
+            \Illuminate\Support\Facades\Artisan::call('pins:import-facebook', ['--credits' => 2000]);
+            preg_match_all('/CITY (.+?) saved/u', \Illuminate\Support\Facades\Artisan::output(), $found);
+            $nights[$night] = $found[1];
+            $this->travel(1)->days();
+        }
+
+        // Nothing was read before the first night, so it reads them all.
+        $this->assertCount(28, $nights[0]);
+
+        foreach ([1, 2, 3] as $night) {
+            foreach (['София', 'Пловдив', 'Варна', 'Бургас'] as $big) {
+                $this->assertContains($big, $nights[$night]);
+            }
+
+            $this->assertCount(16, $nights[$night]);
+            $this->assertCount(28, array_unique([...$nights[$night], ...$nights[$night + 1]]));
+        }
+    }
+
     public function test_it_stops_when_the_credits_or_the_key_are_gone(): void
     {
         Http::swap(new \Illuminate\Http\Client\Factory);

@@ -56,7 +56,7 @@
             <i aria-hidden="true"></i>
             <span>Facebook събития</span>
         </label>
-        <p class="meta">Всяка нощ в 02:10 се четат новите събития във всеки град през ScrapeAtlas. Записаните вече не се четат втори път. Събитие без адрес чака място в „Без място“.</p>
+        <p class="meta">Всяка нощ в 02:10 се четат новите събития през ScrapeAtlas: София, Пловдив, Варна и Бургас всяка нощ, другите градове през нощ. Записаните вече не се четат втори път. Събитие без адрес чака място в „Без място“.</p>
 
         <label for="import-days">Дни напред</label>
         <input id="import-days" name="import_days_ahead" type="number" min="1" max="90" value="{{ old('import_days_ahead', $days) }}" required>

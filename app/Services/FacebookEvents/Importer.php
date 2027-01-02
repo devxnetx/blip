@@ -75,7 +75,7 @@ class Importer
         $cities = $slug === null || $slug === '' ? $this->cities() : [$this->cityBySlug($slug)];
 
         try {
-            foreach ($this->longestUnread($cities, $lane) as $city) {
+            foreach ($this->longestUnread($cities, $lane, $deep || count($cities) === 1) as $city) {
                 if (! $this->canSpend()) {
                     $this->say(sprintf('BUDGET %s and the rest wait for the next run', $city['name']));
 
@@ -144,9 +144,10 @@ class Importer
      *
      * @param  list<array<string, mixed>>  $cities
      * @param  array{0: int, 1: int}  $lane
+     * @param  bool  $all  Also the cities whose turn is tomorrow
      * @return list<array<string, mixed>>
      */
-    private function longestUnread(array $cities, array $lane): array
+    private function longestUnread(array $cities, array $lane, bool $all): array
     {
         $own = array_values(array_filter($cities, fn (int $index): bool => $index % $lane[1] === $lane[0], ARRAY_FILTER_USE_KEY));
         $read = [];
@@ -155,9 +156,52 @@ class Importer
             $read[$city['city_id']] = (int) Cache::get('facebook-city-read:'.$city['city_id'], 0);
         }
 
+        if (! $all) {
+            $own = array_values(array_filter(
+                $own,
+                fn (array $city): bool => $this->isTurnOf($city, $cities, $read[$city['city_id']]),
+            ));
+        }
+
         usort($own, fn (array $left, array $right): int => $read[$left['city_id']] <=> $read[$right['city_id']]);
 
         return $own;
+    }
+
+    /**
+     * The big cities are read every night. Of the others, one half is read tonight and one half tomorrow.
+     *
+     * @param  array<string, mixed>  $city
+     * @param  list<array<string, mixed>>  $cities
+     */
+    private function isTurnOf(array $city, array $cities, int $read): bool
+    {
+        if (self::isDaily($city)) {
+            return true;
+        }
+
+        // A city that missed its night does not wait for the next one.
+        if ($read < now()->subHours(60)->getTimestamp()) {
+            return true;
+        }
+
+        $place = (int) array_search($city['city_id'], array_column($cities, 'city_id'), true);
+
+        // Four in a row share a half, so each of the four lanes has cities on both nights.
+        return (intdiv($place, 4) + self::dayNumber()) % 2 === 0;
+    }
+
+    /**
+     * @param  array<string, mixed>  $city
+     */
+    private static function isDaily(array $city): bool
+    {
+        return in_array($city['name'], (array) config('blip.facebook_daily_cities', []), true);
+    }
+
+    private static function dayNumber(): int
+    {
+        return intdiv((int) now(self::ZONE)->startOfDay()->utcOffset() * 60 + now(self::ZONE)->startOfDay()->getTimestamp(), 86400);
     }
 
     private function begin(int $credits, ?callable $progress): void
@@ -257,7 +301,8 @@ class Importer
             return;
         }
 
-        $day = (int) $today->format('z');
+        // Counted in reads of this city. By the date, a city of every second night would get only the even weeks.
+        $day = self::isDaily($city) ? self::dayNumber() : intdiv(self::dayNumber(), 2);
         $week = $today->copy()->addDays(7 * (1 + $day % self::LATER_WEEKS));
         // „Varna“ finds more than „Варна“, and each of them finds what the other does not.
         $this->search($latin, $city, $today, $today->copy()->addDays(6));
